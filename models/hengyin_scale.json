@@ -1,0 +1,60 @@
+{
+ "file": "hengyin_scale.glb",
+ "units": "跟角色 GLB 一樣的模型單位（遊戲裡跟著角色一起放大 2.4 倍）",
+ "span": 1.6,
+ "size_xyz": [
+  2.019,
+  1.028,
+  0.476
+ ],
+ "tris": 2876,
+ "tris_by_part": {
+  "hengyin_scale": 332,
+  "scale_star_glow": 16,
+  "scale_beam": 448,
+  "scale_pan_weight": 992,
+  "scale_pan_feather": 1088
+ },
+ "origin": "轉軸＝圓環中心（0,0,0）",
+ "parts": {
+  "hengyin_scale": "根：圓環、尖頂、下面的小尖，不動",
+  "scale_star_glow": "圓環裡的四芒星，名字結尾 _glow → 用頂點色發光（淡綠）、不畫描邊",
+  "scale_beam": "橫桿＋圓球；傾斜＝rotation.z（繞原點；正值 → 砝碼那邊（-x）往下＝有罪）",
+  "scale_pan_weight": "砝碼盤（她右邊、畫面左邊 -x）：掛鉤＋鏈子＋盤＋黑鐵砝碼；rotation.z = -橫桿的 rotation.z，盤子才會水平",
+  "scale_pan_feather": "羽毛盤（她左邊、畫面右邊 +x）：同上，放大白羽毛"
+ },
+ "pivots": {
+  "scale_beam": [
+   0,
+   0,
+   0
+  ],
+  "scale_pan_weight": [
+   -0.705,
+   -0.13,
+   -0.0
+  ],
+  "scale_pan_feather": [
+   0.705,
+   -0.13,
+   -0.0
+  ]
+ },
+ "tilt": {
+  "axis": "z",
+  "guilty_rad": 0.349,
+  "innocent_rad": -0.349,
+  "code": "beam.rotation.z = a; panW.rotation.z = panF.rotation.z = -a;  // a>0 倒向砝碼（有罪）、a<0 倒向羽毛（無罪）"
+ },
+ "clips": {
+  "balanced": "80 格（30fps）輕輕晃 ±2 度，可循環",
+  "tilt_guilty": "60 格：倒向砝碼 20 度、晃兩下停住（LoopOnce + clampWhenFinished）",
+  "tilt_innocent": "60 格：倒向羽毛 20 度，同上"
+ },
+ "attach": {
+  "where": "原點放在附身衡音頭頂正上方；圓環下面的小尖尖端在原點下方 0.227，剛好碰到頭頂",
+  "fit_rule": "橫桿寬 span 約她肩寬 2 倍：做好附身衡音後量肩寬 W，整座 scale = 2W / span",
+  "assumed": "附身衡音模型假設高 3.4（一般樣子約 1.7 的 2 倍）、Q 版肩寬約 0.2 倍身高 ≈ 0.7 → span 1.6 ≈ 2.3 倍肩寬；Q 版頭髮很寬，秤盤可能碰到頭髮，到時候放大一點",
+  "follow": "跟著她的身體轉（側面看兩個秤盤前後重疊），不接在背上"
+ }
+}

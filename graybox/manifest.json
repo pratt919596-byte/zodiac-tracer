@@ -1,0 +1,29 @@
+{
+ "name": "星圖守望者",
+ "short_name": "星圖守望者",
+ "lang": "zh-Hant",
+ "start_url": "焰角島.html",
+ "scope": "../",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#1b1f4a",
+ "theme_color": "#1b1f4a",
+ "icons": [
+  {
+   "src": "../models/icons/app_192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "../models/icons/app_512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "../models/icons/app_512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

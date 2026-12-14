@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>商店與背包示意</title>
+<!-- 背包（道具、裝備、快捷欄）和商店（道具店、武器防具店：買、賣）的可點示意（直向手機）。
+     價格照 docs/系統設計.md 第 3、4 節（第一章第 1 座島：橫甲島）；裝備名字和能力值是示意用 -->
+<style>
+  html,body{margin:0;height:100%;background:#1a1a1a;overflow:hidden;font-family:system-ui,"Noto Sans TC",sans-serif;-webkit-user-select:none;user-select:none}
+  #app{position:relative;margin:0 auto;width:min(100vw,430px);height:100dvh;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box}
+  /* 示意用的切換列（不是遊戲畫面） */
+  #demo{display:flex;align-items:center;gap:4px;padding:calc(4px + env(safe-area-inset-top)) 8px 4px;background:#111;color:#999;font-size:11px;flex:none}
+  #demo button{border:1px solid #555;background:#222;color:#ccc;border-radius:8px;padding:3px 8px;font-size:11px}
+  #demo button.on{background:#eee;color:#111}
+  #head{flex:none}
+  .tabs{display:flex;gap:6px;padding:8px 12px 0;flex:none}
+  main{flex:1;overflow-y:auto;padding:8px 12px 12px;-webkit-overflow-scrolling:touch}
+  #info{flex:none;min-height:132px;box-sizing:border-box;padding:10px 12px calc(10px + env(safe-area-inset-bottom));font-size:13px;line-height:1.45;position:relative}
+  #info h4{margin:0 0 2px;font-size:15px}
+  #info .btns{position:absolute;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:6px;align-items:center}
+  #info button:disabled{opacity:.35}
+  .pr{display:inline-flex;align-items:center;gap:2px;font-weight:700}.pr img{width:16px}
+  .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 8px;font-size:12px;margin:6px 0}
+  .up{color:#3ccf6e;font-weight:700}.down{color:#ff6b5b;font-weight:700}
+  #toast{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);background:#000d;color:#fff;border-radius:12px;padding:10px 16px;font:700 14px system-ui;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;white-space:pre-line;z-index:5}
+  #toast.on{opacity:1}
+  .it{position:relative;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:26px;box-sizing:border-box}
+  .it img{width:80%;height:80%;object-fit:contain}
+  .it b{position:absolute;right:4px;bottom:2px;font-size:12px}
+
+  /* ===== 背包：主角自己的皮革背包，深藍＋金線（跟星圖手冊同一套） ===== */
+  #app.bag{background:radial-gradient(ellipse at 50% 0,#2b3a6b,#182246 55%,#0e1530);color:#f3e6c4;border-left:5px solid #4a3324;border-right:5px solid #4a3324}
+  .bagHead{display:flex;gap:10px;align-items:center;padding:10px 12px 8px;border-bottom:1px dashed #e8c06066}
+  .bagHead .face{width:58px;height:58px;border-radius:50%;border:2.5px solid #e8c060;background:#fff center/cover;flex:none;box-shadow:0 0 10px #e8c06055}
+  .bagHead .who{flex:1;font-size:12px}
+  .bagHead .who b{font-size:15px;color:#e8c060;letter-spacing:2px}
+  .bar{position:relative;height:11px;border-radius:6px;background:#0007;border:1px solid #fff5;overflow:hidden;margin-top:4px}
+  .bar i{position:absolute;inset:0 auto 0 0}.bar span{position:absolute;inset:0;font:700 9px/10px system-ui;text-align:center;text-shadow:0 1px 2px #000}
+  .bar.hp i{background:linear-gradient(#ff7a6b,#e8483f)}.bar.mp i{background:linear-gradient(#8ab6ff,#4c8dff)}.bar.exp i{background:linear-gradient(#ffe38a,#e0a92e)}
+  .bagHead .sd{display:flex;align-items:center;gap:3px;font:700 14px system-ui;color:#ffe9a8}.bagHead .sd img{width:20px}
+  .bag .tabs button{flex:1;border:1.5px solid #e8c06055;border-bottom:0;background:#0003;color:#f3e6c4;border-radius:12px 12px 0 0;padding:7px 0;font:600 14px system-ui}
+  .bag .tabs button.on{background:#e8c060;color:#2b1d14}
+  .bag main{border-top:2px solid #e8c060}
+  .bag .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .bag .it{border-radius:12px;background:radial-gradient(circle at 50% 40%,#2d3e72,#151d3c);border:1.5px solid #e8c06044;box-shadow:inset 0 2px 6px #0008}
+  .bag .it b{color:#fff;text-shadow:0 1px 2px #000}
+  .bag .it.sel{border-color:#ffe38a;box-shadow:0 0 0 2px #ffe38a,0 0 14px #ffe38a99}
+  .bag .it.q::after{content:"快捷";position:absolute;left:3px;top:2px;font:700 9px system-ui;background:#e8c060;color:#2b1d14;border-radius:6px;padding:0 3px}
+  .bag .it.empty{opacity:.35;font-size:20px;color:#e8c060}
+  .bag .note{font-size:11px;margin:2px 2px 8px;display:flex;align-items:center;justify-content:space-between}
+  .bag .note span{opacity:.7}
+  .bag .sort{font:700 12px system-ui,"Noto Sans TC",sans-serif;padding:4px 12px;border-radius:999px;border:1px solid #e8c060;background:#e8c06022;color:#ffe38a;letter-spacing:0}
+  .bag h3 span{display:flex;gap:6px}
+  /* 長按搬位置（2026-12-14）：拿起來的那格變淡、跟著手指的分身、要放的那格虛線框；圖片不吃手指（iPhone 長按圖片會跳出存圖選單） */
+  .bag .it img{pointer-events:none;-webkit-user-drag:none}
+  .bag .it,.bag .row{-webkit-touch-callout:none}
+  .bag .lift{opacity:.3}
+  .bag .drop{outline:2px dashed #ffe38a;outline-offset:2px}
+  .ghost{position:fixed;z-index:60;pointer-events:none;margin:0;transform:scale(1.12);box-shadow:0 8px 22px #000b;opacity:.95}
+  .doll{display:grid;grid-template-columns:1fr 120px 1fr;gap:8px;align-items:center;margin:6px 0 4px}
+  .doll .me{height:200px;border-radius:50px;background:radial-gradient(circle,#3a4c88,#151d3c 70%);border:1.5px solid #e8c06055;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .doll .me img{height:94%;width:auto;object-fit:contain}
+  .doll .me canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+  .doll .col{display:flex;flex-direction:column;gap:8px}
+  .eq{border:1.5px dashed #e8c06066;border-radius:12px;padding:5px 6px;font-size:11px;background:#0003;min-height:44px}
+  .eq.on{border-style:solid;background:#22305e}
+  .eq.sel{box-shadow:0 0 0 2px #ffe38a,0 0 12px #ffe38a88}
+  .eq small{opacity:.65}.eq b{display:block;font-size:12px;color:#ffe9a8}.eq b img{width:22px;vertical-align:middle}
+  #info h4 img{width:24px;vertical-align:middle}
+  .bag h3{margin:12px 2px 6px;font-size:12px;color:#e8c060;letter-spacing:1px;display:flex;align-items:center;justify-content:space-between}
+  .bag h3 .auto{font:700 12px inherit;padding:4px 12px;border-radius:999px;border:1px solid #e8c060;background:#e8c06022;color:#ffe38a;letter-spacing:0}
+  .bag .row{touch-action:manipulation;display:flex;align-items:center;gap:8px;padding:6px;border-radius:10px;margin-bottom:6px;background:#0003;border:1px solid #e8c06033}
+  .bag .row.sel{border-color:#ffe38a;background:#22305e}
+  .bag .row .it{width:40px;flex:none}.bag .row .nm{flex:1;font-size:13px}.bag .row small{display:block;opacity:.7;font-size:11px}
+  .bag #info{background:#0c1228;border-top:2px solid #e8c060}
+  .bag #info h4{color:#e8c060}
+  .bag #info button{border:0;border-radius:12px;padding:9px 16px;font:700 14px system-ui;background:#e8c060;color:#2b1d14}
+  .qs{display:flex;gap:6px;margin:6px 0 2px;align-items:center}.qs .it{width:44px}.qs small{opacity:.7;font-size:11px}
+  .qs .it.arm{border-color:#ff6b5b;box-shadow:0 0 0 2px #ff6b5b}.qs .it.arm::after{content:"拿下";position:absolute;left:50%;top:-9px;transform:translateX(-50%);font:700 9px system-ui;background:#ff6b5b;color:#fff;border-radius:6px;padding:0 4px;white-space:nowrap}
+
+  /* ===== 商店：明亮的木頭店面，老闆在上面跟你講話，東西擺在貨架上、有價格牌 ===== */
+  #app.shop{background:#f4dcae url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cpath d='M0 20h120M0 39h120' stroke='%23e2c38a' stroke-width='1'/%3E%3C/svg%3E");color:#3a2618}
+  .shopHead{position:relative;background:linear-gradient(#8a5a33,#6b4526);padding:0 10px 10px;border-bottom:4px solid #4a2f1a}
+  .awning{height:16px;margin:0 -10px 8px;background:repeating-linear-gradient(90deg,var(--aw1) 0 26px,#fff7e6 26px 52px);border-radius:0 0 12px 12px;box-shadow:0 3px 0 #0002}
+  .sign{display:inline-block;background:#f6e3b8;color:#5a3418;border:3px solid #3e2614;border-radius:8px;padding:3px 12px;font:800 16px system-ui;letter-spacing:2px;box-shadow:0 3px 0 #3e2614}
+  .wallet{position:absolute;right:10px;top:22px;display:flex;align-items:center;gap:3px;background:#fff8e8;color:#5a3418;border-radius:14px;padding:2px 10px 2px 4px;font:800 14px system-ui;border:2px solid #3e2614}.wallet img{width:20px}
+  .keeper{display:flex;align-items:flex-end;gap:8px;margin-top:8px}
+  .keeper img{width:78px;height:78px;border-radius:14px;background:var(--aw1);border:3px solid #f6e3b8;flex:none;object-fit:cover}
+  .bubble{position:relative;flex:1;background:#fff;color:#3a2618;border-radius:14px;padding:8px 10px;font-size:13px;line-height:1.4;margin-bottom:6px;box-shadow:0 2px 0 #0003}
+  .bubble::before{content:"";position:absolute;left:-8px;bottom:12px;border:8px solid transparent;border-right-color:#fff;border-left:0}
+  .bubble b{display:block;font-size:11px;color:#a0522d}
+  .shop .tabs{padding:10px 12px 2px;gap:10px}
+  .shop .tabs button{flex:1;border:3px solid #6b4526;background:#fff3d6;color:#6b4526;border-radius:999px;padding:6px 0;font:800 15px system-ui;box-shadow:0 3px 0 #6b4526}
+  .shop .tabs button.on{background:#6b4526;color:#fff3d6;transform:translateY(2px);box-shadow:0 1px 0 #4a2f1a}
+  .shelf{display:grid;grid-template-columns:1fr 1fr;gap:14px 10px;padding-bottom:6px}
+  .ware{position:relative;background:#fffaf0;border-radius:12px;padding:8px 8px 10px;text-align:center;box-shadow:0 6px 0 -1px #a8784a,0 7px 0 #6b4526;font-size:13px;line-height:1.25}
+  .ware .it{width:58px;margin:0 auto 2px}
+  .ware small{display:block;opacity:.7;font-size:10.5px;min-height:26px}
+  .ware .tag{position:absolute;right:-4px;top:6px;background:#ffd84a;color:#5a3418;border-radius:4px 10px 10px 4px;padding:1px 7px 1px 9px;font:800 12px system-ui;box-shadow:0 1px 0 #a0761a;display:flex;align-items:center;gap:2px}
+  .ware .tag img{width:13px}
+  .ware .tag::before{content:"";width:4px;height:4px;border-radius:50%;background:#fffaf0;margin-right:3px}
+  .ware .have{position:absolute;left:6px;top:6px;font:700 10px system-ui;background:#6b452622;border-radius:6px;padding:0 4px}
+  .ware.sel{outline:3px solid #e8542f;outline-offset:2px}
+  .ware.off{opacity:.45}.ware.off .tag{background:#ccc;box-shadow:none}
+  .shop #info{background:#fffdf6;border-top:3px dashed #c9a46a;color:#3a2618;font-family:ui-monospace,"Noto Sans TC",monospace}
+  .shop #info h4{font-family:system-ui,"Noto Sans TC",sans-serif}
+  .shop #info button{border:3px solid #6b4526;border-radius:12px;padding:7px 14px;font:800 14px system-ui;background:#fff3d6;color:#6b4526}
+  .shop #info button.go{background:#e8542f;border-color:#9c2f14;color:#fff;transform:rotate(-3deg);font-size:16px;box-shadow:0 3px 0 #9c2f14}
+  .shop #info .rc{display:flex;justify-content:space-between;border-top:1px dashed #c9a46a;margin-top:4px;padding-top:4px;max-width:190px}
+  /* ===== 收藏卡（兌換代碼拿到的，2026-12-13）：跟遊戲不同的現代風，鑽石閃卡；拖曳轉、點一下翻面、點兩下或「收起來」關掉 ===== */
+  #cardv{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(ellipse at 50% 40%,#1d2a55,#070914 70%);perspective:1100px;touch-action:none;user-select:none;-webkit-user-select:none}
+  #cardv .card{position:relative;width:min(74vw,46vh,320px);aspect-ratio:5/7;transform-style:preserve-3d}
+  #cardv .face{position:absolute;inset:0;border-radius:18px;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;box-shadow:0 18px 50px #000c}
+  #cardv .front{padding:7px;background:conic-gradient(from var(--a,0deg),#e8f6ff,#9fd8ff,#f6d0ff,#ffffff,#a9f0ff,#e2c8ff,#e8f6ff)}
+  #cardv .front .in{position:absolute;inset:7px;border-radius:12px;overflow:hidden;background:linear-gradient(160deg,#2a1530,#0c0e22)}
+  #cardv .front img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  #cardv .front .none{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff6;font:600 13px system-ui}
+  #cardv .ssr{position:absolute;left:10px;top:8px;font:italic 900 30px/1 "Arial Black",system-ui;letter-spacing:-1px;background:linear-gradient(180deg,#fff,#bfe9ff 45%,#ff9cf0 60%,#fff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 3px #000a)}
+  #cardv .plate{position:absolute;left:0;right:0;bottom:0;padding:26px 12px 10px;background:linear-gradient(transparent,#000d 45%);color:#fff;font-family:system-ui,"Noto Sans TC",sans-serif}
+  #cardv .plate b{display:block;font-size:24px;letter-spacing:6px;text-shadow:0 0 10px #ff4a6a}
+  #cardv .plate span{display:inline-block;margin-right:12px;font:800 13px system-ui;color:#cfe9ff}
+  #cardv .plate span i{font-style:normal;color:#ffd75a;font-size:16px;margin-left:4px}
+  #cardv .holo{position:absolute;inset:0;pointer-events:none;mix-blend-mode:color-dodge;background:linear-gradient(115deg,transparent 30%,#ffffff90 44%,#9fe4ff80 50%,#ffa8f080 56%,transparent 70%) var(--p,50%) 0/260% 100%;opacity:var(--o,.15)}
+  #cardv .spark{position:absolute;width:10px;height:10px;pointer-events:none;background:radial-gradient(#fff,#fff0 60%);animation:tw 2.4s infinite ease-in-out}
+  #cardv .spark::before,#cardv .spark::after{content:"";position:absolute;left:4px;top:-6px;width:2px;height:22px;background:linear-gradient(#fff0,#fff,#fff0)}
+  #cardv .spark::after{transform:rotate(90deg)}
+  @keyframes tw{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1)}}
+  #cardv .back{transform:rotateY(180deg);background:radial-gradient(circle at 50% 45%,#1b2550,#090b18 75%);border:7px solid #2c3458;box-sizing:border-box;display:flex;align-items:center;justify-content:center}
+  #cardv .back::before{content:"";position:absolute;inset:0;opacity:.35;background:radial-gradient(circle,#fff 1px,transparent 1.5px) 0 0/22px 22px}
+  #cardv .back img{width:78%;filter:brightness(.55) saturate(.8);position:relative}
+  #cardv .hint{color:#fff8;font:13px system-ui}
+  #cardv button{font:700 16px system-ui;padding:9px 30px;border-radius:999px;border:2px solid #fffc;background:#fff2;color:#fff}
+</style>
+</head>
+<body>
+<div id="app">
+  <nav id="demo">示意切換：<button data-tab="bag" class="on">背包</button><button data-tab="item">道具店</button><button data-tab="gear">武器防具店</button></nav>
+  <div id="head"></div>
+  <div class="tabs" id="sub"></div>
+  <main id="main"></main>
+  <div id="info"></div>
+  <div id="toast"></div>
+</div>
+<script>
+// 圖片先抓成 blob 放記憶體：每按一下 ±、選一個東西都會重畫，新的 <img> 直接用記憶體裡的圖。
+// 不這樣的話，臨時網址設了 no-cache，每張圖都要回伺服器問一次，手機上圖和數字會閃一下
+const blobs = {}, ASSET = p => blobs[p] ?? p;
+const ICON_V = { card_guanyu: 3, hp_s: 3, hp_m: 3, hp_l: 3, mp_s: 3, mp_m: 3, mp_l: 3 };   // 換過圖的圖示加版本號，手機才不會一直用快取裡的舊圖（2026-12-14：魔關羽縮圖換了兩次）
+const ICON = n => ASSET(`../../models/icons/${n}.png${ICON_V[n] ? `?v=${ICON_V[n]}` : ''}`);
+// ---------- 資料（價格照系統設計 §4；sell＝能不能賣回店裡：有沒有在任何一間店賣） ----------
+const ITEMS = {
+  hp_s: { name: '小回復藥', fx: 'HP +80', price: 20, icon: 'hp_s', use: s => (s.hp = Math.min(s.maxHp, s.hp + 80)) },
+  mp_s: { name: '小星露', fx: 'MP +30', price: 30, icon: 'mp_s', use: s => (s.mp = Math.min(s.maxMp, s.mp + 30)) },
+  herb: { name: '解毒草', fx: '解除中毒', price: 15, icon: 'herb' },
+  balm: { name: '清涼膏', fx: '解除燒傷', price: 15, icon: 'balm' },
+  tea: { name: '暖身茶', fx: '解除減速', price: 15, icon: 'tea' },
+  mint: { name: '醒神薄荷', fx: '解除麻痺', price: 15, icon: 'mint' },
+  pot_atk: { name: '力量藥', fx: '攻擊 +10%，8 秒', price: 40, icon: 'pot_atk' },
+  pot_def: { name: '守護藥', fx: '防禦 +10%，8 秒', price: 40, icon: 'pot_def' },
+  pot_mag: { name: '星辰藥', fx: '魔攻 +10%，8 秒', price: 40, icon: 'pot_mag' },
+  pot_spd: { name: '疾風藥', fx: '移動速度 +15%，8 秒', price: 40, icon: 'pot_spd' },
+  powder_weak: { name: '虛弱粉', fx: '前方敵人攻擊 −8%，10 秒', price: 50, icon: 'powder_weak' },
+  powder_break: { name: '破甲粉', fx: '前方敵人防禦 −8%，10 秒', price: 50, icon: 'powder_break' },
+  powder_poison: { name: '毒粉', fx: '讓前方敵人中毒', price: 60, icon: 'powder_poison' },
+  powder_slow: { name: '遲緩粉', fx: '讓前方敵人減速', price: 60, icon: 'powder_slow' },
+  return: { name: '返回藥', fx: '傳送回宿屋', price: 40, icon: 'return' },
+  home: { name: '歸星石', fx: '回到這座島的傳送石。用一次就碎掉', price: 80, icon: 'home_stone', go: 'waystone' },   // 焰角島只有寶箱；天衡島解封後、鉤尾島的道具店才賣（2026-12-13，docs/寶物表.md）
+  feather: { name: '復活羽毛', fx: '倒下時自動復活一次', price: 1500, icon: 'feather', later: '第二章的島才開始賣' },
+  candy: { name: '憶星糖', fx: '解除遺忘', price: 100, icon: 'candy', later: '只在限定市集賣' },
+  medal: { name: '舊勳章', icon: 'q_medal', fx: '劇情道具：刻著 △。要交給南烽火台的老兵', emoji: '🎖️', story: true },
+  ember: { name: '火種', icon: 'q_ember', fx: '劇情道具：燼甲蟲背上的小火苗，放在手心也不燙。湊齊 5 個交給廣場的小焰', emoji: '🔥', story: true },   // shortcut: 圖示還沒畫（美術提示詞 19.10），先用表情符號
+  card_guanyu: { name: '魔關羽', fx: 'SSR 鑽石閃卡・收藏用。點兩下看卡片', icon: 'card_guanyu', story: true, card: { art: 'card_guanyu', atk: 8888888, def: 6666666 } },   // 兌換代碼 VIP888（graybox/codes.js），沒有其他功能
+  bottle: { name: '孩子的漂流瓶', fx: '劇情道具：裡面捲著一張紙條。要交給等孩子回來的母親', icon: 'q_bottle', emoji: '🍾', story: true },
+  mp_m: { name: '中星露', fx: 'MP +100', price: 120, icon: 'mp_m', use: s => (s.mp = Math.min(s.maxMp, s.mp + 100)) },   // 2026-12-14：照系統設計（以前是 +80、90 星砂）
+  bento: { name: '母親做的便當', fx: 'HP、MP 全回復', icon: 'q_bento', story: true, use: s => { s.hp = s.maxHp; s.mp = s.maxMp; } },
+  member: { name: '貝貝的會員卡', fx: '帶著它，橫甲島的道具店全部打 9 折', icon: 'q_member', story: true },   // 支線 hq1 的獎勵（graybox/story_hj.js）；圖示見美術提示詞 20 介面圖示
+  // 橫甲島：撿來給殼婆看的貝殼（graybox/story_hj.js 的 SHELLS，2026-12-14）；給她看過就交出去。圖示各一張（美術提示詞 19.15）
+  ...Object.fromEntries([['scallop', '大扇貝'], ['cowrie', '粉紅寶螺'], ['oyster', '厚殼牡蠣'], ['horn', '白角螺'], ['clam', '小蛤蜊'], ['spiral', '螺旋紋的貝殼']].map(([k, name]) => [`shell_${k}`, { name, fx: k === 'spiral' ? '劇情道具：貼在耳邊，聽得到海的聲音。拿去給殼婆' : '劇情道具：在橫甲島撿到的貝殼。拿去給殼婆看', icon: `q_shell_${k}`, story: true }])),
+  gift2: { name: '成對的雲莓糕', fx: '兩盒一模一樣的雲莓糕。天衡島支線：東派、西派各送一盒', icon: 'q_gift', story: true },   // 天衡島支線 tq3（graybox/story_tq.js）
+  q_tag: { name: '寄放牌', fx: '衡匠工坊的寄放牌：木牌從中間折成兩片，拿著這一片才能領回法杖', icon: 'q_tag', story: true },   // 天衡島 T07（graybox/story_tq.js）
+};
+let GEAR_SHOP = null;   // 武器防具店的貨架（null＝GEAR 裡有 shop 的；從遊戲開的照島換）
+const SHOP_ITEMS = ['hp_s', 'mp_s', 'herb', 'balm', 'tea', 'mint', 'pot_atk', 'pot_def', 'pot_mag', 'pot_spd', 'powder_weak', 'powder_break', 'powder_poison', 'powder_slow', 'return'];
+// 裝備：kind＝weapon／robe／shoes／acc；shop＝武器防具店有賣（價格照系統設計 §3，第一章第 1 座島；元素版貴 30%）
+const GEAR = {
+  w0: { icon: 'w_apprentice', kind: 'weapon', name: '見習法杖', emoji: '🪄', st: { 攻擊: 4, 魔攻: 6 }, price: 140, note: '序章的店' },
+  w1: { icon: 'w_coral', kind: 'weapon', name: '珊瑚杖', emoji: '🪄', st: { 攻擊: 9, 魔攻: 14 }, price: 540, shop: 1 },
+  w2: { icon: 'w_tide', kind: 'weapon', name: '潮紋杖', emoji: '🪄', st: { 攻擊: 9, 魔攻: 14 }, extra: '水屬性傷害 +15%', price: 700, shop: 1 },
+  r0: { icon: 'r_traveler', kind: 'robe', name: '旅人袍', emoji: '🧥', st: { HP: 10, 防禦: 4 }, price: 100, note: '序章的店' },
+  r1: { icon: 'r_shell', kind: 'robe', name: '貝紋袍', emoji: '🧥', st: { HP: 20, 防禦: 9 }, price: 420, shop: 1 },
+  r2: { icon: 'r_damp', kind: 'robe', name: '防潮袍', emoji: '🧥', st: { HP: 20, 防禦: 9 }, extra: '水屬性抗性 +20%', price: 550, shop: 1 },
+  s0: { icon: 's_straw', kind: 'shoes', name: '草編鞋', emoji: '👟', st: { 速度: 2 }, price: 60, note: '序章的店' },
+  s1: { icon: 's_wave', kind: 'shoes', name: '踏浪鞋', emoji: '👟', st: { 速度: 5 }, price: 240, shop: 1 },
+  a1: { icon: 'a_crab', kind: 'acc', name: '蟹殼護符', emoji: '🦀', st: {}, extra: '水屬性抗性 +30%', note: '鐵鉗巨蟹掉落・不能賣' },
+  a2: { icon: 'a_ember', kind: 'acc', name: '火種耳墜', emoji: '🔥', st: {}, extra: '火屬性傷害 +20%', note: '鬃王島才拿得到・不能賣' },   // 2026-12-14：留給鬃王島（第二章），焰角島不給
+  r3: { icon: 'r_water', kind: 'robe', name: '防水袍', emoji: '🧥', st: { HP: 40, 防禦: 13 }, extra: '水屬性抗性 +30%', note: '橫甲島支線「老鹹的大魚」的獎勵・不能賣' },   // 2026-12-14 定數值：比天衡島店裡的袍（HP 35、防禦 12）好一點，因為要先去海羯島學 □ 才拿得到
+  // 天衡島衡匠工坊（事件表第 6 節；價格比橫甲島貴 15%）、支線獎勵
+  w_twin: { icon: 'w_twin', kind: 'weapon', name: '雙羽杖', emoji: '🪄', st: { 攻擊: 12, 魔攻: 18 }, price: 620 },
+  w_gale: { icon: 'w_gale', kind: 'weapon', name: '旋風杖', emoji: '🪄', st: { 攻擊: 12, 魔攻: 18 }, extra: '風屬性傷害 +15%', price: 800 },
+  r_cloud: { icon: 'r_cloud', kind: 'robe', name: '雲紋袍', emoji: '🧥', st: { HP: 35, 防禦: 12 }, price: 480 },
+  r_breeze: { icon: 'r_breeze', kind: 'robe', name: '順風袍', emoji: '🧥', st: { HP: 35, 防禦: 12 }, extra: '風屬性抗性 +20%', price: 620 },
+  s_cloud: { icon: 's_cloud', kind: 'shoes', name: '雲履', emoji: '👟', st: { 速度: 7 }, price: 275 },
+  s_wind: { icon: 's_wind', kind: 'shoes', name: '風之鞋', emoji: '👟', st: { 速度: 10 }, note: '天衡島支線「風車少年」的獎勵・不能賣' },
+  a_balance: { icon: 'a_balance', kind: 'acc', name: '平衡耳環', emoji: '⚖️', st: {}, extra: '攻擊 +4%、防禦 +4%', note: '天衡島支線「東西派的和解」的獎勵・不能賣' },
+  a_twin: { icon: 'a_twin', kind: 'acc', name: '雙羽胸針', emoji: '🪶', st: {}, extra: '風屬性抗性 +30%', note: '天衡島雙頭鷹掉落・不能賣' },
+  a_lamp: { icon: 'a_lamp', kind: 'acc', name: '礦燈墜飾', st: {}, extra: '土屬性抗性 +30%', note: '海羯島礦車魔像掉落・不能賣' },   // 圖示還沒生
+  a3: { icon: 'a_medal', kind: 'acc', name: '老兵勳章', emoji: '🎖️', st: {}, extra: '防禦 +5%', note: '焰角島支線獎勵・不能賣' },
+  w3: { icon: 'w_ember', kind: 'weapon', name: '急火杖', emoji: '🪄', st: { 攻擊: 6, 魔攻: 10 }, extra: '施法時間變慢 10%', note: '焰角島支線獎勵・不能賣' },
+};
+const KIND = { weapon: '杖', robe: '袍', shoes: '鞋子', acc: '飾品' };   // 2026-12-13：工坊賣的是一般的杖和工作外袍，描星的力量在守星人自己身上
+const sellable = id => ITEMS[id] ? !ITEMS[id].story : GEAR[id] && GEAR[id].price != null && id !== 'w0';   // 店裡有賣過的才收；見習法杖不收（法杖最差也要有一支）
+const half = p => Math.floor(p / 2);   // 賣價：買價的一半，小數捨去
+const priceOf = id => (ITEMS[id] ?? GEAR[id]).price;
+let OFF = 1;   // 買價打幾折（橫甲島道具店：有貝貝的會員卡＝0.9）；賣價照原價的一半，不打折
+const buyPrice = id => ITEMS[id] && tab === 'item' ? Math.floor(priceOf(id) * OFF) : priceOf(id);
+const MAX = 9;
+let STEP = 1;   // 一次買幾個：天衡島的對稱屋只賣成對的（2）
+
+// ---------- 主角（Lv8；HP、MP 照系統設計 §2 的公式；攻擊魔攻防禦是示意） ----------
+let lastTap = {};   // 點兩下換上：上一次點的是哪件、什麼時候
+const need = lv => Math.round(20 * lv ** 1.5);   // 升級要的經驗（跟戰鬥介面一樣，系統設計 §2）；存檔的 exp 是這一級已經累積的
+const S = {
+  lv: 8, hp: 96, maxHp: 142, mp: 40, maxMp: 71, money: 1350, base: { 攻擊: 13, 魔攻: 14, 防禦: 12, HP: 142, 速度: 100 },
+  bag: { hp_s: 6, mp_s: 3, herb: 2, pot_mag: 1, powder_poison: 1, return: 1, feather: 1, candy: 1, bottle: 1 },
+  gear: ['w2', 'r2', 's1', 'a2'],                  // 背包裡、身上沒穿的裝備
+  eq: { weapon: 'w0', robe: 'r0', shoes: 's0', acc: ['a1', null, null] },
+  quick: ['hp_s', 'mp_s', null],                   // 戰鬥畫面的 3 格快捷欄
+};
+// 背包裡的裝備：身上穿的不算在 gear 清單；同一件可以有好幾件，這裡簡化成一件一格
+let tab = 'bag', sub = 'items', sel = null, qty = 1, qArm = null;   // qArm：快捷欄裡準備拿下的那一格
+const $ = id => document.getElementById(id);
+// 主角是男生還是女生：遊戲開的網址 #hero=、示意頁 ?hero=，沒有就照存檔的 gender（2026-12-14：以前頭像和 3D 都寫死男生）
+const SEX = () => new URLSearchParams(location.hash.slice(1)).get('hero') || new URLSearchParams(location.search).get('hero') || S.gender || 'boy';
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1600); }
+const icon = it => it.icon ? `<img src="${ICON(it.icon)}" alt=""${it.emoji ? ` onerror="this.outerHTML='${it.emoji}'"` : ` onerror="this.style.visibility='hidden'"`}>` : it.emoji;   // 圖示還沒生的（裝備、劇情道具）先用表情符號
+const coin = n => `<span class="pr"><img src="${ICON('stardust')}" alt="">${n.toLocaleString()}</span>`;
+
+// 能力值：底＋身上每件裝備
+function stats(eq = S.eq) {
+  const r = { ...S.base };
+  for (const id of [eq.weapon, eq.robe, eq.shoes, ...eq.acc]) if (id) for (const [k, v] of Object.entries(GEAR[id].st)) r[k] += v;
+  for (const k in r) r[k] = Math.round(r[k]);   // 升級每級 +0.6（戰鬥介面），存檔留小數、畫面只顯示整數（2026-12-14）
+  return r;
+}
+function tryOn(id) {   // 換上 id 之後的裝備（比較用）
+  const g = GEAR[id], eq = { ...S.eq, acc: [...S.eq.acc] };
+  if (g.kind === 'acc') { const i = eq.acc.indexOf(null); eq.acc[i < 0 ? 0 : i] = id; } else eq[g.kind] = id;
+  return eq;
+}
+function diff(id) {
+  const a = stats(), b = stats(tryOn(id));
+  return `<div class="stat">${Object.keys(a).map(k => `<span>${k} ${b[k]}${b[k] > a[k] ? ` <span class="up">▲${b[k] - a[k]}</span>` : b[k] < a[k] ? ` <span class="down">▼${a[k] - b[k]}</span>` : ''}</span>`).join('')}</div>`;
+}
+
+// ---------- 畫面：背包和商店是兩種不同的樣子（#app 的 class：bag／shop） ----------
+// 老闆的台詞：個性照劇情文件（貝貝什麼都用貝殼包、包裝費比東西貴；老錨是退休船長，三句不離海）
+// hi／sell 是進門的招呼（每次進店輪一句）；pick 是點到某樣東西（先找 id，再找種類），沒有的話用 any
+const SHOP = {
+  item: { sign: '貝貝的貝殼道具店', face: 'beibei', aw: '#f29bb0', who: '貝貝',
+    hi: ['歡迎光臨～每一樣都用貝殼包得漂漂亮亮的喔！', '今天想包哪一種貝殼？粉紅色的最可愛喔！', '包裝費？比東西貴一點點而已啦。'],
+    sell: ['要賣東西呀？用買價的一半收喔。店裡沒賣過的東西，貝貝就不知道值多少了～', '賣回來的東西，貝貝會重新包得跟新的一樣！'],
+    pick: { hp_s: '小回復藥！我用扇貝包，打開會「啵」一聲喔。', mp_s: '星露要裝在螺貝裡，才不會灑出來～', return: '返回藥！想家的時候喝一口，咻～就回宿屋了。',
+      powder: '這是要丟出去的……包裝就隨便包一下好了。', pot: '喝了會變強的藥！瓶子外面我綁了小貝殼喔。', cure: '便宜又好用！我送你一個小貝殼當贈品～' },
+    any: n => `「${n}」嗎？我幫你挑一個最漂亮的貝殼包起來！`,
+    bought: ['謝謝惠顧～貝殼記得留著喔！', '包好了！拆的時候小心別割到手～'], sold: ['收下了～我拿去重新包裝！', '謝謝～這個包一包又是新的了！'],
+    poor: '欸……星砂不夠耶。包裝費先不算你也不夠……', full: '你的包包已經塞不下了啦！貝殼會壓壞的～', no: '這個……貝貝不知道值多少耶。' },
+  gear: { sign: '老錨工坊', face: 'laoma', aw: '#4c79b8', who: '老錨',
+    hi: ['殼堡那邊的螃蟹很硬，帶支好杖再去。', '我以前開船的時候，海浪可比現在兇多了。', '要去殼堡？穿件防潮袍吧。'],
+    sell: ['舊裝備？半價收。身上穿著的，先脫下來再說。', '船上的小夥子正缺傢伙，舊的拿來吧。'],
+    pick: { w2: '潮紋杖。對付怕水的傢伙，比什麼都好用。', r2: '這件不怕浪打，我在船上穿了二十年……啊，是同款的啦。', s1: '踏浪鞋。甲板再滑，也站得穩。',
+      weapon: '好杖就像好舵，握起來要順手。', robe: '衣服要耐得住鹹水。這件不錯。', shoes: '腳下穩，才跑得掉。' },
+    any: n => `${n}？嗯，眼光不差。`,
+    bought: ['好。出海……我是說出門，小心點。', '拿去吧。別讓它生鏽了。'], sold: ['收了。拿去給船上的小夥子用。', '嗯，還能用。半價，不囉嗦。'],
+    poor: '星砂不夠？去外頭多打幾隻螃蟹再來。', no: '這東西我這裡沒賣過，不收。' },
+};
+let visit = 0, said = null;   // visit：第幾次進店（招呼輪著講）；said：剛買完、賣完要講的那句
+const pick1 = (a, k = visit) => Array.isArray(a) ? a[k % a.length] : a;
+const kindOf = id => GEAR[id]?.kind ?? (id.startsWith('powder') ? 'powder' : id.startsWith('pot_') ? 'pot' : ['herb', 'balm', 'tea', 'mint'].includes(id) ? 'cure' : null);
+function keeperLine(shop) {
+  if (said) return said;
+  const it = sel && (ITEMS[sel] ?? GEAR[sel]);
+  if (!it) return pick1(sub === 'buy' ? shop.hi : shop.sell);
+  if (sub === 'sell') return sellable(sel) ? `${it.name}啊……一個 ${half(it.price)} 星砂，怎麼樣？` : shop.no;
+  return shop.pick[sel] ?? shop.pick[kindOf(sel)] ?? shop.any(it.name);
+}
+function render() {
+  document.querySelectorAll('#demo button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  const app = $('app'), shop = SHOP[tab];
+  app.className = shop ? 'shop' : 'bag';
+  if (shop) {
+    app.style.setProperty('--aw1', shop.aw);
+    $('head').innerHTML = `<div class="shopHead"><div class="awning"></div><span class="sign">${shop.sign}</span>
+      <span class="wallet"><img src="${ICON('stardust')}" alt="星砂">${S.money.toLocaleString()}</span>
+      <div class="keeper"><img src="${ASSET(`../../models/portraits/${shop.face}.png?v=2`)}" alt=""><div class="bubble"><b>${shop.who}</b>${keeperLine(shop)}</div></div></div>`;
+  } else {
+    $('head').innerHTML = `<div class="bagHead"><div class="face" style="background-image:url(${ASSET(`../../models/portraits/hero_${SEX()}.png?v=2`)})"></div>
+      <div class="who"><b>背包</b>　Lv${S.lv}<div class="bar hp"><i style="width:${S.hp / S.maxHp * 100}%"></i><span>HP ${S.hp}／${S.maxHp}</span></div><div class="bar mp"><i style="width:${S.mp / S.maxMp * 100}%"></i><span>MP ${S.mp}／${S.maxMp}</span></div><div class="bar exp"><i style="width:${(S.exp ?? 0) / need(S.lv) * 100}%"></i><span>經驗 ${S.exp ?? 0}／${need(S.lv)}</span></div></div>
+      <span class="sd"><img src="${ICON('stardust')}" alt="星砂">${S.money.toLocaleString()}</span></div>`;
+  }
+  const subs = shop ? [['buy', '買'], ['sell', '賣']] : [['items', '道具'], ['equip', '裝備'], ...(GAME ? [['book', '手冊'], ['settings', '設定']] : [])];   // 手冊、設定：遊戲裡才有（從右下的按鈕搬進來：手冊 2026-12-12、設定 2026-12-13）
+  $('sub').innerHTML = subs.map(([k, t]) => `<button data-sub="${k}" class="${k === sub ? 'on' : ''}">${t}</button>`).join('');
+  $('sub').querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.sub === 'book' || b.dataset.sub === 'settings') return parent.postMessage({ open: b.dataset.sub }, location.origin); sub = b.dataset.sub; sel = null; qty = 1; said = null; render(); });
+  const m = $('main');
+  if (tab === 'bag' && sub === 'items') {
+    const cells = Object.entries(S.bag).map(([id, n]) => `<div class="it ${sel === id ? 'sel' : ''} ${S.quick.includes(id) ? 'q' : ''}" data-id="${id}">${icon(ITEMS[id])}${ITEMS[id].story ? '' : `<b>${n}</b>`}</div>`);
+    while (cells.length % 4 || cells.length < 16) cells.push('<div class="it empty"></div>');   // 空格子：看得出背包還有多少位置
+    m.innerHTML = `<div class="note"><span>每種最多帶 ${MAX} 個・長按可以搬位置</span><button class="sort">${sortLabel()}</button></div><div class="grid">${cells.join('')}</div>`;
+  } else if (tab === 'bag') {
+    const st = stats();
+    m.innerHTML = `<div class="doll"><div class="col">${['weapon', 'robe', 'shoes'].map(k => eqCell(k, S.eq[k])).join('')}</div>
+      <div class="me"><img src="${ASSET(`../../models/portraits/hero_${SEX()}_full.png?v=2`)}" alt=""></div>
+      <div class="col">${S.eq.acc.map((id, i) => eqCell('acc', id, i)).join('')}</div></div>
+      <div class="stat">${Object.entries(st).map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('')}</div>
+      <h3>背包裡的裝備<span><button class="sort">${sortLabel()}</button><button class="auto">自動換裝</button></span></h3>${S.gear.map(id => gearRow(id)).join('') || '<div class="note">（沒有）</div>'}`;
+  } else {
+    const list = sub === 'buy' ? (tab === 'item' ? SHOP_ITEMS : (GEAR_SHOP ?? Object.keys(GEAR).filter(id => GEAR[id].shop))) : tab === 'item' ? Object.keys(S.bag) : S.gear;
+    m.innerHTML = `<div class="shelf">${list.map(id => ware(id, sub === 'buy' ? buyPrice(id) : sellable(id) ? half(priceOf(id)) : null)).join('')}</div>`;
+  }
+  m.querySelectorAll('[data-id],[data-slot]').forEach(el => el.onclick = e => { e.stopPropagation(); const k = el.dataset.id ?? el.dataset.slot;
+    if (tab === 'bag' && sub === 'equip' && GEAR[k] && lastTap.k === k && e.timeStamp - lastTap.t < 400) { lastTap = {}; return equip(k); }
+    if (tab === 'bag' && ITEMS[k]?.card && lastTap.k === k && e.timeStamp - lastTap.t < 400) { lastTap = {}; return showCard(k); }   // 收藏卡點兩下：看卡片   // 背包裡的裝備點兩下：直接換上（第一下已經把畫面重畫，所以自己記時間，不靠 dblclick）
+    lastTap = { k, t: e.timeStamp }; sel = sel === k ? null : k; qty = 1; said = null; qArm = null; render(); });
+  // 點空白的地方（格子之間、空格子、上面的頭像）就取消選取
+  m.onclick = $('head').onclick = () => { if (sel || qArm != null) { sel = null; qArm = null; said = null; render(); } };
+  m.querySelector('.sort')?.addEventListener('click', e => { e.stopPropagation(); sortBag(); });
+  if (tab === 'bag' && sub === 'equip') { mountDoll(m.querySelector('.me')); m.querySelector('.auto').onclick = e => { e.stopPropagation(); autoEquip(); }; }
+  info();
+}
+
+// ---------- 排序（2026-12-14）：按一次照功能分類、再按照名稱第一個字、再按道具照數量（多到少）／裝備照攻擊＋魔攻（高到低），然後輪回第一種 ----------
+const ORDER = Object.keys(ITEMS), KORDER = ['weapon', 'robe', 'shoes', 'acc'], sortAt = { items: 0, equip: 0 }, sortShown = {};
+const itemCat = id => { const it = ITEMS[id]; if (it.story && !it.use) return 5; return /^HP/.test(it.fx) ? 0 : /^MP/.test(it.fx) ? 1 : /^解除/.test(it.fx) ? 2 : id.startsWith('pot_') ? 3 : id.startsWith('powder_') ? 4 : 5; };   // HP > MP > 解除狀態 > 增益 > 減益 > 其它（返回藥、歸星石、復活羽毛、劇情道具）
+const byFn = id => ITEMS[id] ? itemCat(id) * 100 + ORDER.indexOf(id) : KORDER.indexOf(GEAR[id].kind);   // 同一類照道具表的順序；裝備：杖 > 袍 > 鞋子 > 飾品
+const nameOf = id => (ITEMS[id] ?? GEAR[id]).name;
+const SORTS = [
+  ['功能', (a, b) => byFn(a) - byFn(b)],
+  ['名稱', (a, b) => nameOf(a).localeCompare(nameOf(b), 'zh-Hant-TW') || byFn(a) - byFn(b)],   // 台灣的排法：第一個字的筆畫
+  ['數量', (a, b) => S.bag[b] - S.bag[a] || byFn(a) - byFn(b)],
+  ['攻擊＋魔攻', (a, b) => SCORE.weapon(GEAR[b].st) - SCORE.weapon(GEAR[a].st) || byFn(a) - byFn(b)],
+];
+const sortLabel = () => sortShown[sub] ? `排序：${sortShown[sub]}` : '排序';
+function sortBag() {
+  const i = sortAt[sub], [label, cmp] = SORTS[i === 2 && sub === 'equip' ? 3 : i];
+  sortAt[sub] = (i + 1) % 3; sortShown[sub] = label;
+  if (sub === 'items') S.bag = Object.fromEntries(Object.keys(S.bag).sort(cmp).map(k => [k, S.bag[k]])); else S.gear.sort(cmp);   // 背包的順序就是 S.bag 的 key 順序（存檔照著存）
+  toast(`照${label}排好了`); sel = null; render();
+}
+// ---------- 長按搬位置（2026-12-14）：道具格子、背包裡的裝備按住 0.4 秒拿起來（手機震一下），拖到另一格放開就插到那一格的位置 ----------
+const hold = { t: 0, el: null, ghost: null, eat: false }, mainEl = $('main');
+const CELL = '.grid .it[data-id], .row[data-id]';
+const dropAt = (x, y) => { const t = document.elementFromPoint(x, y)?.closest(CELL); return t && mainEl.contains(t) && t !== hold.el ? t : null; };
+const moveGhost = (x, y) => Object.assign(hold.ghost.style, { left: `${x - hold.dx}px`, top: `${y - hold.dy}px` });
+function moveTo(from, to) {
+  if (sub === 'items') { const k = Object.keys(S.bag); k.splice(to, 0, k.splice(from, 1)[0]); S.bag = Object.fromEntries(k.map(id => [id, S.bag[id]])); }
+  else S.gear.splice(to, 0, S.gear.splice(from, 1)[0]);   // 同一件裝備可能有兩件：照畫面上第幾列算，不照名字
+  sortShown[sub] = null; sel = null; render();
+}
+mainEl.addEventListener('pointerdown', e => {
+  hold.eat = false;   // 上一次放開後沒有 click 的話，下一次按下就不再吃掉
+  const el = tab === 'bag' && (sub === 'items' || sub === 'equip') && e.target.closest(CELL); if (!el) return;
+  clearTimeout(hold.t); Object.assign(hold, { el, x: e.clientX, y: e.clientY, pid: e.pointerId });
+  hold.t = setTimeout(() => {
+    const r = el.getBoundingClientRect(); hold.dx = hold.x - r.left; hold.dy = hold.y - r.top;
+    hold.ghost = el.cloneNode(true); hold.ghost.classList.add('ghost'); hold.ghost.classList.remove('sel');
+    Object.assign(hold.ghost.style, { width: `${r.width}px`, height: `${r.height}px` });
+    $('app').append(hold.ghost); moveGhost(hold.x, hold.y); el.classList.add('lift'); navigator.vibrate?.(15);
+    try { mainEl.setPointerCapture(hold.pid); } catch {}
+  }, 400);
+});
+mainEl.addEventListener('pointermove', e => {
+  if (!hold.el || e.pointerId !== hold.pid) return;
+  if (!hold.ghost) { if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 8) { clearTimeout(hold.t); hold.el = null; } return; }   // 還沒拿起來就動了：是在捲動
+  moveGhost(e.clientX, e.clientY);
+  const over = dropAt(e.clientX, e.clientY);
+  mainEl.querySelectorAll('.drop').forEach(x => x !== over && x.classList.remove('drop')); over?.classList.add('drop');
+  const r = mainEl.getBoundingClientRect(); if (e.clientY < r.top + 36) mainEl.scrollTop -= 8; else if (e.clientY > r.bottom - 36) mainEl.scrollTop += 8;   // 拖到上下邊緣：自己捲
+});
+const dropIt = e => {
+  if (!hold.el || e.pointerId !== hold.pid) return;
+  clearTimeout(hold.t);
+  if (hold.ghost) {
+    const list = [...mainEl.querySelectorAll(CELL)], over = e.type === 'pointerup' && dropAt(e.clientX, e.clientY), from = list.indexOf(hold.el), to = over ? list.indexOf(over) : -1;
+    hold.ghost.remove(); hold.ghost = null; hold.el.classList.remove('lift'); mainEl.querySelectorAll('.drop').forEach(x => x.classList.remove('drop'));
+    hold.eat = true; setTimeout(() => { hold.eat = false; }, 300);   // 放開後那一下 click 不算「選取」或「點空白」
+    if (from >= 0 && to >= 0) moveTo(from, to);
+  }
+  hold.el = null;
+};
+mainEl.addEventListener('pointerup', dropIt); mainEl.addEventListener('pointercancel', dropIt);
+mainEl.addEventListener('click', e => { if (hold.eat) { hold.eat = false; e.stopImmediatePropagation(); } }, true);
+mainEl.addEventListener('touchmove', e => { if (hold.ghost) e.preventDefault(); }, { passive: false });   // 拿著東西的時候不捲動
+mainEl.addEventListener('contextmenu', e => { if (tab === 'bag') e.preventDefault(); });   // Android 長按不跳選單
+
+// ---------- 裝備頁中間的 3D 主角（models/hero_glb.js）：慢慢自己轉，手指左右拖可以轉，放開 1.5 秒後再繼續轉 ----------
+// 換上、卸下法杖、法袍、鞋子馬上跟著變；點背包裡還沒穿的先「試穿」，取消選取就換回去。在灰盒裡開的（iframe）會把身上穿的告訴灰盒，灰盒的主角跟著換
+// 省電：畫布只有中間那一格大；裝備頁沒顯示（換分頁、換店、切到背景）就不畫。3D 載不到就留原本的 2D 全身圖
+const doll = { yaw: 0.5, drag: null, idleAt: 0, raf: null, look: {}, cur: {} };
+function mountDoll(box) {
+  const tri = S.gear.includes(sel) && ['weapon', 'robe', 'shoes'].includes(GEAR[sel].kind) ? GEAR[sel] : null;   // 試穿
+  const pick = (k, t = tri) => (t?.kind === k ? t : GEAR[S.eq[k]])?.icon ?? null;
+  doll.look = { staff: pick('weapon'), robe: pick('robe'), shoes: pick('shoes') };
+  if (parent !== window) { S.look = { staff: pick('weapon', null), robe: pick('robe', null), shoes: pick('shoes', null) }; parent.postMessage({ heroLook: S.look }, location.origin); if (GAME) localStorage.setItem('star:hero', JSON.stringify(S)); }   // 試穿的不算；遊戲裡開的存進存檔
+  if (doll.failed) return;
+  if (!doll.cv) return doll.loading ||= initDoll().then(() => { const b = document.querySelector('.doll .me'); if (b) mountDoll(b); }, e => { doll.failed = true; console.warn('3D 主角載不到，用 2D 圖', e); });
+  box.replaceChildren(doll.cv);
+  const w = box.clientWidth, h = box.clientHeight;
+  if (w && (w !== doll.w || h !== doll.h)) { doll.w = w; doll.h = h; doll.r.setSize(w, h, false); doll.cam.aspect = w / h; doll.cam.updateProjectionMatrix(); }
+  if (doll.cur.staff !== doll.look.staff) doll.hero.userData.setStaff(doll.cur.staff = doll.look.staff);
+  if (doll.cur.robe !== doll.look.robe) doll.hero.userData.setRobe(doll.cur.robe = doll.look.robe);
+  if (doll.cur.shoes !== doll.look.shoes) doll.hero.userData.setShoes(doll.cur.shoes = doll.look.shoes);
+  dollLoop();
+}
+async function initDoll() {
+  const [THREE, { loadHero }] = await Promise.all([import('../../lib/three.module.js'), import('../../models/hero_glb.js?v=13')]);
+  const hero = await loadHero(SEX());
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true });   // 透明底：後面是那格原本的深藍漸層
+  r.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 0.6, 0.1, 20);
+  cam.position.set(0, 0.95, 3.4); cam.lookAt(0, 0.68, 0);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.4), hero);
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(2, 4, 3); scene.add(sun);
+  const cv = r.domElement;
+  cv.onpointerdown = e => { doll.drag = e.clientX; cv.setPointerCapture(e.pointerId); };
+  cv.onpointermove = e => { if (doll.drag == null) return; doll.yaw += (e.clientX - doll.drag) * 0.012; doll.drag = e.clientX; };
+  cv.onpointerup = cv.onpointercancel = () => { doll.drag = null; doll.idleAt = Math.max(doll.idleAt, performance.now() + 1500); };
+  cv.onclick = e => e.stopPropagation();   // 拖完放開不算「點空白的地方」
+  Object.assign(doll, { THREE, hero, r, scene, cam, cv });
+}
+function dollLoop() {
+  if (doll.raf) return;
+  let last = null;
+  const step = t => {
+    doll.raf = null;
+    if (!doll.cv.isConnected || document.hidden) return;   // 不在畫面上就停，回來時 mountDoll／visibilitychange 再叫起來
+    const dt = last == null ? 0 : Math.min(0.05, (t - last) / 1000); last = t;
+    // 不自己轉（2026-12-09 使用者說不要自動轉）：只有拖曳才轉
+    doll.hero.rotation.y = doll.yaw; doll.hero.userData.update(dt);
+    doll.r.render(doll.scene, doll.cam);
+    doll.raf = requestAnimationFrame(step);
+  };
+  doll.raf = requestAnimationFrame(step);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && doll.cv?.isConnected) dollLoop(); });
+const eqCell = (k, id, i) => `<div class="eq ${id ? 'on' : ''} ${sel === `slot:${k}:${i ?? ''}` ? 'sel' : ''}" data-slot="slot:${k}:${i ?? ''}"><small>${KIND[k]}${i != null ? i + 1 : ''}</small><b>${id ? `${icon(GEAR[id])} ${GEAR[id].name}` : '—'}</b></div>`;
+const gearFx = g => `${KIND[g.kind]}・${Object.entries(g.st).map(([k, v]) => `${k} +${v}`).join('、')}${g.extra ? `${Object.keys(g.st).length ? '、' : ''}${g.extra}` : ''}`;
+const gearRow = id => { const g = GEAR[id]; return `<div class="row ${sel === id ? 'sel' : ''}" data-id="${id}"><div class="it">${icon(g)}</div><div class="nm">${g.name}<small>${gearFx(g)}</small></div></div>`; };
+const ware = (id, p) => {   // 貨架上的一格：圖、名字、效果、價格牌
+  const it = ITEMS[id] ?? GEAR[id], have = S.bag[id];
+  return `<div class="ware ${sel === id ? 'sel' : ''} ${p == null ? 'off' : ''}" data-id="${id}">${have ? `<span class="have">有 ${have}</span>` : ''}
+    <span class="tag">${p == null ? '不收' : `<img src="${ICON('stardust')}" alt="">${p.toLocaleString()}`}</span>
+    <div class="it">${icon(it)}</div>${it.name}<small>${ITEMS[id] ? it.fx : gearFx(it)}</small></div>`;
+};
+
+// 下方的說明和按鈕
+function info() {
+  const el = $('info'), btn = (t, f, ok = true, alt) => { const b = document.createElement('button'); b.textContent = t; b.disabled = !ok; b.className = alt ? 'alt' : 'go'; b.onclick = f; return b; };
+  el.innerHTML = '';
+  if (!sel) { el.innerHTML = { bag: sub === 'items' ? '點一個道具看說明、使用、放進快捷欄。<div class="qs"><small>戰鬥的快捷欄<br>點兩下拿下</small></div>' : '點身上的一格可以卸下；點背包裡的裝備會顯示換上後能力怎麼變。', item: sub === 'buy' ? '點一樣東西，選數量再買。每種最多帶 9 個。' : '點一樣東西賣掉（買價的一半）。', gear: sub === 'buy' ? '點一件裝備，看換上後能力怎麼變。' : '身上穿的要先卸下才能賣。' }[tab]; if (tab === 'bag' && sub === 'items') el.querySelector('.qs').append(...quickBar().children); return; }
+  const box = document.createElement('div'), btns = document.createElement('div'); btns.className = 'btns'; el.append(box, btns);
+  if (sel.startsWith('slot:')) {   // 身上的一格
+    const [, k, i] = sel.split(':'), id = k === 'acc' ? S.eq.acc[+i] : S.eq[k];
+    box.innerHTML = id ? `<h4>${icon(GEAR[id])} ${GEAR[id].name}</h4>${GEAR[id].extra ?? ''}` : `<h4>${KIND[k]}</h4>空著。到背包裡點一件${KIND[k]}換上。`;
+    if (id && k !== 'weapon') btns.append(btn('卸下',
+       () => { if (k === 'acc') S.eq.acc[+i] = null; else S.eq[k] = null; S.gear.push(id); sel = null; toast(`卸下了${GEAR[id].name}`); render(); }));
+    if (k === 'weapon') {   // 法杖不能卸下：劇情要用法杖，最差也是見習法杖（見習法杖不能賣，所以一定在身上或背包裡）
+      if (id !== 'w0') btns.append(btn('換見習法杖', () => { if (!S.gear.includes('w0')) S.gear.push('w0'); equip('w0'); }));
+      else { const b = btn('無法卸下', null, false); b.style.cssText = 'background:#bbb;color:#666;box-shadow:none;opacity:1'; btns.append(b); }
+    }
+    return;
+  }
+  if (ITEMS[sel]) {
+    const it = ITEMS[sel], have = S.bag[sel] ?? 0;
+    box.innerHTML = `<h4>${it.name} <small>${it.fx}</small></h4>${it.later && tab === 'bag' ? `<small>${it.later}</small>` : ''}`;
+    if (tab === 'bag') {
+      if (it.card) btns.append(btn('看卡片', () => showCard(sel)));
+      if (!it.story || it.use) {   // 劇情道具裡能回 HP、MP 的（母親做的便當）也能用、能放快捷欄（2026-12-14）
+        box.append(quickBar(sel));
+        btns.append(btn('使用', () => {
+          if (it.go) { if (!GAME) return toast('遊戲裡才能用'); take(sel, 1); render(); return parent.postMessage({ warp: it.go }, location.origin); }   // 歸星石：交給遊戲傳送
+          if (!it.use) return toast('現在沒有需要解除的狀態'); it.use(S); take(sel, 1); toast(`用了${it.name}　${it.fx}`); render(); }));
+      }
+    } else if (sub === 'buy') {
+      const max = Math.floor(Math.max(0, Math.min(MAX - have, Math.floor(S.money / buyPrice(sel)))) / STEP) * STEP;
+      qty = Math.min(Math.max(qty, STEP), Math.max(max, STEP));
+      box.innerHTML += `<div>身上有 ${have} 個${have >= MAX ? '（滿了）' : ''}</div><div class="rc"><span>${it.name} ×${qty}</span><span>合計 ${coin(buyPrice(sel) * qty)}${OFF < 1 ? '（會員 9 折）' : ''}</span></div>`;
+      btns.append(btn('−', () => { qty = Math.max(STEP, qty - STEP); render(); }, qty > STEP, 1), Object.assign(document.createElement('b'), { textContent: qty }), btn('＋', () => { qty = Math.min(max, qty + STEP); render(); }, qty < max, 1));
+      btns.append(btn('買下', () => buy(sel, buyPrice(sel), qty), max > 0));
+      if (max === 0) { const odd = STEP > 1 && MAX - have > 0 && MAX - have < STEP;   // 對稱屋：只差一個也不賣
+        box.innerHTML += `<small class="down">${odd ? '這裡只賣成對的，每項物品最多持有 9 個' : have >= MAX ? '這種最多帶 9 個' : '星砂不夠'}</small>`; const l = odd ? SHOP[tab].odd : have >= MAX ? SHOP[tab].full : SHOP[tab].poor; if (l) $('head').querySelector('.bubble').lastChild.textContent = l; }
+    } else {
+      const p = sellable(sel) ? half(it.price) : null;
+      qty = Math.min(Math.max(qty, 1), have);
+      if (p == null) { box.innerHTML += '<small>店裡沒賣過，不能賣</small>'; btns.append(btn('不能賣', null, false)); return; }
+      box.innerHTML += `<div>身上有 ${have} 個・一個賣 ${coin(p)}</div><div class="rc"><span>${it.name} ×${qty}</span><span>合計 ${coin(p * qty)}</span></div>`;
+      btns.append(btn('−', () => { qty = Math.max(1, qty - 1); render(); }, qty > 1, 1), Object.assign(document.createElement('b'), { textContent: qty }), btn('＋', () => { qty = Math.min(have, qty + 1); render(); }, qty < have, 1));
+      btns.append(btn('賣出', () => sell(sel, p, qty)));
+    }
+    return;
+  }
+  const g = GEAR[sel], worn = Object.values(S.eq).flat().includes(sel);
+  box.innerHTML = `<h4>${icon(g)} ${g.name} <small>${KIND[g.kind]}</small></h4>${g.extra ?? ''}${g.note ? ` <small>（${g.note}）</small>` : ''}${worn ? '' : diff(sel)}`;
+  if (tab === 'bag') btns.append(btn('換上', () => equip(sel)));
+  else if (sub === 'buy') btns.append(btn(`買 ${g.price.toLocaleString()}`, () => buy(sel, g.price, 1), S.money >= g.price));
+  else { const p = sellable(sel) ? half(g.price) : null; btns.append(btn(p == null ? '不能賣' : `賣 ${p}`, () => sell(sel, p, 1), p != null)); }
+}
+function quickBar(id) {   // 3 格快捷欄：選了道具時點一格就放進去
+  const d = document.createElement('div'); d.className = 'qs';
+  S.quick.forEach((q, i) => {
+    const c = document.createElement('div'); c.className = `it ${qArm === i ? 'arm' : ''}`; c.innerHTML = q ? `${icon(ITEMS[q])}<b>${S.bag[q] ?? 0}</b>` : '＋';
+    c.onclick = e => {
+      e.stopPropagation();
+      // 放著東西的格子：點一下準備拿下（紅框），再點一次就拿下；選了同一個道具時點一下就拿下
+      if (q && (qArm === i || q === id)) { S.quick[i] = null; qArm = null; toast(`拿下了${ITEMS[q].name}`); return render(); }
+      if (!id) { if (!q) return toast('先點一個道具，再點這裡放進去'); qArm = i; return render(); }
+      const j = S.quick.indexOf(id); if (j >= 0) S.quick[j] = null; S.quick[i] = id; qArm = null; toast(`快捷欄第 ${i + 1} 格：${ITEMS[id].name}`); render();
+    };
+    d.append(c);
+  });
+  return d;
+}
+function sell(id, p, n) {
+  const name = (ITEMS[id] ?? GEAR[id]).name;
+  if (ITEMS[id]) take(id, n); else { S.gear.splice(S.gear.indexOf(id), 1); sel = null; }
+  S.money += p * n; said = pick1(SHOP[tab].sold, S.money);
+  toast(`賣掉${name}${n > 1 ? ` ×${n}` : ''}\n＋${(p * n).toLocaleString()} 星砂`); qty = 1; render();
+}
+function take(id, n) { S.bag[id] -= n; if (S.bag[id] <= 0) { delete S.bag[id]; S.quick = S.quick.map(q => q === id ? null : q); sel = null; } }
+function buy(id, price, n) {
+  if (S.money < price * n) { said = SHOP[tab]?.poor ?? null; return render(), toast('星砂不夠'); }
+  S.money -= price * n; if (SHOP[tab]) said = pick1(SHOP[tab].bought, S.money);
+  if (ITEMS[id]) S.bag[id] = (S.bag[id] ?? 0) + n; else S.gear.push(id);
+  toast(`買了${(ITEMS[id] ?? GEAR[id]).name}${n > 1 ? ` ×${n}` : ''}\n−${(price * n).toLocaleString()} 星砂`);
+  qty = 1; render();
+}
+// 自動換裝：法杖挑攻擊＋魔攻最高、法袍挑防禦最高、鞋子挑速度最高（一樣高就挑比較貴的，再一樣就不換）；飾品不動
+const SCORE = { weapon: st => (st.攻擊 ?? 0) + (st.魔攻 ?? 0), robe: st => st.防禦 ?? 0, shoes: st => st.速度 ?? 0 };
+function bestOf(kind, ids) {
+  const key = id => [SCORE[kind](GEAR[id].st), GEAR[id].price ?? 0];
+  return ids.reduce((b, id) => { const [x, y] = key(id), [bx, by] = b ? key(b) : [-1, -1]; return x > bx || (x === bx && y > by) ? id : b; }, null);
+}
+function autoEquip() {
+  const on = [];
+  for (const kind of ['weapon', 'robe', 'shoes']) {
+    const cur = S.eq[kind], best = bestOf(kind, [cur, ...S.gear.filter(id => GEAR[id].kind === kind)].filter(Boolean));   // 身上的排第一：一樣好就不換
+    if (!best || best === cur) continue;
+    S.gear.splice(S.gear.indexOf(best), 1); if (cur) S.gear.push(cur); S.eq[kind] = best; on.push(GEAR[best].name);
+  }
+  toast(on.length ? `換上了${on.join('、')}` : '已經是最好的了'); sel = null; render();
+}
+function equip(id) {
+  const g = GEAR[id];
+  let off;
+  if (g.kind === 'acc') { let i = S.eq.acc.indexOf(null); if (i < 0) i = 0; off = S.eq.acc[i]; S.eq.acc[i] = id; }
+  else { off = S.eq[g.kind]; S.eq[g.kind] = id; }
+  S.gear.splice(S.gear.indexOf(id), 1); if (off) S.gear.push(off);
+  toast(`換上了${g.name}`); sel = null; render();
+}
+
+// ---------- 收藏卡：手指拖到哪就轉到哪，上下左右 360 度都能轉、放開就停在那個角度（2026-12-14：以前放開會自己轉回正面或背面）；點兩下或「收起來」關掉 ----------
+function showCard(id) {
+  const c = ITEMS[id].card, v = document.createElement('div'); v.id = 'cardv';
+  const sparks = [[14, 22], [78, 12], [86, 58], [10, 70], [55, 40]].map(([x, y], i) => `<i class="spark" style="left:${x}%;top:${y}%;animation-delay:${i * 0.5}s"></i>`).join('');
+  v.innerHTML = `<div class="card"><div class="face front"><div class="in"><div class="none">卡面插圖還沒畫</div><img src="${ASSET(`../../models/art/${c.art}.webp`)}" alt="" onerror="this.remove()">
+      <div class="ssr">SSR</div><div class="plate"><b>${ITEMS[id].name}</b><span>攻擊力<i>${c.atk}</i></span><span>防禦力<i>${c.def}</i></span></div>${sparks}</div><div class="holo"></div></div>
+    <div class="face back"><img src="${ASSET('../../models/art/logo.webp?v=2')}" alt="星圖守望者"></div></div>
+    <div class="hint">拖曳轉動・點一下回到正面・點兩下收起來</div><button>收起來</button>`;
+  document.body.append(v);
+  const card = v.querySelector('.card'), front = v.querySelector('.front'), holo = v.querySelector('.holo');
+  // 用矩陣記方向：每次拖曳都繞「螢幕上」的軸轉，不管卡片現在轉到哪，手指往哪拖卡片就往哪轉（用尤拉角的話翻過去之後上下會反）
+  const q = new DOMMatrix(), drag = { id: null, x: 0, y: 0, moved: false };
+  let lastUp = 0, raf = 0;
+  const close = () => { cancelAnimationFrame(raf); v.remove(); };
+  const paint = () => {
+    card.style.transform = q.toString();
+    const tilt = Math.min(1, Math.hypot(q.m13, q.m23) * 1.2);   // 卡片法線偏離正對的程度：轉到側面時閃光最亮
+    holo.style.setProperty('--p', `${50 + q.m13 * 60 + q.m23 * 30}%`); holo.style.setProperty('--o', (0.15 + tilt * 0.7).toFixed(2));
+    front.style.setProperty('--a', `${Math.atan2(q.m13, q.m23 || 1e-6) * 180 / Math.PI * 2}deg`);
+  };
+  paint();
+  card.onpointerdown = e => { Object.assign(drag, { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }); card.setPointerCapture(e.pointerId); };
+  card.onpointermove = e => {
+    if (e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y, l = Math.hypot(dx, dy);
+    if (l < 1) return; if (l > 6) drag.moved = true;
+    drag.x = e.clientX; drag.y = e.clientY;
+    q.preMultiplySelf(new DOMMatrix().rotateAxisAngle(-dy / l, dx / l, 0, l * 0.5));   // 繞跟拖曳方向垂直的軸轉（往右拖 → 繞上下軸）
+    raf = raf || requestAnimationFrame(() => { raf = 0; paint(); });
+  };
+  card.onpointerup = card.onpointercancel = e => {
+    if (e.pointerId !== drag.id) return; drag.id = null;
+    if (drag.moved) return;   // 放開：停在這個角度
+    if (e.timeStamp - lastUp < 350) return close();   // 點兩下
+    lastUp = e.timeStamp;
+    card.style.transition = 'transform .45s ease-out'; q.setMatrixValue('none'); paint();   // 點一下：轉回正面（2026-12-14）
+    setTimeout(() => card.style.transition = '', 460);
+  };
+  v.querySelector('button').onclick = close;
+}
+
+// ---------- 從遊戲開的（graybox：網址 #game）：讀寫遊戲的存檔（localStorage 的 star:hero，見 graybox/save.js），不顯示示意切換 ----------
+// #isle=yj：焰角島的兩間店（阿炭的道具店、鐵鬚工坊），劇情解封（yj.sealed）之後進新貨
+const GH = new URLSearchParams(location.hash.slice(1)), GAME = GH.has('game');
+if (GAME) {
+  $('demo').style.display = 'none';
+  try { Object.assign(S, JSON.parse(localStorage.getItem('star:hero')) ?? {}); } catch {}
+  const _render = render;
+  render = (...a) => { _render(...a); localStorage.setItem('star:hero', JSON.stringify(S)); };   // 每改一次就存
+}
+if (GH.get('isle') === 'yj') {
+  const sealed = (() => { try { return JSON.parse(localStorage.getItem('story:焰角島') ?? '[]').includes('yj.sealed'); } catch { return false; } })();
+  // 序章：解封前解異常的藥只賣清涼膏（這座島只會燒傷）；解封後進其他島用得到的藥（2026-12-13）
+  SHOP_ITEMS.splice(0, SHOP_ITEMS.length, 'hp_s', 'mp_s', 'balm', 'return', ...(sealed ? ['herb', 'tea', 'mint', 'pot_atk', 'pot_def', 'pot_mag', 'powder_weak'] : []));
+  GEAR_SHOP = ['r0', 's0'];
+  SHOP.item = { sign: '阿炭的道具店', face: 'atan', aw: '#e8742f', who: '阿炭',
+    hi: sealed ? ['火回來了，藥水終於可以溫溫的喝了！全部都超讚的！', '新貨到了！力量藥、守護藥……超讚的啦！'] : ['歡迎光臨！店裡的東西全部都超讚的！', '這瓶回復藥超讚的！……嗯，每一瓶都超讚啦！', '要去烽火台？那回復藥超～讚的喔，多帶兩瓶！'],
+    sell: ['要賣東西？用買價的一半收！……收下來的東西也超讚的！', '賣回來的我再擦一擦，又是超讚的了！'],
+    pick: { hp_s: '小回復藥！超讚的！喝了 HP 就回來了！', mp_s: '小星露！畫符號的時候 MP 不夠，喝這個超讚的！', return: '返回藥！喝一口就回宿屋，超讚的！',
+      herb: '解毒草！也超讚的！', cure: '解藥！便宜又超讚！', pot: '喝了會變強的藥！超～讚的！' },
+    any: n => `「${n}」嗎？超讚的！`,
+    bought: ['謝謝惠顧！超讚的選擇！', '好眼光！……嗯，店裡全部都超讚的啦。'], sold: ['收下了！超讚的！', '謝謝～這個也超讚的！'],
+    poor: '欸……星砂不夠耶。這樣一點都不讚……', full: '你的包包塞不下了啦！再塞就不讚了！', no: '這個……阿炭沒賣過，不知道值多少耶。' };
+  SHOP.gear = { sign: '鐵鬚工坊', face: 'tiexu', aw: '#7a4a32', who: '鐵鬚',
+    hi: ['……要買？自己挑。', '我以前在炎老將軍底下當兵。……挑好了再叫我。', '熔岩龜那傢伙硬得很。穿件像樣的再去。'],
+    sell: ['舊的？半價。', '身上穿著的，先脫下來。'],
+    pick: { r0: '旅人袍。耐燒。', s0: '草編鞋。跑得掉，比什麼都重要。', weapon: '杖要握得順手。', robe: '衣服要耐得住火。', shoes: '腳下穩，才躲得開衝鋒。' },
+    any: n => `${n}？……嗯。`,
+    bought: ['拿去。', '……別弄壞了。'], sold: ['收了。', '嗯。半價，不囉嗦。'],
+    poor: '星砂不夠。去外頭多打幾隻再來。', no: '我這裡沒賣過，不收。' };
+}
+if (GH.get('isle') === 'hj') {
+  const sealed = (() => { try { return JSON.parse(localStorage.getItem('story:橫甲島') ?? '[]').includes('hj.sealed'); } catch { return false; } })();
+  // 橫甲島只會中毒（寄居蟹兵、刺河豚）和減速（泡泡水母的墨）：解封前賣解毒草、暖身茶；解封後進第一章其他島用得到的（2026-12-14）
+  SHOP_ITEMS.splice(0, SHOP_ITEMS.length, 'hp_s', 'mp_s', 'mp_m', 'herb', 'tea', 'balm', 'return', 'pot_def', ...(sealed ? ['mint', 'pot_atk', 'pot_mag', 'pot_spd', 'powder_weak', 'powder_slow'] : []));
+  GEAR_SHOP = ['w1', 'w2', 'r1', 'r2', 's1'];
+  if (S.bag.member) OFF = 0.9;
+  SHOP.item.hi = sealed ? ['孩子們回來了，貝貝的包裝也變漂亮了！', '潮水回來了～貝殼又可以撿了！'] : SHOP.item.hi;
+  if (OFF < 1) SHOP.item.hi = ['啊，是會員！今天也全部 9 折喔～', ...SHOP.item.hi];
+  SHOP.gear.hi = sealed ? ['潮水回來了。船……也該修一修了。', '殼堡那邊的事，聽說了。……做得好。'] : SHOP.gear.hi;
+  SHOP.gear.pick = { ...SHOP.gear.pick, w1: '珊瑚杖。輕，好揮。', r1: '貝紋袍。螃蟹的鉗子劃不破。' };
+}
+if (GH.get('isle') === 'tq') {   // 天衡島（2026-12-14）：對稱屋一次買兩個、衡匠工坊的五件裝備
+  const sealed = (() => { try { return JSON.parse(localStorage.getItem('story:天衡島') ?? '[]').includes('tq.sealed'); } catch { return false; } })();
+  SHOP_ITEMS.splice(0, SHOP_ITEMS.length, 'hp_s', 'mp_s', 'mint', 'return', ...(sealed ? ['herb', 'balm', 'tea', 'pot_atk', 'pot_def', 'pot_mag', 'pot_spd', 'powder_weak', 'powder_break', 'powder_poison', 'powder_slow'] : []));
+  GEAR_SHOP = ['w_twin', 'w_gale', 'r_cloud', 'r_breeze', 's_cloud'];
+  STEP = 2;
+  SHOP.item = { sign: '對稱屋', face: 'tq_pairshop', aw: '#b49ae8', who: '對稱屋老闆',
+    hi: sealed ? ['風回來了，門口的風鈴左邊響一下、右邊響一下。很好。', '新貨到了。每一樣都進了雙數。'] : ['歡迎光臨，買一個也要買兩個喔。', '左手拿一瓶，右手也要拿一瓶，才站得穩。'],
+    sell: ['要賣東西？……單數也收。只是我會皺眉頭。', '賣回來的我會湊成一對再擺出去。'],
+    pick: { hp_s: '小回復藥，兩瓶。', mp_s: '小星露，兩瓶。', mint: '醒神薄荷。這座島的怪會讓人麻痺，帶兩株。', return: '返回藥，兩瓶。一瓶去、一瓶……也是回來。' },
+    any: n => `「${n}」，兩個。`,
+    bought: ['謝謝惠顧。兩個，剛剛好。', '很對稱。慢走。'], sold: ['……單數。算了。', '收下了。'],
+    poor: '星砂不夠買兩個。一個不賣喔。', full: '你的包包滿了。', odd: '只差一個？不行，一個不對稱。', no: '這個我沒賣過，不知道另一個在哪裡。' };
+  SHOP.gear = { sign: '衡匠工坊', face: 'tq_hengjiang', aw: '#9aa1b5', who: '衡匠',
+    hi: sealed ? ['風車轉了，我的天秤也跟著晃。……要看什麼？', '每一件都重新秤過了。'] : ['每一件都秤過。左邊、右邊，一樣重。', '要挑裝備？慢慢看。'],
+    sell: ['要賣？先放上天秤秤一下。', '身上穿著的，先脫下來。'],
+    pick: { w_twin: '雙羽杖。兩根羽毛一樣重，我秤了三次。', w_gale: '旋風杖。風系的符號用它畫，比較順。', r_cloud: '雲紋袍。左袖右袖一樣長。', r_breeze: '順風袍。風打在身上會滑過去。', s_cloud: '雲履。一雙，當然是一雙。',
+      weapon: '只買一件？……好吧，杖本來就只有一支。', robe: '袍子，左右一樣重。', shoes: '鞋子是一雙的，最好。' },
+    any: n => `${n}。秤過了。`,
+    bought: ['拿好。左右手換著拿，才不會歪一邊。', '謝謝。'], sold: ['嗯……秤過了，半價。', '收下了。'],
+    poor: '星砂不夠。差多少，我秤得出來。', no: '這個我沒賣過，不收。' };
+}
+{ const isle = GH.get('isle'), sealed = n => { try { return JSON.parse(localStorage.getItem(`story:${n}`) ?? '[]').includes(`${isle}.sealed`); } catch { return false; } };
+  if ((isle === 'tq' && sealed('天衡島')) || isle === 'gw') SHOP_ITEMS.push('home'); }   // 歸星石：天衡島解封之後、鉤尾島的道具店（2026-12-13）。shortcut: 那兩座島的店還沒接上 isle 代號，接上時用 tq、gw
+document.querySelectorAll('#demo button').forEach(b => b.onclick = () => { tab = b.dataset.tab; sub = tab === 'bag' ? 'items' : 'buy'; sel = null; said = null; qArm = null; visit++; render(); });
+// 網址可以直接指定：#tab=gear&sub=buy&sel=w2（截圖用）
+const H = new URLSearchParams(location.hash.slice(1));
+if (H.has('tab')) { tab = H.get('tab'); sub = tab === 'bag' ? 'items' : 'buy'; }
+if (H.has('sub')) sub = H.get('sub');
+if (H.has('sel')) sel = H.get('sel');
+if (H.has('yaw')) { doll.yaw = +H.get('yaw'); doll.idleAt = Infinity; }   // 截圖用：固定角度、不自己轉
+render();
+const preload = [...new Set([...Object.values(ITEMS), ...Object.values(GEAR)].map(i => i.icon).filter(Boolean).concat('stardust'))].map(ICON)
+  .concat([`hero_${SEX()}`, `hero_${SEX()}_full`, ...Object.values(SHOP).map(s => s.face)].map(n => `../../models/portraits/${n}.png?v=2`));
+Promise.all(preload.map(p => fetch(p).then(r => r.ok ? r.blob() : null).then(b => { if (b) blobs[p] = URL.createObjectURL(b); }, () => {}))).then(render);
+
+// 自我檢查：買賣、上限 9、不能賣的東西、換裝
+(() => {
+  const keep = JSON.stringify(S);
+  S.money = 100; S.bag.hp_s = 8; buy('hp_s', 20, 1); console.assert(S.bag.hp_s === 9 && S.money === 80, '買一瓶小回復藥');
+  console.assert(!sellable('bottle') && sellable('feather') && !sellable('a1') && !sellable('w0') && sellable('w1'), '能不能賣');
+  S.gear = ['w1']; S.eq.weapon = 'w0'; equip('w1'); console.assert(S.eq.weapon === 'w1' && S.gear[0] === 'w0', '換裝要把舊的放回背包');
+  tab = 'item'; S.money = 0; S.bag.mp_s = 3; sell('mp_s', 15, 2); console.assert(S.bag.mp_s === 1 && S.money === 30, '一次賣 2 瓶');
+  S.quick = ['hp_s', null, null]; sel = null; tab = 'bag'; sub = 'items'; render();
+  const q0 = $('info').querySelector('.qs .it'); q0.click(); console.assert(qArm === 0 && S.quick[0] === 'hp_s', '點一下：準備拿下');
+  $('info').querySelector('.qs .it').click(); console.assert(S.quick[0] === null && qArm === null, '再點一次：拿下');
+  sel = 'hp_s'; render(); $('main').click(); console.assert(sel === null, '點空白的地方取消選取');
+  console.assert(SHOP.item.pick.hp_s !== SHOP.gear.any('x') && keeperLine(SHOP.gear) !== keeperLine(SHOP.item), '兩個老闆講的話不一樣');
+  tab = H.get('tab') ?? 'bag'; sub = H.get('sub') ?? (tab === 'bag' ? 'items' : 'buy');
+  Object.assign(S, JSON.parse(keep)); sel = H.get('sel'); said = null; qArm = null; render(); $('toast').classList.remove('on');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>戰鬥介面示意</title>
+<!-- 戰鬥介面的可點示意（直向手機）：按鈕位置、大小、血條、描星畫符號、道具欄、魔王血條和最後一擊。數值是示意用，見 docs/系統設計.md -->
+<style>
+  :root{--hp:#e8483f;--mp:#4c8dff;--gold:#ffcf40;--ink:#2b1d14}
+  html,body{margin:0;height:100%;background:#222;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:system-ui,"Noto Sans TC",sans-serif}
+  #app{position:relative;margin:0 auto;width:min(100vw,430px);height:100dvh;overflow:hidden;background:#c8673a url(戰鬥背景_角鬥場.jpg) center 30%/cover no-repeat;color:#fff}
+  #view{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .top{top:calc(10px + env(safe-area-inset-top))}
+  button{font-family:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  .t{text-shadow:0 1px 3px #000a}
+
+  /* 左上：主角 */
+  #me{position:absolute;left:10px;display:flex;gap:8px;align-items:flex-start}
+  #face{position:relative;width:54px;height:54px;border-radius:50%;border:3px solid #fff;background:#fff center/cover;box-shadow:0 2px 6px #0006;flex:none}
+  #face.clone{border-color:#b38cff}
+  #face b{position:absolute;right:-6px;bottom:-4px;font-size:11px;background:#2b1d14;border-radius:8px;padding:1px 5px}
+  #face i{position:absolute;left:-4px;top:-6px;font:700 11px system-ui;font-style:normal;background:#b38cff;border-radius:8px;padding:1px 5px;display:none}
+  #face.clone i{display:block}
+  .bar{position:relative;width:150px;height:14px;border-radius:7px;background:#0007;border:1.5px solid #fff9;overflow:hidden;margin-bottom:4px}
+  .bar>i{position:absolute;inset:0 auto 0 0;border-radius:6px;transition:width .25s}
+  .bar>span{position:absolute;inset:0;font:700 10px/13px system-ui;text-align:center;text-shadow:0 1px 2px #000}
+  #hp>i{background:linear-gradient(#ff7a6b,var(--hp))}
+  #mp>i{background:linear-gradient(#8ab6ff,var(--mp))}
+  #lv{font:700 12px system-ui;margin-bottom:3px}
+  #status{display:flex;gap:4px;min-height:24px}
+  .st{display:flex;align-items:center;gap:2px;font:700 11px system-ui;background:#0008;border-radius:10px;padding:2px 6px 2px 3px}
+
+  /* 右上：小地圖、手冊 */
+  #mini{position:absolute;right:10px;width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle,#d98b55 0 54%,#7b3b2b 55% 70%,#3a6e9c 71%);box-shadow:0 2px 6px #0006}
+  #mini::before{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#ff3b30;box-shadow:0 0 0 2px #fff}
+  #mini::after{content:"";position:absolute;left:50%;top:26%;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#7a0010;box-shadow:0 0 0 2px #ffd}
+  #bookBtn{position:absolute;right:16px;top:calc(84px + env(safe-area-inset-top));width:54px;height:40px;border-radius:12px;border:2px solid #fffb;background:#2b1d14b0;color:#fff;font-size:20px;line-height:1}
+  #bookBtn small{display:block;font-size:9px}
+  #opt{position:absolute;left:150px;bottom:calc(4px + env(safe-area-inset-bottom));border:0;border-radius:10px;background:#0009;color:#fff;font-size:11px;padding:4px 8px}
+
+  /* 主線目標、魔王血條 */
+  #goal{position:absolute;left:10px;right:80px;top:calc(76px + env(safe-area-inset-top));font:600 13px system-ui;background:#0008;border-left:4px solid var(--gold);border-radius:4px 10px 10px 4px;padding:5px 8px}
+  #boss{position:absolute;left:8px;right:8px;top:calc(130px + env(safe-area-inset-top))}
+  #boss .row{display:flex;justify-content:center;align-items:center;gap:8px;font:700 14px system-ui;margin-bottom:3px}
+  #bbar{position:relative;height:18px;border-radius:9px;border:2px solid #fff;overflow:hidden;box-shadow:0 2px 6px #0006}   /* 三層：黃→橘→紅，紅色下面是透明（沒有下一層了） */
+  #bbar>i{position:absolute;inset:0 auto 0 0;transition:width .25s}
+  #bbar>u{position:absolute;inset:0 auto 0 0;background:#fff;opacity:.7;transition:width .8s .3s}
+
+  #state{font-size:11px;padding:1px 7px;border-radius:9px;background:#555}
+  #state.open{background:var(--gold);color:var(--ink);animation:pulse .5s infinite alternate}
+  @keyframes pulse{to{transform:scale(1.12)}}
+
+  /* 左下：搖桿 */
+  #stick{position:absolute;left:22px;bottom:calc(30px + env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;background:#ffffff26;border:2px solid #ffffff6a}
+  #knob{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:#ffffffb0;pointer-events:none}
+
+  /* 右下：動作鍵 */
+  .act{position:absolute;border-radius:50%;border:3px solid #fffc;color:#fff;font-size:26px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 3px 8px #0006;overflow:hidden}
+  .act[hidden]{display:none}
+  .act small{font-size:10px;font-weight:700}
+  .ic{width:58%;height:auto;pointer-events:none;filter:drop-shadow(0 1px 1px #0008)}   /* 圖示：models/icons（make_icons.py 切的） */
+  .act .ic{filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 2px 2px #0006)}   /* 白色描邊：圖示跟按鈕底色接近時（法杖、閃避）才看得清楚 */
+  #atk .ic{width:62%}
+  #swap .ic{width:72%}
+  .slot .ic{width:82%;margin-top:2px}
+  #bookBtn .ic{width:24px;display:block;margin:0 auto}
+  .st .ic{width:16px;filter:none}
+  .act:active{transform:scale(.93)}
+  #atk{right:20px;bottom:calc(34px + env(safe-area-inset-bottom));width:92px;height:92px;background:#e0703acc;font-size:34px}
+  #dodge{right:124px;bottom:calc(22px + env(safe-area-inset-bottom));width:64px;height:64px;background:#3aa0e0cc}
+  #magic{right:30px;bottom:calc(144px + env(safe-area-inset-bottom));width:72px;height:72px;background:#8e5cffcc}
+  #swap{right:118px;bottom:calc(106px + env(safe-area-inset-bottom));width:50px;height:50px;background:#b38cffcc;font-size:22px}
+  .cd{position:absolute;inset:0;background:conic-gradient(#000a var(--p,0%),transparent 0);pointer-events:none}
+
+  /* 道具欄 */
+  #items{position:absolute;display:flex;gap:8px}
+  #items.A{right:40px;bottom:calc(228px + env(safe-area-inset-bottom));flex-direction:column-reverse}
+  #items.B{left:22px;bottom:calc(168px + env(safe-area-inset-bottom));flex-direction:column-reverse}
+  .slot{position:relative;width:52px;height:52px;border-radius:12px;border:2px solid #fffb;background:#2b1d14c0;color:#fff;font-size:24px;padding:0;overflow:hidden}
+  .slot b{position:absolute;right:3px;bottom:1px;font-size:11px}
+  .slot.empty{opacity:.4}
+
+  /* 描星 */
+  #ink{position:absolute;inset:0;width:100%;height:100%;display:none}
+  #blot{position:absolute;left:14%;top:30%;width:62%;height:34%;display:none;pointer-events:none;z-index:5;background:radial-gradient(ellipse at 45% 50%,#1c0b33 52%,#2a1150e0 62%,transparent 70%);border-radius:47% 53% 41% 59%/55% 44% 56% 45%}
+  #app.gazing #blot.on{display:block}
+  #gaze{position:absolute;inset:0;display:none;background:radial-gradient(circle at 50% 45%,#3b1d7a55,#14062ecc);pointer-events:none}
+  #app.gazing #gaze,#app.gazing #ink{display:block}
+  #gazeTop{position:absolute;left:16px;right:16px;top:calc(160px + env(safe-area-inset-top));text-align:center;font:700 15px system-ui}
+  #gazeBar{height:8px;border-radius:4px;background:#fff3;margin-top:6px;overflow:hidden}
+  #gazeBar i{display:block;height:100%;background:linear-gradient(90deg,#b38cff,#fff);width:100%}
+  #target{font:900 150px/1 system-ui;color:#ffe38a;opacity:.4;margin-top:40px;text-shadow:0 0 20px #fff6}
+  #app.gazing #stick,#app.gazing .act:not(#magic),#app.gazing #items{opacity:.25;pointer-events:none}
+
+  #pop{position:absolute;inset:0;pointer-events:none}
+  .num{position:absolute;font:900 26px system-ui;color:#fff;-webkit-text-stroke:1.5px #7a1a00;animation:up .9s ease-out forwards}
+  .num.big{font-size:36px;color:var(--gold)}
+  .num.guard{color:#ddd;font-size:19px;-webkit-text-stroke-color:#444}
+  #atk.full{box-shadow:0 0 0 4px #fff3b0,0 0 26px #ffd24a}
+  #slowfx{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px #6fd3ff;opacity:0;transition:opacity .2s}
+  .num.heal{color:#7dff8a;-webkit-text-stroke-color:#0b5a14}
+  @keyframes up{from{transform:translateY(0) scale(.6);opacity:1}30%{transform:translateY(-14px) scale(1.15)}to{transform:translateY(-46px);opacity:0}}
+  #toast{position:absolute;left:0;right:0;top:40%;text-align:center;font:800 26px system-ui;text-shadow:0 2px 6px #000c;pointer-events:none;opacity:0;transition:opacity .25s}
+  #toast small{display:block;font-size:14px;font-weight:600;margin-top:4px}
+  #toast.sm{font-size:17px;top:58%}
+  #toast.sm small{font-size:12px}
+  #hurt{position:absolute;inset:0;box-shadow:inset 0 0 60px #ff0000;opacity:0;transition:opacity .3s;pointer-events:none}
+
+  /* 示意選項、結束畫面 */
+  .sheet{position:absolute;inset:0;background:#000b;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+  .sheet.on{display:flex}
+  .card{background:#fff8e8;color:var(--ink);border-radius:16px;padding:16px;max-width:360px;max-height:85dvh;overflow:auto;font-size:14px;line-height:1.55}
+  .card h2{margin:0 0 8px;font-size:18px}
+  .got{display:flex;align-items:center;gap:8px;min-width:200px;margin:6px 0;text-align:left}
+  .got img{width:22px;height:22px;object-fit:contain}
+  .got b{margin-left:auto;font-variant-numeric:tabular-nums}
+  .got.up{justify-content:center;color:#c0602a;font-weight:700}
+  .card ul{padding-left:18px;margin:6px 0}
+  .seg{display:flex;gap:6px;margin:4px 0 10px;flex-wrap:wrap}
+  .seg button{border:2px solid #c9a96b;background:#fff;border-radius:10px;padding:6px 10px;font-size:14px}
+  .seg button.on{background:var(--gold);border-color:#a4801f}
+  .go{display:block;width:100%;border:0;border-radius:999px;background:var(--gold);font:700 17px system-ui;padding:10px;margin-top:8px}
+  /* 遊戲裡開的（?game）：模型載好前先蓋一層黑幕，不然會先閃一下預設的畫面（角鬥場、男主角打赤鬥），2026-12-13 */
+  #boot{position:fixed;inset:0;z-index:99;display:none;align-items:center;justify-content:center;background:#111;color:#fff9;font:700 14px system-ui,"Noto Sans TC",sans-serif}
+</style>
+</head>
+<body>
+<div id="boot">準備戰鬥……</div><script>if (/[?&]game(&|=|$)/.test(location.search)) document.getElementById('boot').style.display = 'flex';</script>
+<div id="app">
+  <canvas id="view"></canvas>
+  <button id="opt">⚙ 示意</button>
+  <div id="me" class="top">
+    <div id="face"><b>Lv5</b><i>分身</i></div>
+    <div>
+      <div class="bar" id="hp"><i></i><span></span></div>
+      <div class="bar" id="mp"><i></i><span></span></div>
+      <div id="status"></div>
+    </div>
+  </div>
+  <div id="mini" class="top" aria-label="小地圖"></div>
+  <button id="bookBtn" aria-label="星圖手冊"><img class="ic" src="../../models/icons/btn_book.png" alt=""><small>手冊</small></button>
+  <div id="goal" class="t">▶ 打倒赤鬥，解開焰角座的封印</div>
+  <div id="boss">
+    <div class="row t"><span>赤鬥</span><span id="state" hidden></span></div>
+    <div id="bbar"><u></u><i></i></div>
+  </div>
+
+  <div id="pop"></div>
+  <div id="hurt"></div>
+  <div id="slowfx"></div>
+
+  <div id="gaze"><div id="gazeTop" class="t"><span id="gazeMsg">描星中・時間變慢　在畫面上畫符號</span><div id="gazeBar"><i></i></div><div id="target"></div></div></div>
+  <canvas id="ink"></canvas>
+  <div id="blot"></div>
+
+  <div id="stick" aria-label="移動搖桿"><div id="knob"></div></div>
+  <div id="items" class="A"></div>
+  <button class="act" id="swap" aria-label="換人" hidden><img class="ic" src="../../models/icons/btn_swap.png" alt=""></button>
+  <button class="act" id="magic" aria-label="描星施法"><img class="ic" src="../../models/icons/btn_star.png" alt=""><small>描星</small><i class="cd"></i></button>
+  <button class="act" id="atk" aria-label="法杖普攻"><img class="ic" src="../../models/icons/btn_staff.png" alt=""><small>法杖</small><i class="cd"></i></button>
+  <button class="act" id="dodge" aria-label="閃避"><img class="ic" src="../../models/icons/btn_dodge.png" alt=""><small>閃避</small><i class="cd"></i></button>
+  <div id="toast"></div>
+
+  <div class="sheet" id="opts"><div class="card">
+    <h2>戰鬥介面示意</h2>
+    <p style="margin:0 0 8px" id="intro">直向手機、序章的赤鬥戰。按鈕都可以按，數值是示意用。</p>
+    <b>魔王</b>
+    <div class="seg" data-k="boss"><button data-v="chidou">赤鬥（序章）</button><button data-v="shishou">汐守（第一章）</button><button data-v="hengyin">衡音（第一章）</button></div>
+    <ul id="bossTips" hidden>
+      <li><b>汐守</b>：背著大蟹殼，殼關著的時候普攻只剩 5%、法術 10%，<b>△ 火球打在殼上只會冒煙</b>（水剋火）。</li>
+      <li><b>水砲</b>：她舉起大鉗子（「外面太危險了！」）約 1.4 秒後射出。身上有 <b>○ 護盾</b>就會彈回去打她的臉：暈眩 5 秒、<b>殼打開</b>（暈完之後隔 10 秒才會再射），這時全部 ×1.5（火球打腹部還是被水剋，×0.5）。學會 □ 岩牆的話，用岩牆擋更痛（土剋水）、暈得更久。</li>
+      <li>水砲被翻滾閃掉，會在地上留一顆<b>水珠</b>（踩到 +5 MP）；彈回去打中她也會掉 2 顆。所以魔力不夠時，可以先閃幾發撿水珠再畫護盾。</li>
+      <li><b>第二階段</b>（60%）：鉗子拍地「漲潮」，一圈水浪往外推：翻滾穿過去，或用護盾擋。<b>第三階段</b>（25%）：水砲一次兩發、暈眩縮短到 4 秒。</li>
+      <li>靠近時她會用大鉗子夾（前方 7 公尺）。最後一擊畫 ○。</li>
+    </ul>
+    <b>道具欄放哪裡</b>
+    <div class="seg" data-k="items"><button data-v="A" class="on">A 右手（✨ 上面，直的）</button><button data-v="B">B 左手（搖桿上面，直的）</button></div>
+    <b>主角</b>
+    <div class="seg" data-k="hero"><button data-v="boy" class="on">男</button><button data-v="girl">女</button></div>
+    <b>其他</b>
+    <div class="seg" data-k="misc"><button data-v="clone">分身在場（出現 ⇄）</button><button data-v="low">魔王只剩 5%（試最後一擊）</button></div>
+    <ul>
+      <li><b>法杖</b>：點一下射一顆星星，連點是三段連擊（第三下是大星爆）；<b>按住 0.6 秒</b>（按鈕發光）再放開是蓄力射擊。會自動面向赤鬥。</li>
+      <li><b>完美閃避</b>：赤鬥打到你的那一刻剛好在翻滾，時間會變慢 1 秒，3 秒內下一發連擊 ×3（反擊）。</li>
+      <li><b>傷害</b>：每一下有 ±10% 的隨機。法術最強（普攻的 15～20 倍）；蓄力射擊是普攻的 5～8 倍。赤鬥被連打 4 下左右會舉手格擋（身上一圈火焰護盾，約 2 秒）：這時普攻、連擊、星爆只剩 20%，法術剩 50%（灰色的數字），擋完會馬上揮拳；撞柱暈眩時全部 ×1.5（黃色）。</li>
+      <li><b>搖桿</b>：主角真的會走（每秒 9 公尺），可以繞著赤鬥跑。</li>
+      <li><b>💨 閃避</b>：往搖桿方向翻滾，0.3 秒無敵、冷卻 0.6 秒。翻滾也會滅掉燒傷。</li>
+      <li><b>赤鬥</b>：會追著你跑，靠近就揮拳（前方約 7 公尺，地上沒有提示，看他蓄力、角上的火變旺就要閃）。大吼「太慢了！」之後會低頭直線衝鋒：閃開讓他撞上石柱，他就會暈眩 4 秒（頭上轉星星），這就是他的破綻。</li>
+      <li><b>✨ 描星</b>：時間變慢，在畫面上畫符號（△ 火球、○ 護盾、∞ 治癒……）。準度 95% 以上完美（威力 +30%），88% 以上普通，以下失敗（不扣魔力，可以重畫）。</li>
+      <li><b>道具</b>：點一下就用，1 秒冷卻，每種最多 9 個。</li>
+      <li><b>魔王血條</b>：白線是 60%、25%，進下一個階段（赤鬥變快）。打到 0 會出現星座，10 秒內畫出符號才能解封。</li>
+      <li>魔力不會自己回（照文件，自動回魔是飾品效果），用 💧 小星露 +30。描星時間暫定 5 秒，每個法術暫定 15 MP（○ 護盾 8）。</li>
+    </ul>
+    <button class="go" id="close">開始試</button>
+  </div></div>
+  <div class="sheet" id="end"><div class="card" style="text-align:center"><h2 id="endT"></h2><p id="endP"></p><button class="go" id="again">再來一次</button></div></div>
+</div>
+
+<script type="module">
+import * as THREE from '../../lib/three.module.js';
+import { loadHero } from '../../models/hero_glb.js?v=13';
+import { loadProp } from '../../models/prop_glb.js';
+import { makeRecognizer } from '../../gesture.js';
+import { SYMBOLS, INFO } from '../../symbols.js';
+import { shakeOn, applyStick } from '../../graybox/settings.js';
+const ONE = Object.fromEntries(Object.entries(SYMBOLS).filter(([k]) => !['seal', 'serpent'].includes(k)));   // 兩筆的符號這裡先不收
+const recognize = makeRecognizer(ONE);
+const $ = id => document.getElementById(id), app = $('app');
+// ---------- 魔王：?boss=shishou 換成汐守（第一章；模型 models/shishou_armor.glb）。D＝那一章普攻一下的傷害（系統設計 §6），主角傷害照比例放大 ----------
+// ---------- 一般的怪：?mob=slime&n=2（遊戲裡碰到野外的怪、史萊姆考驗、熔岩龜、烽火石像）；time＝限時幾秒、bg＝地面（grass 草地、ash 炭木林、sand 訓練場、rock 岩地） ----------
+// 數值是序章（系統設計 §5）：小型怪約 5 下普攻打倒（Lv3 一下約 6.5，三段連擊的第三下 ×1.8）、經驗 2、星砂 3；中型怪 HP 約 ×12（殼硬的熔岩龜要用法術）、報酬 ×10
+// 模型跟遊戲裡一樣大（CHAR 倍，熔岩龜長 18 公尺、石像高 12 公尺）：r＝碰撞半徑、top＝頭頂多高（數字跳在那裡）、aim＝法杖瞄準的高度；reach＝出手距離、wind＝蓄力秒數（看到蓄力就翻滾）、lunge＝撲過來（不然是原地揮打）、ring＝每幾秒砸地放一圈震波、phys＝普攻打到的比例、burn＝讓主角燒傷的機率
+// shortcut: 只有焰角島的 7 種怪、序章的數值；做別的島時照章節放大（每章 ×1.8）、補那座島的怪
+// 2026-12-13：小型怪 HP ×2.5、中型怪 ×2（只按普攻太快打完）；小型怪多一招離遠了才用的（far）：
+//   hop 跳起來砸（史萊姆）、lob 丟東西（赤哥布林的火瓶、蝙蝠撒火星）、cone 前方噴火（火蜥蜴）、charge 直線衝撞（燼甲蟲）。地上先出現記號，要翻滾
+const FOES = {
+  slime: { name: '史萊姆', hp: 60, speed: 2.8, r: 1.1, reach: 3.4, wind: 0.8, dmg: 4, lunge: true, exp: 2, gold: 3, go: 'run', far: { kind: 'hop', cd: 5.5, min: 4, max: 10 } },   // 2026-12-14：一次來 2 隻，原本比赤哥布林還難打 → HP 80→60、速度 4.2→2.8、傷害 6→4、蓄力 0.6→0.8 秒、跳躍 3.5→5.5 秒一次
+  goblin_red: { name: '赤哥布林', hp: 100, speed: 5, r: 1.1, reach: 3.8, wind: 0.6, dmg: 8, burn: 0.3, exp: 2, gold: 4, go: 'run', far: { kind: 'lob', cd: 4, min: 4.5, n: 1, r: 2.2, k: 0.9, burn: 0.4 } },
+  lizard: { name: '火蜥蜴', hp: 110, speed: 3.2, r: 1.3, reach: 4.2, wind: 0.85, dmg: 9, burn: 0.4, exp: 3, gold: 3, go: 'run', far: { kind: 'cone', cd: 4.5, min: 3.5, max: 8 } },
+  beetle: { name: '燼甲蟲', hp: 110, speed: 2.6, r: 1.3, reach: 4, wind: 0.8, dmg: 8, lunge: true, phys: 0.75, exp: 3, gold: 3, go: 'run', far: { kind: 'charge', cd: 5, min: 6, max: 16 } },
+  bat: { name: '炭火蝙蝠', hp: 65, speed: 6, r: 1, reach: 3.6, wind: 0.45, dmg: 6, lunge: true, fly: 1.6, exp: 2, gold: 3, go: 'run', far: { kind: 'lob', cd: 3.5, min: 4, n: 2, r: 1.8, k: 0.6, burn: 0.2 } },
+  turtle: { name: '熔岩龜', hp: 960, speed: 2.4, spit: 5, r: 7, reach: 10, wind: 1, dmg: 14, ring: 8, phys: 0.5, exp: 20, gold: 30, top: 12, aim: 2, mid: true, go: 'walk', tip: ['熔岩龜', '殼很硬，普攻只剩一半：用描星畫 △ 火球。牠會從遠處吐熔岩，看地上的圈翻滾閃開'] },
+  // 橫甲島（第一章第 1 座島，2026-12-14）：照焰角島對應的怪，HP、傷害 ×1.3（你說要比焰角島強 1.2～1.4 倍）；經驗、星砂照系統設計 §5 第一章（小型 4、8，中型 ×10）
+  // isle：哪座島的怪（先備好時只載那座島的模型）；ink：大海星噴墨（黑色、不會燒傷）
+  slime_blue: { isle: 'hj', name: '藍史萊姆', hp: 78, speed: 2.8, r: 1.1, reach: 3.4, wind: 0.8, dmg: 5, lunge: true, exp: 4, gold: 8, go: 'run', far: { kind: 'hop', cd: 5.5, min: 4, max: 10 } },
+  goblin_blue: { isle: 'hj', name: '海盜藍哥布林', hp: 130, speed: 5, r: 1.1, reach: 3.8, wind: 0.6, dmg: 10, exp: 4, gold: 8, go: 'run', far: { kind: 'lob', cd: 4, min: 4.5, n: 1, r: 2.2, k: 0.9, burn: 0 } },
+  hermit: { isle: 'hj', name: '寄居蟹兵', hp: 143, speed: 2.6, r: 1.3, reach: 4, wind: 0.8, dmg: 10, lunge: true, phys: 0.6, exp: 4, gold: 8, go: 'walk', far: { kind: 'charge', cd: 2.5, min: 6, max: 16 } },
+  jelly: { isle: 'hj', name: '泡泡水母', hp: 105, speed: 4, r: 1, reach: 3.6, wind: 0.5, dmg: 8, lunge: true, fly: 1.2, exp: 4, gold: 8, go: 'walk', far: { kind: 'lob', cd: 3.5, min: 4, n: 2, r: 1.8, k: 0.6, burn: 0, ink: 0x9fdcff } },
+  puffer: { isle: 'hj', name: '刺河豚', hp: 120, speed: 3.6, r: 1.2, reach: 3.6, wind: 0.7, dmg: 10, lunge: true, exp: 4, gold: 8, go: 'walk', far: { kind: 'hop', cd: 5, min: 4, max: 10 } },
+  // 殼堡專門怪（2026-12-14）：動作和打法先比照寄居蟹兵、泡泡水母、刺河豚，只有血量和星砂不同；舉盾、搖鈴音波、緊閉這些新招式還沒做
+  hj_guard: { isle: 'hj', set: 'shell', haste: 2, name: '貝盾衛兵', hp: 320, speed: 2.6, r: 1.3, reach: 4, wind: 0.4, dmg: 15, lunge: true, phys: 0.6, exp: 4, gold: 10, go: 'walk', far: { kind: 'charge', cd: 2.5, min: 6, max: 16 } },
+  hj_seahorse: { isle: 'hj', set: 'shell', haste: 2, name: '搖鈴海馬', hp: 240, speed: 4, r: 1, reach: 3.6, wind: 0.25, dmg: 12, lunge: true, fly: 1.2, exp: 4, gold: 10, go: 'walk', far: { kind: 'lob', cd: 1.75, min: 4, n: 2, r: 1.8, k: 0.6, burn: 0, ink: 0xc9a8ff } },
+  hj_clam: { isle: 'hj', set: 'shell', haste: 2, name: '珍珠蚌', hp: 280, speed: 3.6, r: 1.2, reach: 3.6, wind: 0.35, dmg: 15, lunge: true, exp: 4, gold: 10, go: 'walk', far: { kind: 'hop', cd: 2.5, min: 4, max: 10 } },
+  // 天衡島（2026-12-14）：el: 'wind'＝風系（雙羽胸針抗 30%）。新招式：para＝被打到麻痺幾秒（走得很慢、不能翻滾）；jitter＝牠活著的時候描星的線會抖幾像素；
+  // pull＝每隔幾秒把主角吸過去 2 秒再砸地；two＝兩顆頭各打各的（啄的同時另一顆頭吐風彈）；push＝震波把人推出去幾公尺，推出場地邊緣就算被吹下橋
+  slime_white: { isle: 'tq', el: 'wind', name: '白史萊姆', hp: 90, speed: 2.8, r: 1.1, reach: 3.4, wind: 0.8, dmg: 6, lunge: true, exp: 4, gold: 8, go: 'run', far: { kind: 'hop', cd: 5.5, min: 4, max: 10 } },
+  sheep: { isle: 'tq', el: 'wind', name: '雲綿羊', hp: 160, speed: 2.6, r: 1.3, reach: 4, wind: 0.8, dmg: 11, lunge: true, phys: 0.75, exp: 4, gold: 8, go: 'walk', far: { kind: 'charge', cd: 5, min: 6, max: 16 } },
+  chime: { isle: 'tq', el: 'wind', para: 1.5, jitter: 7, name: '風鈴妖', hp: 120, speed: 4, r: 1, reach: 3.6, wind: 0.5, dmg: 9, lunge: true, fly: 1.2, exp: 4, gold: 8, go: 'walk', far: { kind: 'lob', cd: 3.5, min: 4, n: 2, r: 1.8, k: 0.6, burn: 0, ink: 0xd8f3e6 } },
+  goblin_green: { isle: 'tq', el: 'wind', name: '綠哥布林', hp: 150, speed: 5, r: 1.1, reach: 3.8, wind: 0.6, dmg: 11, exp: 4, gold: 8, go: 'run', far: { kind: 'lob', cd: 4, min: 4.5, n: 1, r: 2.2, k: 0.9, burn: 0 } },
+  feather: { isle: 'tq', el: 'wind', name: '羽毛精', hp: 200, speed: 6, r: 1, reach: 3.6, wind: 0.45, dmg: 9, lunge: true, fly: 1.6, exp: 4, gold: 8, go: 'walk', far: { kind: 'lob', cd: 3.5, min: 4, n: 2, r: 1.8, k: 0.6, burn: 0, ink: 0xffffff } },
+  // 天秤之塔的專門怪（2026-12-14，只在塔裡出現、只跟彼此搭配）：還沒有自己的模型，先借羽毛精、風鈴妖、綠哥布林換色（model、hue）；血和攻擊比野外的高
+  // 天秤之塔的三隻（2026-12-14 換成自己的模型）。blot＝被牠的墨水彈打中，描星畫面多一塊墨漬幾秒；miss＝撲空了筆尖插在地上幾秒；dizzy＝被 ๑ 旋風吹到會轉幾秒（這段時間線不抖）；
+  // front＝正面的普攻剩幾成（背後、卡住的時候不減）；stuck＝衝撞完卡住幾秒；heavy＝旋風吹不動（其他小怪會被吹退 4 公尺）；slamAnim、slamT＝砸地用的動作和幾秒落地
+  tq_judge: { isle: 'tq', set: 'tower', el: 'wind', blot: 4, miss: 1.5, name: '判羽', hp: 260, speed: 6.5, r: 1, reach: 3.6, wind: 0.4, dmg: 14, lunge: true, fly: 0.9, exp: 6, gold: 12, go: 'walk', far: { kind: 'lob', cd: 2.6, min: 4, n: 3, r: 1.8, k: 0.6, burn: 0, ink: 0x6a3fb0 } },
+  tq_bell: { isle: 'tq', set: 'tower', el: 'wind', para: 1.5, jitter: 7, dizzy: 3, name: '秤鈴', hp: 240, speed: 4.2, r: 1, reach: 3.6, wind: 0.4, dmg: 13, lunge: true, fly: 0.8, exp: 6, gold: 12, go: 'walk', far: { kind: 'lob', anim: 'toss', cd: 2.8, min: 4, n: 2, r: 1.8, k: 0.6, burn: 0, ink: 0xd8dde6 } },
+  tq_guard: { isle: 'tq', set: 'tower', el: 'wind', front: 0.5, stuck: 1.5, heavy: true, ring: 7, ringR: 6, push: 3, slamAnim: 'slam', slamT: 0.6, name: '砝碼衛兵', hp: 300, speed: 3, r: 1.2, reach: 3.8, wind: 0.5, dmg: 15, lunge: true, exp: 6, gold: 12, go: 'walk', far: { kind: 'charge', cd: 3, min: 6, max: 16 } },
+  whirl: { isle: 'tq', el: 'wind', pull: 9, name: '旋風精靈', hp: 1400, speed: 3.4, spit: 5, ink: 0xbfe8d8, r: 3, reach: 6.5, wind: 1, dmg: 20, ring: 8, phys: 0.5, exp: 45, gold: 90, top: 9, aim: 1.2, mid: true, go: 'walk', tip: ['旋風精靈', '身體一直在轉，普攻只剩一半：用 △ 火球打。牠會把你吸過去再甩出風圈：被吸的時候往外跑，風圈來了就翻滾'] },
+  eagle: { isle: 'tq', el: 'wind', two: true, push: 9, name: '雙頭鷹', hp: 1350, speed: 3, r: 3.5, reach: 7.5, wind: 1.2, dmg: 23, ring: 9, ringR: 18, exp: 45, gold: 90, top: 9, aim: 2, mid: true, go: 'walk', tip: ['雙頭鷹', '兩顆頭各打各的：一顆啄、一顆吐風彈。拍翅膀吹出的風會把你推出去，別站在場地邊緣：翻滾穿過去'] },
+  // 海羯島（2026-12-14 第一版：數值照天衡島的小怪往上一點，招式先借現有的；岩牆還沒有專門的互動）
+  slime_brown: { isle: 'hk', el: 'earth', name: '褐史萊姆', hp: 95, speed: 2.8, r: 1.1, reach: 3.4, wind: 0.8, dmg: 6, lunge: true, exp: 4, gold: 8, go: 'run', far: { kind: 'hop', cd: 5.5, min: 4, max: 10 } },
+  goblin_brown: { isle: 'hk', el: 'earth', name: '褐哥布林', hp: 155, speed: 5, r: 1.1, reach: 3.8, wind: 0.6, dmg: 11, exp: 4, gold: 8, go: 'run', far: { kind: 'lob', cd: 4, min: 4.5, n: 1, r: 2.2, k: 0.9, burn: 0 } },
+  hk_rockimp: { isle: 'hk', el: 'earth', name: '石頭人仔', hp: 170, speed: 2.2, r: 1.1, reach: 3.6, wind: 0.7, dmg: 11, phys: 0.75, exp: 4, gold: 8, go: 'walk', far: { kind: 'lob', cd: 3.5, min: 4.5, n: 1, r: 2.2, k: 0.9, burn: 0 } },
+  hk_mole: { isle: 'hk', el: 'earth', name: '礦坑鼴鼠', hp: 140, speed: 4.2, r: 1.1, reach: 3.6, wind: 0.7, dmg: 10, lunge: true, exp: 4, gold: 8, go: 'walk', far: { kind: 'hop', cd: 5, min: 4, max: 10 } },
+  hk_goat: { isle: 'hk', el: 'earth', name: '鐵頭山羊', hp: 170, speed: 3.4, r: 1.3, reach: 4, wind: 0.8, dmg: 12, lunge: true, phys: 0.75, exp: 4, gold: 8, go: 'walk', far: { kind: 'charge', cd: 4.5, min: 6, max: 16 } },
+  hk_crystal: { isle: 'hk', el: 'earth', name: '晶石巨蜥', hp: 1400, speed: 2.6, spit: 5, ink: 0xb9a8ff, r: 4, reach: 7, wind: 1, dmg: 20, ring: 9, phys: 0.5, exp: 45, gold: 90, top: 8, aim: 1.2, mid: true, go: 'walk', tip: ['晶石巨蜥', '岩石鱗片很硬，普攻只剩一半：用法術打。背上的水晶亮起來就是要射了，往旁邊翻滾；尾巴掃過來的圈也用翻滾躲'] },
+  hk_minecart: { isle: 'hk', el: 'earth', name: '礦車魔像', hp: 1450, speed: 3.4, r: 3.5, reach: 7.5, wind: 1.2, dmg: 23, ring: 9, ringR: 20, phys: 0.5, exp: 45, gold: 90, top: 10, aim: 2, mid: true, go: 'walk', tip: ['礦車魔像', '鐵做的車身很硬，普攻只剩一半：用法術打。舉起鐵軌手臂就是要砸了，往旁邊翻滾'] },
+  starfish: { isle: 'hj', name: '大海星', hp: 1250, speed: 2.6, spit: 5, ink: 0x2a2140, r: 4, reach: 7, wind: 1, dmg: 18, ring: 9, exp: 40, gold: 80, top: 8, aim: 1.2, mid: true, go: 'walk', tip: ['大海星', '會從遠處噴墨：看地上的圈翻滾閃開，或畫 ○ 護盾擋住。轉起來砸地時翻滾穿過震波'] },
+  crab: { isle: 'hj', name: '鐵鉗巨蟹', hp: 1150, speed: 3, r: 3.5, reach: 7.5, wind: 1.2, dmg: 21, ring: 9, ringR: 20.8, phys: 0.5, exp: 40, gold: 80, top: 10, aim: 2, mid: true, go: 'walk', tip: ['鐵鉗巨蟹', '殼很硬，普攻只剩一半：用法術打。舉起鉗子就是要夾了，往旁邊翻滾'] },
+  statue: { name: '烽火石像', hp: 880, speed: 3, toss: 6, r: 3.5, reach: 7.5, wind: 1.3, dmg: 16, ring: 9, exp: 20, gold: 30, top: 12, aim: 2.2, mid: true, go: 'walk', tip: ['烽火石像', '舉起手就是要砸下來了：往旁邊翻滾。離太遠會丟石頭過來'] },
+};
+// 先備好（2026-12-13）：遊戲在島上先在背景開這頁（?warm），three.js、主角和怪的模型檔先載進記憶體（THREE.Cache），停在這裡等；
+// 碰到怪時遊戲才把這場的參數傳過來（{ fight: 'mob=slime&n=2&…' }），從這行往下才開始（開 3D、擺場地）。沒有 ?warm 就照網址
+const Q = await (async () => {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('warm')) return q;
+  THREE.Cache.enabled = true;
+  const got = new Promise(r => addEventListener('message', e => { if (e.origin === location.origin && e.data?.fight) r(e.data.fight); }));
+  parent.postMessage({ warm: 'ready' }, location.origin);
+  const file = new THREE.FileLoader().setResponseType('arraybuffer'), M = new URL('../../models/', location.href);
+  for (const u of [`hero_${q.get('hero') ?? 'boy'}.glb?v=4`, 'staffs.glb', ...Object.keys(FOES).filter(k => (FOES[k].isle ?? 'yj') === (q.get('isle') || 'yj')).map(k => `${k}.glb`), 'chidou.glb', 'buildings/yj_training.glb', q.get('isle') === 'hj' ? 'buildings/hj_castle_int.glb' : 'buildings/yj_arena.glb'])
+    file.loadAsync(new URL(u, M).href).catch(() => {});   // 載不到的沒關係，開打時會再抓
+  return new URLSearchParams(await got);
+})(), T0 = performance.now();   // T0：這場開始的時間（備好的頁早就開了）
+const MOB = FOES[Q.get('mob')] ? Q.get('mob') : null, FOE0 = FOES[MOB], WITH = (Q.get('with') ?? '').split(',').filter(k => FOES[k] && !FOES[k].mid), NFOE = WITH.length ? 1 + WITH.length : Math.max(1, Math.min(5, +Q.get('n') || 1)), TIME = +Q.get('time') || 0, CAP = +Q.get('cap') || 99;
+let FOE = FOE0;   // 2026-12-14：一場可以混好幾種怪（?with=）。每隻怪自己的資料在 f.F；處理某一隻的時候把 FOE 換成牠的，處理完換回主要的那隻
+const GANG = WITH.some(k => k !== MOB), KIND = i => i && WITH.length ? WITH[i - 1] : MOB;
+// TRIAL：炎老的史萊姆考驗（?trial，2026-12-12）：HP 多一點、三種打法輪流（衝撞、跳起來砸、防禦）、同時最多 2 隻上來打，其他的在旁邊繞圈
+const TRIAL = Q.has('trial') && MOB === 'slime', TRIAL_HP = 48;   // Lv5 只按普攻約 26 秒、會閃約 37 秒；Lv1 攻擊少兩成多，會閃的也在 60 秒內   // CAP：這座島的推薦等級上限，超過就打怪經驗遞減
+// 從遊戲開的（?game）：主角的等級、HP、MP、背包從存檔讀（star:hero，graybox/save.js），打完寫回去
+const INGAME = Q.has('game') && parent !== window;
+let HERO = null; try { HERO = INGAME ? JSON.parse(localStorage.getItem('star:hero')) : null; } catch { HERO = null; }
+const WIND_RES = (HERO?.eq?.acc ?? []).includes('a_twin') || Q.has('twin');   // 天衡島雙頭鷹掉的雙羽胸針（?twin 示意頁測試用）
+// 學會的法術（2026-12-13）：遊戲裡只有學會的符號有效果，一個都還沒學會（炎老教 △ 之前）就不出現「描星」；單獨開這頁（測試）全部都會
+// shortcut: 只有焰角島有劇情；別的島做劇情時，在 LEARN 補上學會那個法術的旗標
+const LEARN = { fire: 'yj.fire', shield: 'hj.shield', wind: 'tq.spiral', wall: 'hk.wall' };
+const FLAGS = new Set(INGAME ? Object.keys(localStorage).filter(k => k.startsWith('story:')).flatMap(k => { try { return JSON.parse(localStorage.getItem(k)) ?? []; } catch { return []; } }) : []);
+const knows = name => !INGAME || FLAGS.has(LEARN[name]);
+const LV = HERO?.lv ?? 5, DEF = HERO?.base?.防禦 ?? 10;
+const BOSS = MOB ? { id: 'mob', lv: LV, name: FOE.name, star: '', sym: null, mark: '', el: 'fire', D: 10, hp: 140, mp: 65, maxHp: TRIAL ? TRIAL_HP * NFOE : WITH.length ? FOE.hp + WITH.reduce((t, k) => t + FOES[k].hp, 0) : FOE.hp * NFOE, size: FOE.aim ?? 0.6, r: FOE.r,
+    goal: TIME ? `${TIME} 秒內打倒 ${NFOE} 隻${FOE.name}` : GANG ? `打倒 ${NFOE} 隻怪` : `打倒${FOE.name}`, tip: FOE.tip ?? [GANG ? `${FOE.name}帶著同伴出現了！` : `${FOE.name}${NFOE > 1 ? ` ×${NFOE}` : ''}出現了！`, '點法杖攻擊，看到牠蓄力就翻滾閃開'] }
+  : Q.get('boss') === 'shishou'
+  ? { id: 'shishou', lv: 12, name: '汐守', star: '橫甲座', sym: 'shield', mark: '○', el: 'water', D: 18, hp: 200, mp: 90, maxHp: 11200, size: 1.5, r: 3.6, goal: '打倒汐守，解開橫甲座的封印', tip: ['汐守會舉起大鉗子射水砲', '畫 ○ 護盾把水砲彈回去！'] }
+  : Q.get('boss') === 'hengyin'   // 2026-12-14 天衡島：血量照第一章（11,200），打法還沒模擬過
+  ? { id: 'hengyin', lv: 13, name: '衡音', star: '天衡座', sym: 'wind', mark: '๑', el: 'wind', D: 18, hp: 200, mp: 90, maxHp: 11200, size: 1.4, r: 2.4, goal: '打倒衡音，解開天衡座的封印', tip: ['衡音出招後天秤會歪一邊：趁機用 △ 火球', '她喊「決定不了」時，畫螺旋把天秤轉回來！'] }
+  : { id: 'chidou', lv: 5, exp: 40, name: '赤鬥', star: '焰角座', sym: 'fire', mark: '△', el: 'fire', D: 10, hp: 140, mp: 65, maxHp: 10000, size: 1.4, r: 2.2, goal: '打倒赤鬥，解開焰角座的封印', tip: ['赤鬥會低頭衝鋒', '閃開，讓他撞上石柱！'] };
+// 元素相剋（設計文件 §4）：水剋火、火剋風、風剋土、土剋水
+const EL_OF = { fire: 'fire', sun: 'fire', arrow: 'fire', ice: 'water', wind: 'wind', thunder: 'wind', wall: 'earth', quake: 'earth', vine: 'earth' }, BEATS = { water: 'fire', fire: 'wind', wind: 'earth', earth: 'water' };
+const ELEM = kind => { const a = EL_OF[kind]; return !a ? 1 : BEATS[a] === BOSS.el ? 1.5 : BEATS[BOSS.el] === a ? 0.5 : 1; };
+const BS = BOSS.size;   // 魔王比主角大一號（附身的赤鬥、汐守）：模型和跟著身體的特效、碰撞半徑一起放大
+console.assert(BOSS.id !== 'shishou' || (ELEM('fire') === 0.5 && ELEM('wall') === 1.5 && ELEM('wind') === 1), '汐守（水）：火 ×0.5、土 ×1.5');
+
+// ---------- 3D：角鬥場、主角、赤鬥（跟灰盒一樣放大 2.4 倍、每秒 9 公尺） ----------
+const CHAR = 2.4, SPEED = 9, view = $('view');
+const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, stencil: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fd3ff);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 400);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x664433, 1.6));
+const sun = new THREE.DirectionalLight(0xfff2d6, 1.4); sun.position.set(30, 60, 40); scene.add(sun);
+const me = new THREE.Group(), boss = new THREE.Group(); me.position.set(0, 0, 8); boss.position.set(0, 0, -5); scene.add(me, boss);
+// 腳下的圓影子（2026-12-13）：戰鬥頁沒開陰影貼圖，主角、怪看起來像浮著。中間深、邊緣淡的圓貼在地上
+const SHADOW = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, '#000000cc'); gr.addColorStop(0.6, '#00000088'); gr.addColorStop(1, '#00000000'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const blob = r => { const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: SHADOW, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.05; m.renderOrder = -1; return m; };
+me.add(blob(0.5 * CHAR)); if (!MOB) boss.add(blob(BOSS.r * 0.9));
+let H = null, B = null, pillars = [], floorR = 20, RECT = null, standR = 0;   // standR：角鬥場大門那半圈（z > 0）看台最下面矮牆的半徑   // RECT：長方形的場地 [半寬, 半長]（訓練場）
+function keepIn(v, pad = 0) {   // 拉回場地裡
+  if (RECT) { v.x = Math.max(-RECT[0] + pad, Math.min(RECT[0] - pad, v.x)); v.z = Math.max(-RECT[1] + pad, Math.min(RECT[1] - pad, v.z)); return v; }
+  const r = Math.hypot(v.x, v.z), R = floorR - pad; if (r > R) { v.x *= R / r; v.z *= R / r; }
+  if (standR && v.z > -pad) {   // 2026-12-13：看台那半圈只到矮牆（以前整圈都到外牆，主角和赤鬥會走進階梯看台裡）。看台兩端貼著 z = 0 的隔牆：離哪邊近就推到哪邊
+    const Rs = standR - 1.5 - pad, rs = Math.hypot(v.x, v.z);
+    if (rs > Rs) { if (v.z + pad < rs - Rs) v.z = -pad; else { v.x *= Rs / rs; v.z *= Rs / rs; } }
+  }
+  return v;
+}
+const roomy = (x, z, pad) => { const t = keepIn(V(x, 0, z), pad); return t.x === x && t.z === z; };   // 離場地邊緣（外牆、看台）還有 pad 公尺
+const aura = new THREE.PointLight(0xff3010, 12, 7); aura.position.set(0, 3 * BS, 0); boss.add(aura);   // 赤鬥身上的紅光
+if (MOB) aura.intensity = 0;
+
+// ---------- 特效：發光粒子（火焰、爆炸、閃光）、法術飛彈、護盾 ----------
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#fff'); gr.addColorStop(0.35, '#ffffffb0'); gr.addColorStop(1, '#fff0'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const parts = [], shots = [], V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+function spark(pos, color, size = 1, life = 0.6, vel = V(0, 2, 0), spread = 1, add = true) {   // add=false：一般混色（暗色的火才不會變白）
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false, transparent: true }));
+  m.position.copy(pos); m.scale.setScalar(size); scene.add(m);
+  parts.push({ m, life, t: 0, size, v: vel.clone().add(V((Math.random() - 0.5) * spread, Math.random() * spread * 0.6, (Math.random() - 0.5) * spread)) });
+}
+function burst(pos, color, n = 16, size = 1.6, spread = 9) { for (let i = 0; i < n; i++) spark(pos, color, size, 0.5, V(0, 1, 0), spread); }
+const COLOR = { charge: 0xfff0a0, fire: 0xff6a1a, ice: 0x8fe8ff, thunder: 0xfff27a, wind: 0xb8ffcf, wall: 0xd9a066, quake: 0xd9a066, sun: 0xffd23a, lion: 0xffd23a, arrow: 0xff8a3a, vine: 0x7ddc5a, star: 0xffe38a };
+function shoot(kind, size, onHit) {   // 從法杖頭飛向赤鬥
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: COLOR[kind] ?? 0xd9b3ff, blending: THREE.AdditiveBlending, depthWrite: false }));
+  m.scale.setScalar(size); scene.add(m);
+  const from = me.position.clone().add(V(Math.sin(me.rotation.y) * 1.2, 2.6, Math.cos(me.rotation.y) * 1.2));
+  shots.push({ m, from, kind, size, t: 0, dur: kind === 'star' ? 0.18 : 0.38, onHit });
+}
+const bubble = new THREE.Mesh(new THREE.SphereGeometry(2.3, 24, 16), new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
+bubble.position.y = 2; me.add(bubble);
+const guardFx = new THREE.Mesh(new THREE.SphereGeometry(3.2, 24, 16), new THREE.MeshBasicMaterial({ color: 0xff7a30, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));   // 赤鬥格擋時的火焰護盾
+guardFx.position.y = 2.6 * BS; guardFx.scale.setScalar(BS); guardFx.visible = false; boss.add(guardFx);
+function fx(dt) {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.t += dt; const k = p.t / p.life;
+    if (k >= 1) { scene.remove(p.m); p.m.material.dispose(); parts.splice(i, 1); continue; }
+    p.m.position.addScaledVector(p.v, dt); p.m.material.opacity = 1 - k; p.m.scale.setScalar(p.size * (1 - 0.5 * k));
+  }
+  const to = boss.position.clone().add(V(0, 2.6 * BS, 0));
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i]; s.t += dt; const k = Math.min(1, s.t / s.dur);
+    s.m.position.lerpVectors(s.from, to, k); s.m.position.y += Math.sin(k * Math.PI) * 0.8;
+    if (s.kind !== 'star' || Math.random() < 0.5) spark(s.m.position, COLOR[s.kind] ?? 0xd9b3ff, s.size * 0.6, 0.35, V(), 0.6);   // 尾巴
+    if (k >= 1) { scene.remove(s.m); shots.splice(i, 1); burst(to, COLOR[s.kind] ?? 0xd9b3ff, s.kind === 'star' && s.size < 1.5 ? 5 : 18, s.kind === 'star' && s.size < 1.5 ? 0.9 : 1.8); s.onHit(); }
+  }
+  guardFx.visible = S.st === 'guard'; guardFx.material.opacity = 0.13 + 0.06 * Math.sin(performance.now() / 90);
+  bubble.visible = S.shield > 0; bubble.material.opacity = 0.16 + 0.08 * Math.sin(performance.now() / 120);
+  if (B && !S.over && BOSS.id === 'chidou') {   // 角上的暗紅火焰：蓄力、衝鋒時燒得更旺
+    const hot = ['windup', 'roar', 'charge'].includes(S.st) ? 3 : 1, c = Math.cos(boss.rotation.y), sn = Math.sin(boss.rotation.y);
+    for (const side of [-1, 1]) for (let i = 0; i < hot; i++) {
+      const lx = side * 0.75 * BS, ly = 3.6 * BS, lz = 0.1 * BS;   // 角的弧頂（模型座標 x 0.31、y 1.5 × CHAR），2026-12-13 從角的外面移進來
+      const r = Math.random(); spark(horns ? horns.head.localToWorld(horns[(side + 1) / 2].clone()) : V(boss.position.x + lx * c + lz * sn, ly, boss.position.z - lx * sn + lz * c), r < 0.45 ? 0x8a0f05 : r < 0.85 ? 0xc8230a : 0xff6a1a, 0.55 + Math.random() * 0.25 * hot, 0.5, V(0, 2.2, 0), 0.5, false);
+    }
+    if (S.st === 'stun') for (let k = 0; k < 3; k++) { const a = performance.now() / 250 + k * 2.1; spark(V(boss.position.x + Math.cos(a) * 1.3 * BS, 4.6 * BS, boss.position.z + Math.sin(a) * 1.3 * BS), 0xffe38a, 0.7, 0.25, V(), 0); }   // 頭上轉圈的星星
+    if (S.st === 'charge') spark(V(boss.position.x, 0.6, boss.position.z), Math.random() < 0.5 ? 0xa8180a : 0xff5a10, 1.3, 0.5, V(0, 1.5, 0), 2, false);
+    aura.intensity = 8 + 6 * hot + 3 * Math.sin(performance.now() / 90);
+  }
+  if (B && !S.over && BOSS.id === 'shishou' && S.st === 'stun') for (let k = 0; k < 3; k++) { const a = performance.now() / 250 + k * 2.1; spark(V(boss.position.x + Math.cos(a) * 1.3 * BS, 5 * BS, boss.position.z + Math.sin(a) * 1.3 * BS), 0xffe38a, 0.7, 0.25, V(), 0); }
+}
+// 2026-12-14：汐守在殼堡內部打（以前借角鬥場）：跟島上走進去的是同一個模型，圓形的地板、四根柱子在牆邊
+if (!MOB && Q.get('boss') === 'shishou') Promise.all([loadProp('hj_castle_int'), fetch('../../models/buildings/hj_castle_int.json').then(r => r.json())]).then(([m, d]) => {
+  scene.add(m); pillars = d.pillars; floorR = d.floorR - 1.5; app.style.backgroundImage = 'none';
+  scene.background = new THREE.Color(0x2a2440); scene.fog = new THREE.Fog(0x2a2440, 45, 95);
+});
+else if (!MOB && Q.get('boss') === 'hengyin') loadProp('tq_tower_top').then(m => {   // 衡音在塔頂打：跟島上走上去的是同一個模型，圓形的地板、沒有柱子
+  scene.add(m); pillars = []; floorR = 10.8; app.style.backgroundImage = 'none';
+  scene.background = new THREE.Color(0xbfe3f2); scene.fog = new THREE.Fog(0xbfe3f2, 60, 140);
+});
+else if (!MOB) Promise.all([loadProp('yj_arena'), fetch('../../models/buildings/yj_arena.json').then(r => r.json())]).then(([m, d]) => {
+  scene.add(m); pillars = d.pillars; floorR = d.floorR - 1.5; standR = Math.min(...d.walls.filter(w => w[1] > 0.5 || w[3] > 0.5).map(w => Math.hypot(w[0], w[1])));
+  for (const n of ['gate_L', 'gate_R']) { const g = m.getObjectByName(n); if (g) g.rotation.y = d.gateOpen[n]; }
+  app.style.backgroundImage = 'none';
+});
+else {   // 野外的怪：一大片平地（顏色照地點），外圈一圈石頭，沒有柱子
+  const [gc, sky] = { beach: [0xeedcae, 0x8fd0ff], tide: [0xcdb27c, 0xa9d8f0], cave: [0x55626e, 0x141c2a], shell: [0xcdbfa6, 0x241c34], grass: [0x8fa858, 0x9fd3ff], ash: [0x5b4c44, 0x8a7f86], sand: [0xd8b98a, 0x9fd3ff], train: [0xd8b98a, 0x9fd3ff], rock: [0x8a5a44, 0xb09a9a], sky: [0x9fd48c, 0xbfe6ff], quarry: [0xb8a079, 0x9fd3ff], tower: [0xe6dfcf, 0x2b2742] }[Q.get('bg')] ?? [0x8fa858, 0x9fd3ff];
+  const gnd = new THREE.Mesh(new THREE.CircleGeometry(70, 48), new THREE.MeshLambertMaterial({ color: gc })); gnd.rotation.x = -Math.PI / 2; scene.add(gnd);
+  const rock = new THREE.MeshLambertMaterial({ color: { sky: 0xffffff, tower: 0xcfc6b0 }[Q.get('bg')] ?? 0x77706a });   // 天衡島（sky）：外圈是一朵朵白雲；塔裡（tower）：淺色的石塊
+  floorR = FOE.mid ? 24 : 16.5;   // 中型怪很大，場地也大一點
+  if (Q.get('bg') === 'train') {   // 炎老的訓練場（2026-12-13）：跟島上同一個模型（沙地、木柵欄、瞭望台），長方形的場地
+    RECT = [12.8, 9.8]; pillars = [[6.8, -7.6, 2.4], [6.8, -2.5, 1.3], [-4.2, -0.2, 1.6]];   // 瞭望台、樓梯、中間的木箱（models/buildings/yj_training.json）
+    loadProp('yj_training').then(m => scene.add(m));
+  } else {
+    for (let k = 0; k < 30; k++) { const a = k / 30 * Math.PI * 2, m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8 + (k * 7 % 5) * 0.25), rock); m.position.set(Math.cos(a) * (floorR + 2), 0.3, Math.sin(a) * (floorR + 2)); m.rotation.set(k, k * 2, 0); scene.add(m); }
+    if (['cave', 'shell'].includes(Q.get('bg'))) cavern(Q.get('bg') === 'shell', gc); else dress(Q.get('bg') ?? 'grass', gc);
+  }
+  scene.background = new THREE.Color(sky); scene.fog = new THREE.Fog(sky, 35, 80); app.style.backgroundImage = 'none';
+}
+// 野外場地的地面（2026-12-13：以前只有一片平的顏色）：深淺不一的斑塊、小石子、草叢，外圈樹叢、樹、石柱；岩地多熔岩裂縫。位置固定（同一個種子），每次一樣
+function dress(bg, gc) {
+  let seed = 7; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const base = new THREE.Color(gc), flat = c => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+  for (let k = 0; k < 26; k++) {   // 斑塊：比地面深一點或淺一點、形狀不規則的一片
+    const m = new THREE.Mesh(new THREE.CircleGeometry(2 + rnd() * 4, 7), new THREE.MeshLambertMaterial({ color: base.clone().offsetHSL((rnd() - 0.5) * 0.04, (rnd() - 0.5) * 0.1, (rnd() - 0.5) * 0.12) }));
+    const a = rnd() * 6.28, r = Math.sqrt(rnd()) * (floorR + 6); m.rotation.set(-Math.PI / 2, 0, rnd() * 6); m.scale.y = 0.5 + rnd() * 0.6; m.position.set(Math.cos(a) * r, 0.02 + k * 0.001, Math.sin(a) * r); scene.add(m);
+  }
+  const pebble = flat(base.clone().offsetHSL(0, -0.15, -0.12)), tuft = flat(new THREE.Color(bg === 'ash' ? 0x6a5a3a : bg === 'rock' ? 0x8a6a3a : bg === 'sky' ? 0x74b866 : 0x6f8f3a));
+  for (let k = 0; k < 60; k++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * floorR, m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.15 + rnd() * 0.3), pebble); m.position.set(Math.cos(a) * r, 0.05, Math.sin(a) * r); m.rotation.set(rnd(), rnd(), 0); scene.add(m); }   // 小石子（踩得過去）
+  if (bg !== 'rock' && bg !== 'tower') for (let k = 0; k < 45; k++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * (floorR + 4), m = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.7 + rnd() * 0.5, 4), tuft); m.position.set(Math.cos(a) * r, 0.3, Math.sin(a) * r); m.rotation.y = rnd() * 3; scene.add(m); }   // 草叢
+  if (bg === 'rock' || bg === 'ash') for (let k = 0; k < 9; k++) {   // 地上的熔岩裂縫（發光的細線）
+    const a = rnd() * 6.28, r = 3 + rnd() * (floorR - 3), m = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 3 + rnd() * 4), new THREE.MeshBasicMaterial({ color: bg === 'rock' ? 0xff6a1a : 0xc84a10 }));
+    m.rotation.set(-Math.PI / 2, 0, rnd() * 6); m.position.set(Math.cos(a) * r, 0.04, Math.sin(a) * r); scene.add(m);
+  }
+  if (bg === 'sky' || bg === 'tower') {   // 天衡島（2026-12-14）。sky：修剪整齊的草地浮在雲海上，外圈是白雲、修成圓球的樹、小花，左右對稱；tower：天秤之塔裡，一圈石柱和淡紫的旗子
+    const white = flat(0xffffff), ball = flat(0x5fae5a), pink = flat(0xf4b6d2), stone = flat(0xe9e2d2), lilac = flat(0xb9a6e6), tr = flat(0x8a6a4a);
+    for (let k = 0; k < 14; k++) for (const sx of [-1, 1]) {   // 一邊 14 個，照中線鏡射
+      const a = (k + 0.5) / 14 * Math.PI, r = floorR + 5 + rnd() * 8, x = sx * Math.sin(a) * r, z = -Math.cos(a) * r, g = new THREE.Group();
+      if (bg === 'tower') { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 11, 10), stone), f = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 4), lilac); c.position.y = 5.5; f.position.set(0, 7, 1.15); f.material.side = THREE.DoubleSide; g.add(c); if (k % 2) g.add(f); g.rotation.y = Math.atan2(-x, -z); g.position.set(sx * Math.sin(a) * (floorR + 5), 0, -Math.cos(a) * (floorR + 5)); }
+      else if (k % 3 === 1) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 2.4, 6), tr), b = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 1), ball); t.position.y = 1.2; b.position.y = 3.2; g.add(t, b); g.position.set(x, 0, z); }
+      else { for (let j = 0; j < 4; j++) { const p = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6 + rnd() * 1.4, 1), white); p.position.set((j - 1.5) * 1.9, 0.6 + rnd() * 0.8, rnd() * 1.5); p.scale.y = 0.6; g.add(p); } g.rotation.y = Math.atan2(x, z); g.position.set(x * 1.15, -0.2, z * 1.15); }
+      scene.add(g);
+    }
+    if (bg === 'sky') for (let k = 0; k < 40; k++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * (floorR + 3), m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), k % 2 ? pink : white); m.position.set(Math.cos(a) * r, 0.25, Math.sin(a) * r); scene.add(m); }   // 小花
+    return;
+  }
+  const trunk = flat(0x5a3a24), leaf = flat(bg === 'ash' ? 0x3a3430 : 0x4a7a32), bush = flat(bg === 'ash' ? 0x4a4038 : 0x5d8a3c), spire = flat(bg === 'rock' ? 0x6a4a3a : 0x7a7068);
+  for (let k = 0; k < 28; k++) {   // 外圈：樹叢、樹（炭木林是燒焦的）、尖石柱，擋住遠處的空地
+    const a = k / 28 * 6.28 + rnd() * 0.15, r = floorR + 5 + rnd() * 10, x = Math.cos(a) * r, z = Math.sin(a) * r, t = rnd();
+    if (bg === 'rock' || t < 0.25) { const m = new THREE.Mesh(new THREE.ConeGeometry(1 + rnd(), 4 + rnd() * 6, 5), spire); m.position.set(x, 2.5, z); m.rotation.set(rnd() * 0.2, rnd() * 3, 0); scene.add(m); }
+    else if (t < 0.6) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1.4 + rnd(), 0), bush); m.position.set(x, 0.8, z); m.scale.y = 0.7; scene.add(m); }
+    else { const g = new THREE.Group(), tr = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 3, 6), trunk), top = new THREE.Mesh(new THREE.ConeGeometry(1.8, 4.5, 6), leaf); tr.position.y = 1.5; top.position.y = 4.8; g.add(tr); if (bg !== 'ash' || t < 0.8) g.add(top); g.position.set(x, 0, z); g.scale.setScalar(0.9 + rnd() * 0.6); scene.add(g); }
+  }
+}
+// 洞窟裡的戰鬥場地（2026-12-14，月潮洞窟；shell＝殼堡迷宮的奶油色版本）：四周一圈岩壁和石筍、發光的月光水晶、地上幾灘潮水；沒有樹、沒有天空
+function cavern(shell, gc) {
+  let seed = 11; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const base = new THREE.Color(gc), flat = c => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+  const wallC = shell ? 0xa8946f : 0x3c4854, glow = shell ? 0xd2a8ff : 0x8fe0ff;
+  for (let k = 0; k < 30; k++) {   // 地上深淺不一的石板
+    const m = new THREE.Mesh(new THREE.CircleGeometry(2 + rnd() * 3.5, 6), new THREE.MeshLambertMaterial({ color: base.clone().offsetHSL(0, 0, (rnd() - 0.5) * 0.1) }));
+    const a = rnd() * 6.28, r = Math.sqrt(rnd()) * (floorR + 6); m.rotation.set(-Math.PI / 2, 0, rnd() * 6); m.position.set(Math.cos(a) * r, 0.02 + k * 0.001, Math.sin(a) * r); scene.add(m);
+  }
+  if (!shell) for (let k = 0; k < 6; k++) {   // 潮水坑
+    const m = new THREE.Mesh(new THREE.CircleGeometry(1.6 + rnd() * 1.8, 10), new THREE.MeshBasicMaterial({ color: 0x3a78a8, transparent: true, opacity: 0.55 }));
+    const a = rnd() * 6.28, r = 4 + rnd() * (floorR - 4); m.rotation.x = -Math.PI / 2; m.scale.y = 0.6; m.position.set(Math.cos(a) * r, 0.06, Math.sin(a) * r); scene.add(m);
+  }
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(floorR + 12, floorR + 9, 26, 28, 3, true), new THREE.MeshLambertMaterial({ color: wallC, flatShading: true, side: THREE.BackSide }));
+  const wp = wall.geometry.attributes.position; for (let i = 0; i < wp.count; i++) { const j = 1 + (rnd() - 0.5) * 0.16; wp.setX(i, wp.getX(i) * j); wp.setZ(i, wp.getZ(i) * j); }   // 岩壁不要太圓
+  wall.geometry.computeVertexNormals(); wall.position.y = 12; scene.add(wall);
+  for (let k = 0; k < 34; k++) {   // 牆腳的石筍、大石頭
+    const a = k / 34 * 6.28 + rnd() * 0.2, r = floorR + 2.5 + rnd() * 6, t = rnd();
+    const m = t < 0.6 ? new THREE.Mesh(new THREE.ConeGeometry(0.9 + rnd() * 1.2, 3 + rnd() * 6, 5), flat(wallC)) : new THREE.Mesh(new THREE.DodecahedronGeometry(1.2 + rnd() * 1.4), flat(new THREE.Color(wallC).offsetHSL(0, 0, 0.05)));
+    m.position.set(Math.cos(a) * r, t < 0.6 ? 2 : 0.6, Math.sin(a) * r); m.rotation.set(rnd() * 0.15, rnd() * 3, rnd() * 0.15); scene.add(m);
+  }
+  const gm = new THREE.MeshBasicMaterial({ color: glow });
+  for (let k = 0; k < 12; k++) {   // 月光水晶：一叢三根，自己會亮
+    const a = k / 12 * 6.28 + rnd() * 0.3, r = floorR + 1.5 + rnd() * 3, g = new THREE.Group();
+    for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.28 + rnd() * 0.2, 1.4 + rnd() * 1.6, 6), gm); c.position.set((rnd() - 0.5) * 0.9, 0.8, (rnd() - 0.5) * 0.9); c.rotation.set((rnd() - 0.5) * 0.7, 0, (rnd() - 0.5) * 0.7); g.add(c); }
+    g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); scene.add(g);
+    if (k % 3 === 0) { const l = new THREE.PointLight(glow, 30, 22); l.position.set(Math.cos(a) * (r - 2), 3, Math.sin(a) * (r - 2)); scene.add(l); }
+  }
+}
+function setHero(kind) { loadHero(kind).then(h => { if (H) me.remove(H); H = h; h.scale.setScalar(CHAR); me.add(h);
+  const L = HERO?.look; if (L && Object.keys(L).length) { h.userData.setStaff?.(L.staff); h.userData.setRobe?.(L.robe); h.userData.setShoes?.(L.shoes); } }); }   // 2026-12-14：照存檔穿的法杖、法袍、鞋子（以前進戰鬥都變回初始裝備）
+setHero(Q.get('hero') ?? 'boy');
+if (BOSS.id === 'shishou') loadHero('shishou_armor').then(h => { B = h; h.scale.setScalar(CHAR * BS); boss.add(h); aura.color.set(0x3aa0ff); shishouAnim(h); });
+else if (BOSS.id === 'hengyin') loadHero('hengyin_boss').then(h => { B = h; h.scale.setScalar(CHAR * BS); boss.add(h); aura.color.set(0x9fe0c0); });
+else if (!MOB) loadHero('chidou').then(h => { B = h; h.scale.setScalar(CHAR * BS); boss.add(h); hornsOn(h); });
+// 角上的火跟著頭的骨頭（2026-12-14：以前固定在身體上方，暈眩時頭在晃、火停在原地）：剛載好時把兩個角的位置換成頭骨頭的座標，之後每一幀照頭現在的位置算回來
+let horns = null;
+function hornsOn(h) {
+  const head = h.getObjectByName('head'); if (!head) return;
+  boss.updateMatrixWorld(true);
+  const c = Math.cos(boss.rotation.y), sn = Math.sin(boss.rotation.y);
+  horns = [-1, 1].map(side => { const lx = side * 0.75 * BS, lz = 0.1 * BS; return head.worldToLocal(V(boss.position.x + lx * c + lz * sn, 3.6 * BS, boss.position.z - lx * sn + lz * c)); });
+  horns.head = head;
+}
+// 汐守的動作照 shishouTick 的狀態換（招式的時間點、數值都在 shishouTick，這裡只讓動作跟上）：
+// 夾＝claw（0.85 秒揮到，跟 windup 一樣長）、瞄準＝aim、射出去＝jet、拍地＝slam（1.1 秒落地）、被彈回來＝hurt 再 stun、暈完＝hide 縮一下殼。
+// 招式變快的階段（fast）動作也一起變快；拍地的時間是固定的所以不變快。
+function shishouAnim(h) {
+  const up = h.userData.update, play = h.userData.play, glow = c => new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const belly = glow(0xffb070), claw = glow(0x3aa0ff), arm = h.getObjectByName('forearmR');
+  belly.position.set(0, 0.95, 0.4); h.add(belly);   // 殼打開時肚子發光（破綻）
+  claw.position.set(0, 0.4, 0); claw.scale.setScalar(1.3); Object.assign(claw.material, { depthTest: false, blending: THREE.NormalBlending, transparent: true }); arm?.add(claw);   // 舉起的右鉗子發藍光（要射水砲了）
+  let cur = '', hold = 0, nj = 0, t = 0;
+  const go = (n, k = 0) => { if (cur !== n) { cur = n; hold = k; play(n); } };
+  h.userData.play = n => { cur = n; hold = 0; play(n); };   // win()、startFinal()、reset() 直接放的動作也記下來
+  h.userData.update = dt => {
+    const st = S.st, f = cur === 'slam' ? 1 : [1, 1, 1.2, 1.4][S.phase], d = Math.hypot(me.position.x - boss.position.x, me.position.z - boss.position.z);
+    hold -= dt * f; t += dt;
+    if (S.over) cur = 'down';   // win() 已經放了 down
+    else if (S.final || st === 'stun') { if (cur !== 'stun' && cur !== 'hurt') go('hurt', 0.45); else if (cur === 'hurt' && hold <= 0) go('stun'); }
+    else if (cur === 'stun' || cur === 'hurt') go('hide', 0.7);
+    else if (st === 'windup') go('claw', 1.25);
+    else if (st === 'slam') go('slam', 1.6);
+    else if (st === 'aim' && cur !== 'jet') go('aim');
+    else if (st === 'chase' && hold <= 0) go(d > 6 ? 'walk' : 'idle');   // claw、slam、hide 做完才換
+    if (S.jets.length > nj && !S.over) { cur = 'jet'; play('jet'); }   // 射出一發（第二發也一樣）
+    nj = S.jets.length;
+    const open = !S.over && (S.final || st === 'stun');
+    belly.visible = open; belly.scale.setScalar(0.9 + 0.2 * Math.sin(t * 8));
+    claw.visible = st === 'aim'; claw.material.opacity = 0.8 + 0.2 * Math.sin(t * 12);
+    up(dt * f);
+  };
+}
+function resize() { const w = app.clientWidth, h = app.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+const scr = new THREE.Vector3();
+function onScreen(obj, up) { scr.copy(obj.position); scr.y += up; scr.project(camera); return [(scr.x + 1) * 50, (1 - scr.y) * 50]; }   // 畫面上的百分比
+const faceBoss = () => { me.rotation.y = Math.atan2(boss.position.x - me.position.x, boss.position.z - me.position.z); };
+const stick2 = { x: 0, y: 0 };
+// 鏡頭可以轉（2026-12-13）：在畫面空白的地方左右拖
+let camYaw = 0, dragId = null, dragX = 0;
+view.addEventListener('pointerdown', e => { dragId = e.pointerId; dragX = e.clientX; view.setPointerCapture?.(e.pointerId); });
+view.addEventListener('pointermove', e => { if (e.pointerId !== dragId) return; camYaw -= (e.clientX - dragX) * 0.008; dragX = e.clientX; });
+for (const ev of ['pointerup', 'pointercancel']) view.addEventListener(ev, e => { if (e.pointerId === dragId) dragId = null; });
+function walk(dt) {
+  const moving = Math.hypot(stick2.x, stick2.y) > 0.15 && S.dash <= 0, p = me.position;
+  const c = Math.cos(camYaw), sn = Math.sin(camYaw), mx = stick2.x * c + stick2.y * sn, mz = -stick2.x * sn + stick2.y * c;   // 搖桿照鏡頭的方向轉
+  const x0 = p.x, z0 = p.z;
+  S.blot = Math.max(0, (S.blot ?? 0) - dt); $('blot').classList.toggle('on', S.blot > 0);   // 判羽的墨漬
+  S.para = Math.max(0, (S.para ?? 0) - dt); const slowed = S.para > 0 ? 0.25 : 1;   // 麻痺（風鈴妖）：走得很慢
+  if (moving) { p.x += mx * SPEED * slowed * dt; p.z += mz * SPEED * slowed * dt; me.rotation.y = Math.atan2(mx, mz); }
+  if (S.dash > 0) { S.dash -= dt; p.x += Math.sin(me.rotation.y) * 14 * dt; p.z += Math.cos(me.rotation.y) * 14 * dt; }   // 翻滾往前衝一小段
+  keepIn(p, 0.6);   // 不出場地、不穿過柱子和赤鬥
+  for (const [x, z, R] of [...pillars, ...MOB ? foes.filter(f => !f.dead).map(f => [f.g.position.x, f.g.position.z, f.F.r]) : [[boss.position.x, boss.position.z, BOSS.r]]]) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), m = R + 0.9; if (d < m && d > 0) { p.x = x + dx / d * m; p.z = z + dz / d * m; } }
+  keepIn(p, 0.6);   // 被赤鬥、柱子推開之後再夾一次（被赤鬥擠進看台）
+  H?.userData.update(dt, moving); B?.userData.update(S.slow > 0 ? dt * 0.3 : dt);
+  const sh = S.shake > 0 ? (S.shake -= dt) * (SHAKE ? 2 : 0) : 0;   // 設定頁可以關掉畫面震動
+  const [cy, cz] = !MOB ? [14, 13] : FOE.mid ? [21, 19] : [18, 9];   // 一般的小怪：鏡頭高一點、陡一點，怪才不會被主角擋住；中型怪很大，鏡頭拉遠
+  camera.position.set(p.x + sn * cz + (Math.random() - 0.5) * sh, cy + (Math.random() - 0.5) * sh, p.z + c * cz); camera.lookAt(p.x - sn * 4, 2.4, p.z - c * 4);
+  if (dt > 0) { S.vx = (p.x - x0) / dt; S.vz = (p.z - z0) / dt; }
+  if (S.holding) { S.holdT += dt; if (S.holdT >= 0.6) atkBtn.classList.add('full'); spark(me.position.clone().add(V(Math.sin(me.rotation.y) * 0.9, 3.2, Math.cos(me.rotation.y) * 0.9)), 0xfff0a0, S.holdT >= 0.6 ? 1.4 : 0.6, 0.25, V(), 0.8); }   // 蓄力：法杖頭聚光   // 鏡頭在主角後上方，朝北（往赤鬥）看
+}
+
+// ---------- 狀態 ----------
+const S = {};
+function reset() {
+  for (const o of [...(S.jets ?? []), ...(S.rings ?? []), ...(S.orbs ?? [])]) scene.remove(o.m);
+  Object.assign(S, { vx: 0, vz: 0, shells: [], hp: Math.round(BOSS.hp * 0.9), hpMax: BOSS.hp, mp: Math.round(BOSS.mp * 0.8), mpMax: BOSS.mp, boss: BOSS.maxHp, bossMax: BOSS.maxHp, jets: [], rings: [], orbs: [], wall: 0, slamCd: 6, shots: 0, smoked: false, phase: 1, open: false, combo: 0, comboT: 0, counter: 0, slow: 0, holding: false, holdT: 0, shake: 0, chargeDist: 0, backT: 0, heat: 0, st: 'chase', stT: 0, atkCd: 1.5, chargeCd: 4, burn: 0, inv: 0, clone: S.clone ?? false, me: 'self',
+    cd: { atk: 0, dodge: 0, item: 0 }, gaze: 0, dash: 0, gazeMax: 5, final: false, shield: 0, over: false,
+    items: [{ icon: 'hp_s', name: '小回復藥', n: 5, use: () => heal(BOSS.id !== 'chidou' ? 80 : 40) }, { icon: 'mp_s', name: '小星露', n: BOSS.id !== 'chidou' ? 5 : 3, use: () => { S.mp = Math.min(S.mpMax, S.mp + 30); pop('+30 MP', 'heal', me, 4.6); } }, ...BOSS.id === 'chidou' ? [{ icon: 'balm', name: '清涼膏', n: 2, use: () => { S.burn = 0; toast('燒傷解除了'); } }] : []] });
+  if (HERO) Object.assign(S, { hp: HERO.hp, hpMax: HERO.maxHp, mp: HERO.mp, mpMax: HERO.maxMp, items: bagItems() });
+  if (MOB) { spawnFoes(); S.left = TIME; }
+  exitGaze(); $('end').classList.remove('on'); drawItems(); render();
+  me.position.set(0, 0, 8); me.rotation.y = Math.PI; boss.position.set(0, 0, -5); H?.userData.play('idle'); B?.userData.play('idle');
+  toast(...BOSS.tip, true);
+}
+const hero = Q.get('hero') ?? 'boy';   // ?play 不開選項，?demo=gaze|final 截圖用
+console.assert(recognize([{ x: 0, y: 90 }, { x: 30, y: 45 }, { x: 60, y: 0 }, { x: 110, y: 100 }, { x: 0, y: 90 }])?.name === 'fire', '三角形應該是火球');
+$('face').style.backgroundImage = `url(../../models/portraits/hero_${hero}.png?v=2)`;
+
+// ---------- 畫面 ----------
+function render() {
+  $('hp').firstChild.style.width = `${S.hp / S.hpMax * 100}%`; $('hp').lastChild.textContent = `HP ${Math.ceil(S.hp)}／${S.hpMax}`;
+  $('mp').firstChild.style.width = `${S.mp / S.mpMax * 100}%`; $('mp').lastChild.textContent = `MP ${Math.floor(S.mp)}／${S.mpMax}`;
+  const f = S.boss / S.bossMax * 100;   // 三個階段＝三層血：100～60、60～25、25～0，每層都畫成整條
+  const [lo, hi] = MOB ? [0, 100] : [[60, 100], [25, 60], [0, 25]][S.phase - 1], w = `${S.boss ? (f - lo) / (hi - lo) * 100 : 0}%`, LAYER = ['#ffd84a', '#ff9a2e', '#e8341c'];
+  $('bbar').querySelector('i').style.width = w; $('bbar').querySelector('u').style.width = w;
+  $('bbar').querySelector('i').style.background = MOB ? LAYER[2] : LAYER[S.phase - 1]; $('bbar').style.background = MOB ? '#0000' : LAYER[S.phase] ?? '#0000';   // 一般的怪：一條血（全部加起來）
+  if (MOB) { const n = foes.filter(f => !f.dead).length, t = GANG ? `${FOE0.name}一夥 ×${n}` : `${FOE0.name}${NFOE > 1 ? ` ×${n}` : ''}`; if (bossName.textContent !== t) bossName.textContent = t; }
+
+  $('state').textContent = S.final ? '星座浮現' : S.open ? (BOSS.id === 'shishou' ? '殼打開了！' : '破綻！暈眩中') : S.st === 'charge' || S.st === 'roar' ? '衝鋒！' : S.st === 'guard' ? '格擋中' : S.st === 'aim' ? '水砲！' : S.st === 'slam' ? '漲潮！' : ''; $('state').className = S.open || S.final ? 'open' : ''; $('state').hidden = !$('state').textContent;
+  $('status').innerHTML = (S.burn > 0 ? `<span class="st"><img class="ic" src="../../models/icons/st_burn.png" alt="">燒傷 ${Math.ceil(S.burn)}</span>` : '') + (S.shield > 0 ? `<span class="st"><img class="ic" src="../../models/icons/st_shield.png" alt="">護盾 ${Math.ceil(S.shield)}</span>` : '');
+  $('face').classList.toggle('clone', S.me === 'clone'); $('swap').hidden = !S.clone;
+  for (const k of ['atk', 'dodge']) $(k).querySelector('.cd').style.setProperty('--p', `${S.cd[k] / { atk: 0.4, dodge: 0.6 }[k] * 100}%`);
+  document.querySelectorAll('.slot').forEach((b, i) => { b.querySelector('.cd').style.setProperty('--p', `${S.cd.item * 100}%`); b.querySelector('b').textContent = `×${S.items[i].n}`; b.classList.toggle('empty', !S.items[i].n); });
+}
+const bossName = $('boss').querySelector('.row span');
+function drawItems() {
+  $('items').innerHTML = S.items.map((it, i) => `<button class="slot" data-i="${i}" aria-label="${it.name}"><img class="ic" src="../../models/icons/${it.icon}.png?v=3" alt=""><b></b><i class="cd"></i></button>`).join('');
+}
+let toastT;
+function toast(t, sub = '', small = false) { $('toast').innerHTML = t + (sub ? `<small>${sub}</small>` : ''); $('toast').className = small ? 'sm' : ''; $('toast').style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => $('toast').style.opacity = 0, 1300); }
+function pop(text, cls = '', at = boss, up = 5.5) {   // 數字跳在角色頭上
+  const [x, y] = onScreen(at, up), e = document.createElement('div'); e.className = `num ${cls}`; e.textContent = text;
+  e.style.left = `${x + (Math.random() - 0.5) * 10}%`; e.style.top = `${y + (Math.random() - 0.5) * 4}%`;
+  $('pop').append(e); setTimeout(() => e.remove(), 900);
+}
+function heal(n) { S.hp = Math.min(S.hpMax, S.hp + n); pop(`+${n}`, 'heal', me, 4); }
+function hitBoss(n, big) {
+  if (S.final || S.over) return;
+  if (MOB) return hitFoe(n, big);
+  S.boss = Math.max(0, S.boss - n); pop(String(Math.round(n)), S.open ? (big ? 'big' : '') : GUARD() ? 'guard' : '');   // 格擋中被擋掉大半：灰色的小數字
+  if (!S.open && !GUARD()) S.heat += 1;   // 被連打就會舉手格擋
+  if (S.boss === 0) startFinal();
+}
+
+// ---------- 按鈕 ----------
+const tap = (id, f) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); f(e); });
+// 法杖：點一下＝三段連擊（第三下星爆）、按住 0.6 秒再放開＝蓄力射擊；完美閃避後 3 秒內，下一發連擊 ×3（反擊）
+// 傷害（D＝10，再 ×1.6）：連擊 1、1、1.8D，蓄力 5～8D，法術＝2.5D 的 6～8 倍（15～20D）（完美再 ×1.3）。格擋中：普攻類 ×0.2、法術 ×0.5（草案）；暈眩（破綻）全部 ×1.5
+const SHELL = () => BOSS.id === 'shishou' && !S.open;   // 汐守的殼關著：普攻 ×0.05、法術 ×0.1，火球 0（只冒煙）；殼是她的重點，要靠彈水砲打開（模擬：×0.2 的話光磨殼就打掉一半血）
+const GUARD = () => S.st === 'guard' || SHELL(), PHYS = () => MOB ? mobPhys(S.tgt) : S.open ? 1.5 : SHELL() ? 0.05 : GUARD() ? 0.2 : 1, MAGIC = (kind) => (S.open ? 1.5 : SHELL() ? (kind === 'fire' ? 0 : 0.1) : GUARD() ? 0.5 : 1) * ELEM(kind);   // 攻擊中 ×1、格擋 ×0.2（法術 ×0.5）、破綻 ×1.5
+const LVK = 1 + 0.06 * (LV - 1), ATK = MOB ? 0.65 * LVK / 1.12 : 1.6 * BOSS.D / 10 * LVK / 1.24, rnd = () => 0.9 + Math.random() * 0.2;   // 主角攻擊力 ×1.6（2026-12-09 試玩後調，那時是 Lv5）；照等級每級 +6%（系統設計 §2）；一般的怪：Lv3 一下約 6.5；每一下 ±10% 隨機
+const MP_COST = 15, COST = name => name === 'shield' ? 8 : MP_COST;   // 每個法術 15（草案）；○ 護盾只要 8（防守用、常常要畫，2026-12-09）
+const mobPhys = f => { if (!f) return 1; const F = f.F, a = Math.atan2(me.position.x - f.g.position.x, me.position.z - f.g.position.z);   // front：主角在牠正面 ±90° 內、牠沒卡住，普攻才被盾擋
+  return F.front && f.st !== 'stuck' && Math.cos(a - f.g.rotation.y) > 0 ? F.front : F.phys ?? 1; };
+function combo() {
+  S.combo = S.comboT > 0 ? S.combo % 3 + 1 : 1; S.comboT = 0.7; S.cd.atk = S.combo === 3 ? 0.45 : 0.2;
+  faceBoss(); H?.userData.play('attack');
+  const x2 = S.counter > 0, pow = [0, 1, 1, 1.8][S.combo] * (x2 ? 3 : 1) * (S.me === 'clone' ? 0.5 : 1) * ATK;
+  if (x2) { S.counter = 0; toast('反擊！', '傷害 ×3', true); }
+  shoot('star', S.combo === 3 || x2 ? 2.2 : 1.1, () => hitBoss(10 * pow * PHYS() * rnd(), x2 || S.combo === 3));
+  if (S.clone && S.me === 'self') hitBoss(10 * pow * 0.5 * PHYS() * rnd());   // 分身同步出手，威力一半
+}
+function charged() { S.cd.atk = 0.5; faceBoss(); H?.userData.play('cast'); if (H) H.userData.plain = true; shoot('charge', 3.4, () => hitBoss(10 * ATK * (5 + Math.random() * 3) * PHYS(), true)); }   // 蓄力的大星爆＝普攻一下的 5～8 倍（2026-12-14：以前 2.5 倍，按住蓄力的時間連點都打 5 下了）
+const atkBtn = $('atk');
+atkBtn.addEventListener('pointerdown', e => { e.preventDefault(); if (S.over) return; S.holding = true; S.holdT = 0; atkBtn.setPointerCapture?.(e.pointerId); });
+const release = () => {
+  if (!S.holding) return; S.holding = false; atkBtn.classList.remove('full');
+  if (S.over) return;
+  if (S.holdT >= 0.6) charged(); else if (S.cd.atk <= 0) combo();
+};
+atkBtn.addEventListener('pointerup', release); atkBtn.addEventListener('pointercancel', release);
+tap('dodge', () => {
+  if (S.cd.dodge > 0 || S.over || S.para > 0) return;   // 麻痺中不能翻滾
+  S.cd.dodge = 0.6; S.inv = 0.3; S.dash = 0.25; H?.userData.play('dodge');
+  if (Math.hypot(stick2.x, stick2.y) > 0.15) me.rotation.y = Math.atan2(stick2.x, stick2.y);   // 往搖桿的方向翻滾
+  if (S.burn > 0) { S.burn = 0; toast('翻滾！', '燒傷滅掉了'); }
+});
+tap('magic', () => S.over ? 0 : app.classList.contains('gazing') ? exitGaze() : enterGaze());
+if (!Object.keys(ONE).some(knows)) $('magic').style.display = 'none';   // 還沒學會任何法術
+tap('swap', () => { S.me = S.me === 'self' ? 'clone' : 'self'; toast(S.me === 'clone' ? '改成操作分身' : '改成操作本人'); });
+tap('bookBtn', () => toast('📖 星圖手冊', '任務、地圖、道具、裝備、符號一覽（之後另做示意）'));
+$('items').addEventListener('pointerdown', e => {
+  const b = e.target.closest('.slot'); if (!b) return; e.preventDefault();
+  const it = S.items[b.dataset.i]; if (S.cd.item > 0 || !it.n || S.over) return;
+  it.n--; S.cd.item = 1; it.use(); toast(it.name);
+});
+// 搖桿：只動把手（示意）
+let sid = null; const stick = $('stick'), knob = $('knob'), SHAKE = shakeOn(); applyStick(stick);
+stick.addEventListener('pointerdown', e => { sid = e.pointerId; stick.setPointerCapture(sid); moveKnob(e); });
+stick.addEventListener('pointermove', e => e.pointerId === sid && moveKnob(e));
+const endStick = e => { if (e.pointerId === sid) { sid = null; knob.style.transform = ''; stick2.x = stick2.y = 0; } };
+stick.addEventListener('pointerup', endStick); stick.addEventListener('pointercancel', endStick);
+function moveKnob(e) { const r = stick.getBoundingClientRect(); let x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2; const L = Math.hypot(x, y), M = 40; if (L > M) { x *= M / L; y *= M / L; } knob.style.transform = `translate(${x}px,${y}px)`; stick2.x = x / M; stick2.y = y / M; }
+
+// ---------- 描星：畫符號 ----------
+const ink = $('ink'), g = ink.getContext('2d'); let pts = [], drawing = false;
+function enterGaze(final = false) {
+  if (!final && S.mp < COST('shield')) return toast('魔力不夠', '用小星露補魔力', true);
+  app.classList.add('gazing'); S.gazeMax = final ? 10 : 5; S.gaze = S.gazeMax;
+  $('gazeMsg').textContent = final ? '星座浮現！10 秒內畫出符號' : '描星中・時間變慢　在畫面上畫符號';
+  $('target').textContent = final ? BOSS.mark : '';
+  const r = ink.getBoundingClientRect(); ink.width = r.width * devicePixelRatio; ink.height = r.height * devicePixelRatio; g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+}
+function exitGaze() { app.classList.remove('gazing'); g.clearRect(0, 0, ink.width, ink.height); pts = []; }
+ink.addEventListener('pointerdown', e => { drawing = true; pts = [{ x: e.offsetX, y: e.offsetY }]; g.clearRect(0, 0, ink.width, ink.height); ink.setPointerCapture(e.pointerId); });
+ink.addEventListener('pointermove', e => {
+  if (!drawing) return; const J = MOB ? Math.max(0, ...foes.filter(f => !f.dead && f.st !== 'dizzy').map(f => f.F.jitter ?? 0)) : 0;   // 風鈴妖在場：手會震，線抖幾像素
+  const p = { x: e.offsetX + (Math.random() - 0.5) * 2 * J, y: e.offsetY + (Math.random() - 0.5) * 2 * J }, q = pts.at(-1); pts.push(p);
+  g.lineCap = 'round'; g.globalCompositeOperation = 'lighter';   // 外面一圈金色光暈、中間白色的芯，越畫越亮
+  for (const [w, c, blur] of [[22, 'rgba(255,190,60,0.35)', 40], [11, 'rgba(255,230,140,0.8)', 24], [4, '#fff', 12]]) {
+    g.strokeStyle = c; g.lineWidth = w; g.shadowColor = '#ffd24a'; g.shadowBlur = blur;
+    g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(p.x, p.y); g.stroke();
+  }
+  if (Math.random() < 0.35) { g.fillStyle = '#fffbe0'; g.shadowBlur = 16; g.beginPath(); g.arc(p.x + (Math.random() - 0.5) * 24, p.y + (Math.random() - 0.5) * 24, 1.5 + Math.random() * 2.5, 0, 7); g.fill(); }   // 筆尖的星屑
+  g.globalCompositeOperation = 'source-over';
+});
+ink.addEventListener('pointerup', () => { if (!drawing) return; drawing = false; judge(); });
+function judge() {
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y), size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  const r = pts.length > 4 ? recognize(pts) : null;
+  if (size < 90) return fail('畫大一點');
+  if (!r?.name || r.score < 0.88) return fail('線條太歪了，再畫一次');
+  const perfect = r.score >= 0.95, info = INFO[r.name];
+  if (S.final) {
+    if (r.name !== BOSS.sym) return fail('不是這個符號，再畫一次');
+    return win(perfect);
+  }
+  if (!knows(r.name)) return fail('還沒學會這個符號的法術');
+  if (S.mp < COST(r.name)) return fail(`魔力不夠（${info.spell}要 ${COST(r.name)}）`);
+  cast(r.name, r.score);
+}
+function cast(name, score) {   // 畫對了：扣魔力、放法術
+  const perfect = score >= 0.95, info = INFO[name], r = { name, score };
+  S.mp -= COST(name); exitGaze(); faceBoss(); H?.userData.play('cast'); if (H) H.userData.plain = false;
+  toast(`${perfect ? '完美！' : ''}${info.spell}`, `${info.shape}・準度 ${Math.floor(r.score * 100)}%${perfect ? '・威力 +30%' : ''}`);
+  if (r.name === 'shield') { S.shield = 6; burst(me.position.clone().add(V(0, 2, 0)), 0x8fd8ff, 14, 1.4, 5); }
+  else if (r.name === 'wall' && BOSS.id === 'shishou') { S.wall = 4; burst(me.position.clone().add(V(Math.sin(me.rotation.y) * 2, 1.5, Math.cos(me.rotation.y) * 2)), 0xd9a066, 18, 1.8, 6); }   // 汐守戰：岩牆立在面前，水砲撞上會彈回去（土剋水）
+  else if (r.name === 'wind' && BOSS.id === 'hengyin' && S.st === 'judge') {   // 衡音戰：天秤失衡時畫螺旋，把天秤轉回來 → 她暈眩（破綻）
+    setSt('stun', 4.5, 'stun'); S.chargeCd = 20; S.shake = 0.3; burst(boss.position.clone().add(V(0, 5 * BS, 0)), 0xbff5dd, 26, 2, 12); toast('天秤轉回來了！', '衡音暈眩：破綻，傷害 ×1.5', true); }
+  else if (r.name === 'heal') { heal(30); S.burn = 0; for (let i = 0; i < 24; i++) spark(me.position.clone().add(V((Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3)), 0x7dff8a, 0.8, 1, V(0, 3, 0), 0.5); }
+  else shoot(r.name, perfect ? 3 : 2.3, () => {
+    const m = MAGIC(r.name);
+    if (!m) { for (let i = 0; i < 14; i++) spark(boss.position.clone().add(V(0, 3.5 * BS, 0)), 0x999999, 2, 1.2, V(0, 2, 0), 2, false); if (!S.smoked) { S.smoked = true; toast('噗……只冒了一陣煙', '火打在殼上沒有用（水剋火）', true); } return; }
+    hitBoss(25 * ATK * (6 + Math.random() * 2) * (perfect ? 1.3 : 1) * m, true);
+    const f = S.tgt;
+    if (MOB && r.name === 'wind' && f && !f.dead && !f.F.mid) {   // 旋風打小怪：吹退 4 公尺；秤鈴被吹得一直轉；砝碼衛兵太重吹不動
+      if (f.F.heavy) toast(`${f.F.name}太重了，吹不動！`);
+      else { const b = f.g.position, d = Math.hypot(b.x - me.position.x, b.z - me.position.z) || 1; b.x += (b.x - me.position.x) / d * 4; b.z += (b.z - me.position.z) / d * 4; keepIn(b, f.F.r * 0.5);
+        if (f.F.dizzy) { if (f.mark) { f.g.remove(f.mark); f.mark = null; } f.st = 'dizzy'; f.stT = f.F.dizzy; act(f, 'spin'); toast(`${f.F.name}被吹得團團轉！`, `${f.F.dizzy} 秒內不會動，描星的線也不抖`, true); } }
+    }
+  });   // 蓄力的 6～8 倍
+}
+function fail(why) { toast('失敗', why); setTimeout(() => g.clearRect(0, 0, ink.width, ink.height), 400); navigator.vibrate?.([20, 40, 20]); }
+
+// ---------- 最後一擊 ----------
+function startFinal() { S.final = true; S.open = false; S.st = 'stun'; B?.userData.play('stun'); toast(`${BOSS.name}身上浮現了星座！`); setTimeout(() => enterGaze(true), 700); }
+function win(perfect) {
+  exitGaze(); S.over = true; S.final = false; B?.userData.play('down'); H?.userData.play('win');
+  $('endT').textContent = perfect ? '完美解封！' : '解封成功！'; $('endP').textContent = `${BOSS.star}回到了天上。（正式版這裡接解封演出）`;
+  $('end').classList.add('on'); S.won = true; ended();
+}
+function finalFail() { exitGaze(); S.final = false; S.st = 'chase'; B?.userData.play('roar'); S.boss = S.bossMax * 0.1; toast('封印失敗', `${BOSS.name}恢復了 10% HP`); }
+
+// ---------- 赤鬥：追著你跑、靠近就揮拳（前方 7 公尺、沒有地上的提示）、低頭衝鋒；衝鋒撞上石柱就暈眩＝破綻 ----------
+function setSt(st, t = 0, anim) { S.st = st; S.stT = t; if (anim) B?.userData.play(anim); }
+function hurtMe(n, why, burn = BOSS.id === 'chidou' ? 0.5 : 0) {
+  if (S.inv > 0) { S.slow = 1; S.counter = 3; toast('完美閃避！', '時間變慢，下一發普攻 ×3', true); return; }   // 翻滾的 0.3 秒無敵剛好躲過＝完美閃避
+  if (S.shield > 0) return toast('護盾擋住了');
+  if (WIND_RES && (MOB ? FOE.el : BOSS.el) === 'wind') n = Math.round(n * 0.7);
+  if ((HERO?.eq?.acc ?? []).includes('a_lamp') && (MOB ? FOE.el : BOSS.el) === 'earth') n = Math.round(n * 0.7);   // 礦燈墜飾：土屬性抗性 +30%（海羯島礦車魔像掉的）
+  if (HERO?.eq?.robe === 'r_breeze' && (MOB ? FOE.el : BOSS.el) === 'wind') n = Math.round(n * 0.8);   // 順風袍：風屬性抗性 +20%（2026-12-14）   // 雙羽胸針：風屬性抗性 +30%
+  if (MOB && FOE.para && n > 0) { S.para = FOE.para; why = `${why.replace(/！$/, '')}，麻痺了！`; }
+  S.hp = Math.max(0, S.hp - n); if (Math.random() < burn) S.burn = 8;
+  $('hurt').style.opacity = 1; setTimeout(() => $('hurt').style.opacity = 0, 250); pop(`-${n}`, '', me, 4); H?.userData.play('hurt'); toast(why);
+  if (!S.hp) lose();
+}
+function bossTick(dt) {
+  if (MOB) return mobTick(dt);
+  if (S.final || S.over || !B) return;
+  if (BOSS.id === 'shishou') return shishouTick(dt);
+  if (BOSS.id === 'hengyin') return hengyinTick(dt);
+  const b = boss.position, p = me.position, dx = p.x - b.x, dz = p.z - b.z, dist = Math.hypot(dx, dz), face = Math.atan2(dx, dz);
+  const fast = [1, 1, 1.25, 1.5][S.phase];   // 第二、三階段變快
+  S.stT -= dt; S.atkCd -= dt; S.chargeCd -= dt; S.open = S.st === 'stun';
+  if ((S.st === 'chase' || S.st === 'recover') && S.heat >= 4) { S.heat = 0; S.backT = 0; setSt('guard', 1.8, 'idle'); S.anim = ''; toast('赤鬥擋住了！', '格擋中，普攻只剩 20%', true); }
+  S.heat = Math.max(0, S.heat - dt * 1.2);   // 約 3 秒內被打 4 下才會格擋
+  if (S.st === 'guard') {   // 格擋：站著不動、面向主角；結束後馬上揮拳反打
+    boss.rotation.y = face;
+    if (S.stT <= 0) { if (dist < 6.5) { setSt('windup', 0.6 / fast, 'attack'); } else setSt('chase'); S.anim = ''; }
+  } else if (S.st === 'chase' && S.backT > 0) {   // 繞著石柱追太久：先往後退幾步，再衝鋒（才撞得到柱子）
+    S.backT -= dt; boss.rotation.y = face; const v = 5.5 * dt; b.x -= dx / dist * v; b.z -= dz / dist * v;
+    if (!roomy(b.x, b.z, 2)) S.backT = 0;
+  } else if (S.st === 'chase') {
+    boss.rotation.y = face;
+    if (dist > 5) { const v = 5.5 * fast * dt; b.x += dx / dist * v; b.z += dz / dist * v; if (S.anim !== 'run') { S.anim = 'run'; B.userData.play('run'); } }
+    else if (S.anim !== 'idle') { S.anim = 'idle'; B.userData.play('idle'); }
+    if (S.chargeCd <= 0 && dist > 7 && !S.stuck) {   // 貼著石柱時不衝（要繞出來才衝）
+      setSt('roar', 1.3, 'roar'); S.anim = ''; toast('「太慢了！太慢了！」', '赤鬥低頭，準備衝鋒', true); }
+    else if (dist < 6.5 && S.atkCd <= 0) { setSt('windup', 0.75 / fast, 'attack'); S.anim = ''; }
+  } else if (S.st === 'windup') {
+    if (S.stT <= 0) {   // 揮拳：前方 120°、7 公尺
+      const ang = Math.abs(((face - boss.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      if (dist < 7 && ang < Math.PI / 3) hurtMe(Math.round(18 * 0.35 * rnd()), '被赤鬥打中了！');   // 魔王傷害 ×0.35（2026-12-09 試玩後調）
+      burst(b.clone().add(V(Math.sin(boss.rotation.y) * 3, 1, Math.cos(boss.rotation.y) * 3)), 0xff5a10, 14, 2, 8);
+      S.atkCd = 1.6 / fast; setSt('chase');
+    }
+  } else if (S.st === 'roar') {
+    boss.rotation.y = face;
+    if (S.stT <= 0) { S.chargeDir = V(dx / dist, 0, dz / dist); S.chargeDist = 0; setSt('charge', 1.3, 'charge'); }   // 2026-12-13：衝快一點（22→32 公尺／秒），時間短一點
+  } else if (S.st === 'charge') {
+    const v = 32 * dt; b.x += S.chargeDir.x * v; b.z += S.chargeDir.z * v; S.chargeDist += v;
+    if (dist < BOSS.r + 1.2 && !S.chargeHit) { S.chargeHit = true; hurtMe(Math.round(24 * 0.35 * rnd()), '被衝鋒撞到了！'); }
+    const pil = S.chargeDist > 3 && pillars.find(([x, z, R]) => Math.hypot(b.x - x, b.z - z) < R + 1.3 && (x - b.x) * S.chargeDir.x + (z - b.z) * S.chargeDir.z > 0);   // 衝了一段、柱子在前面才算撞上
+    if (pil) { setSt('stun', 4, 'stun'); burst(b.clone().add(V(0, 3, 0)), 0xffe38a, 26, 2, 12); S.shake = 0.4; toast('咚！撞上石柱，暈眩了！', '破綻：4 秒內傷害 ×1.5', true); S.chargeHit = false; }
+    else if (!roomy(b.x, b.z, 1) || S.stT <= 0) { setSt('recover', 0.8, 'idle'); S.chargeHit = false; }
+  } else if (S.stT <= 0) { S.chargeCd = 5 / fast; S.atkCd = 1; setSt('chase'); S.anim = ''; }   // stun、recover 結束
+  keepIn(b, 0.8);   // 赤鬥身體比較大，離牆、看台多留一點
+  S.stuck = false;
+  if (S.st !== 'charge') for (const [x, z, R] of pillars) {   // 走路時繞過石柱：被擋住就沿著柱子往主角那邊繞
+    const ex = b.x - x, ez = b.z - z, d = Math.hypot(ex, ez), m = R + 1.2;
+    if (d < m && d > 0) {
+      b.x = x + ex / d * m; b.z = z + ez / d * m; S.stuck = true;
+      if (S.st === 'chase' && S.chargeCd < -2) S.backT = 1;
+      else if (S.st === 'chase') { const tx = -ez / d, tz = ex / d, sg = Math.sign(tx * dx + tz * dz) || 1, v = 5.5 * fast * dt; b.x += tx * sg * v; b.z += tz * sg * v; }
+    }
+  }
+}
+// ---------- 衡音（2026-12-14）：飄著慢慢靠近，輪流擺「有罪」（一圈風刃往外推）和「無罪」（扇子橫掃前方）；出招後天秤歪一邊＝破綻 2.5 秒。
+// 每隔約 20 秒天秤失衡、蓄 5 秒大招：這時畫螺旋（旋風）把天秤轉回來，她暈眩 4.5 秒；沒轉回來就吃一記很痛的風壓（翻滾躲得掉、護盾擋一半）。
+// shortcut: 兩種姿態的攻擊只有這兩招、天秤歪哪一邊畫面上看不出來（只靠提示字）；數值沒模擬過，試玩後再調。
+function hengyinTick(dt) {
+  const b = boss.position, p = me.position, dx = p.x - b.x, dz = p.z - b.z, dist = Math.hypot(dx, dz) || 1e-6, face = Math.atan2(dx, dz);
+  const fast = [1, 1, 1.2, 1.4][S.phase], go = n => { if (S.anim !== n) { S.anim = n; B.userData.play(n); } };
+  S.stT -= dt; S.atkCd -= dt; S.chargeCd -= dt; S.open = S.st === 'stun' || S.st === 'tilt';
+  if (S.st === 'chase') {
+    boss.rotation.y = face;
+    if (dist > 7) { const v = 3 * fast * dt; b.x += dx / dist * v; b.z += dz / dist * v; go('walk'); } else go('idle');
+    if (S.chargeCd <= 0) { setSt('judge', 5, 'roar'); S.anim = ''; toast('「有罪？無罪？……決定不了！」', '天秤失衡了：畫 ๑ 把天秤轉回來', true); }
+    else if (S.atkCd <= 0) { S.guilty = !S.guilty; setSt(S.guilty ? 'guilty' : 'innocent', (S.guilty ? 1.1 : 0.9) / fast, S.guilty ? 'guilty' : 'innocent'); S.anim = ''; toast(S.guilty ? '「有罪！」' : '「無罪……吧？」', S.guilty ? '一圈風刃：翻滾穿過去' : '扇子橫掃：離開她的正面', true); }
+  } else if (S.st === 'guilty') {
+    if (S.stT <= 0) {
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), new THREE.MeshBasicMaterial({ color: 0xbff5dd, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2; m.position.set(b.x, 0.3, b.z); scene.add(m);
+      S.rings.push({ m, r: 2, hit: false }); S.shake = 0.2; setSt('tilt', 2.5, 'idle');
+    }
+  } else if (S.st === 'innocent') {
+    if (S.stT <= 0) {   // 扇子橫掃：前方 140°、8 公尺
+      const ang = Math.abs(((face - boss.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      if (dist < 8 && ang < Math.PI * 0.39) hurtMe(Math.round(20 * K * rnd()), '被扇子的風掃到了！');
+      burst(b.clone().add(V(Math.sin(boss.rotation.y) * 3, 1.5, Math.cos(boss.rotation.y) * 3)), 0xbff5dd, 14, 2, 9);
+      setSt('tilt', 2.5, 'idle');
+    }
+  } else if (S.st === 'judge') {
+    boss.rotation.y = face;
+    if (S.stT <= 0) {
+      burst(b.clone().add(V(0, 4, 0)), 0xffffff, 30, 2.4, 16); S.shake = 0.5;
+      if (S.inv > 0) hurtMe(0, ''); else hurtMe(Math.round((S.shield > 0 ? 17 : 34) * K * rnd()), S.shield > 0 ? '護盾擋掉一半的風壓' : '被判決的風壓打中了！');
+      S.chargeCd = 20 / fast; setSt('recover', 1, 'idle');
+    }
+  } else if (S.stT <= 0) { S.atkCd = 2.2 / fast; setSt('chase'); S.anim = ''; }   // tilt、stun、recover 結束
+  keepIn(b, 0.8);
+  for (let i = S.rings.length - 1; i >= 0; i--) {   // 風刃：一圈往外推（跟汐守的漲潮一樣）
+    const w = S.rings[i]; w.r += 10 * dt; w.m.scale.setScalar(w.r); w.m.material.opacity = 0.6 * (1 - w.r / 22);
+    const d = Math.hypot(p.x - w.m.position.x, p.z - w.m.position.z);
+    if (!w.hit && Math.abs(d - w.r) < 0.9) { w.hit = true; if (S.inv > 0) hurtMe(0, ''); else if (S.shield > 0) toast('護盾擋住了風刃'); else hurtMe(Math.round(16 * K * rnd()), '被風刃割到了！'); }
+    if (w.r > 22) { scene.remove(w.m); S.rings.splice(i, 1); }
+  }
+}
+// ---------- 汐守：慢慢逼近、近身用大鉗子夾；舉起鉗子射水砲（○ 護盾／□ 岩牆彈回去＝暈眩、殼打開）；第二階段起拍地漲潮 ----------
+const K = BOSS.D / 10 * 0.35;   // 魔王傷害：跟赤鬥一樣 ×0.35，再照章節放大
+const JET = new THREE.SpriteMaterial({ map: glowTex, color: 0x5ab8ff, blending: THREE.AdditiveBlending, depthWrite: false });
+function shishouTick(dt) {
+  const b = boss.position, p = me.position, dx = p.x - b.x, dz = p.z - b.z, dist = Math.hypot(dx, dz), face = Math.atan2(dx, dz);
+  const fast = [1, 1, 1.2, 1.4][S.phase];
+  S.stT -= dt; S.atkCd -= dt; S.chargeCd -= dt; S.slamCd -= dt; S.wall = Math.max(0, S.wall - dt); S.open = S.st === 'stun';
+  if (S.st === 'chase') {
+    boss.rotation.y = face;
+    if (dist > 6) { const v = 3.2 * fast * dt; b.x += dx / dist * v; b.z += dz / dist * v; }
+    if (S.phase >= 2 && S.slamCd <= 0) { setSt('slam', 1.1); toast('汐守用鉗子拍地……', '漲潮！翻滾穿過水浪，或用護盾擋', true); }
+    else if (S.chargeCd <= 0) { setSt('aim', 1.4 / fast); S.shots = S.phase === 3 ? 2 : 1; toast('「外面太危險了！」', `舉起大鉗子：畫 ○ 護盾把水砲彈回去${S.shots > 1 ? '（兩發！）' : ''}`, true); }
+    else if (dist < 6.5 && S.atkCd <= 0) setSt('windup', 0.85 / fast);
+  } else if (S.st === 'windup') {
+    if (S.stT <= 0) {   // 大鉗子夾：前方 120°、7 公尺
+      const ang = Math.abs(((face - boss.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      if (dist < 7 && ang < Math.PI / 3) hurtMe(Math.round(20 * K * rnd()), '被大鉗子夾到了！');
+      burst(b.clone().add(V(Math.sin(boss.rotation.y) * 3, 1, Math.cos(boss.rotation.y) * 3)), 0x8fd8ff, 12, 1.8, 7);
+      S.atkCd = 1.8 / fast; setSt('chase');
+    }
+  } else if (S.st === 'aim') {
+    boss.rotation.y = face;
+    if (S.stT <= 0) {   // 射水砲：從右鉗子直直射向主角現在的位置
+      const from = b.clone().add(V(Math.sin(face) * 2.5, 2.6, Math.cos(face) * 2.5)), m = new THREE.Sprite(JET); m.scale.setScalar(2.2); m.position.copy(from); scene.add(m);
+      S.jets.push({ m, dir: V(dx / dist, 0, dz / dist), back: false, passed: false, run: 0, land: dist + 6 });   // 飛過主角 6 公尺後落地
+      if (--S.shots > 0) S.stT = 0.8; else { S.chargeCd = 6 / fast; setSt('recover', 0.6); }
+    }
+  } else if (S.st === 'slam') {
+    if (S.stT <= 0) {
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), new THREE.MeshBasicMaterial({ color: 0x6fd0ff, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2; m.position.set(b.x, 0.3, b.z); scene.add(m);
+      S.rings.push({ m, r: 2.5, hit: false }); S.slamCd = 11 / fast; S.shake = 0.3; setSt('recover', 0.8);
+    }
+  } else if (S.stT <= 0) { S.atkCd = 1; setSt('chase'); }   // stun、recover 結束
+  keepIn(b, 0.8);   // 赤鬥身體比較大，離牆、看台多留一點
+  for (const [x, z, R] of pillars) { const ex = b.x - x, ez = b.z - z, d = Math.hypot(ex, ez), m = R + BOSS.r; if (d < m && d > 0) { b.x = x + ex / d * m; b.z = z + ez / d * m; } }
+
+  for (let i = S.jets.length - 1; i >= 0; i--) {   // 水砲
+    const j = S.jets[i], q = j.m.position;
+    if (j.back) {   // 彈回去：追著汐守的臉
+      const to = b.clone().add(V(0, 3.4 * BS, 0)), d = q.distanceTo(to); q.addScaledVector(to.sub(q).normalize(), Math.min(d, 24 * dt));
+      if (d < 1.2) { scene.remove(j.m); S.jets.splice(i, 1); reflectHit(j.strong); continue; }
+    } else {
+      q.addScaledVector(j.dir, 16 * dt); j.run += 16 * dt;
+      if (!j.passed && Math.hypot(q.x - p.x, q.z - p.z) < 1.8) {
+        if (S.wall > 0 || S.shield > 0) { j.back = true; j.strong = S.wall > 0; j.m.material = JET.clone(); j.m.material.color.set(j.strong ? 0xd9a066 : 0xbff0ff); burst(q, 0xbff0ff, 16, 1.6, 7); toast(j.strong ? '岩牆把水砲撞回去了！' : '彈回去了！', '', true); continue; }
+        j.passed = true;
+        if (S.inv > 0) hurtMe(0, ''); else { hurtMe(Math.round(30 * K * rnd()), '被水砲打中了！'); scene.remove(j.m); S.jets.splice(i, 1); continue; }
+      }
+      if (j.run > j.land || Math.hypot(q.x, q.z) > floorR + 1) { scene.remove(j.m); S.jets.splice(i, 1); burst(q, 0x6fc8ff, 12, 1.5, 6); dropOrb(q.x, q.z); continue; }   // 沒打中：落地變成水珠
+    }
+    spark(q, 0x6fc8ff, 1.2, 0.3, V(), 0.6);
+  }
+  for (let i = S.rings.length - 1; i >= 0; i--) {   // 漲潮：一圈水浪往外推
+    const w = S.rings[i]; w.r += 9 * dt; w.m.scale.setScalar(w.r); w.m.material.opacity = 0.6 * (1 - w.r / 22);
+    const d = Math.hypot(p.x - w.m.position.x, p.z - w.m.position.z);
+    if (!w.hit && Math.abs(d - w.r) < 0.9) { w.hit = true; if (S.inv > 0) hurtMe(0, ''); else if (S.shield > 0) toast('護盾擋住了水浪'); else hurtMe(Math.round(16 * K * rnd()), '被水浪沖到了！'); }
+    if (w.r > 22) { scene.remove(w.m); S.rings.splice(i, 1); }
+  }
+  for (let i = S.orbs.length - 1; i >= 0; i--) {   // 水珠：踩到 +5～8 MP（隨機）；6 秒沒撿就消失，最後 1.5 秒一閃一閃（2026-12-14）
+    const o = S.orbs[i]; o.m.position.y = 0.8 + 0.2 * Math.sin(performance.now() / 200 + i);
+    o.t -= dt; o.m.material.opacity = o.t < 1.5 ? 0.35 + 0.65 * Math.abs(Math.sin(o.t * 9)) : 1;
+    if (o.t <= 0) { scene.remove(o.m); S.orbs.splice(i, 1); continue; }
+    if (Math.hypot(p.x - o.m.position.x, p.z - o.m.position.z) < 1.6) { const n = 5 + Math.floor(Math.random() * 4); scene.remove(o.m); S.orbs.splice(i, 1); S.mp = Math.min(S.mpMax, S.mp + n); pop(`+${n} MP`, 'heal', me, 4.6); }
+  }
+}
+function dropOrb(x, z) {
+  if (S.orbs.length >= 6) return;
+  ({ x, z } = keepIn(V(x, 0, z), 1));
+  for (const [px, pz, R] of pillars) { const ex = x - px, ez = z - pz, d = Math.hypot(ex, ez) || 1; if (d < R + 1.2) { x = px + ex / d * (R + 1.2); z = pz + ez / d * (R + 1.2); } }   // 不要掉在石柱裡
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x6fb8ff, blending: THREE.AdditiveBlending, depthWrite: false }));
+  m.scale.setScalar(1.3); m.position.set(x, 0.8, z); scene.add(m); S.orbs.push({ m, t: 6 });
+}
+function reflectHit(strong) {   // 水砲打回臉上：暈眩、殼打開；用岩牆擋的更痛、暈更久
+  if (S.final || S.over) return;
+  setSt('stun', (S.phase === 3 ? 4 : 5) + (strong ? 1 : 0)); S.open = true; S.chargeCd = S.stT + 10 / [1, 1, 1.2, 1.4][S.phase];   // 暈完之後隔 10 秒才再射水砲（一個循環約 25 秒） S.jets.forEach(j => scene.remove(j.m)); S.jets = [];
+  burst(boss.position.clone().add(V(0, 3.4 * BS, 0)), 0xbff0ff, 26, 2, 12); S.shake = 0.4;
+  toast('嘩啦！殼打開了！', `破綻：${S.stT} 秒內傷害 ×1.5，打柔軟的腹部`, true);
+  hitBoss(25 * ATK * 4 * (strong ? 1.5 : 1) * rnd(), true);   // 自己的水砲：威力約蓄力的 4 倍（岩牆 ×1.5，土剋水）
+  for (let k = 0; k < 2; k++) { const a = Math.random() * 6.28; dropOrb(boss.position.x + Math.cos(a) * 4, boss.position.z + Math.sin(a) * 4); }
+}
+// ko：HP 歸零（時間到不算），遊戲那邊回到上一個記錄點（graybox.js、save.fallBack）
+// 炎老的考驗（TRIAL）倒下不算體力耗盡：不回記錄點，再來一次
+function lose(why = '體力耗盡……') { if (S.over) return; S.over = true; S.ko = why === '體力耗盡……' && !TRIAL; exitGaze(); H?.userData.play('down'); $('endT').textContent = why; $('endP').textContent = '正式版會回到上一個記錄點。'; S.won = false; ended(); $('end').classList.add('on'); }
+
+// ---------- 一般的怪：每隻自己追過來、蓄力出招（原地揮打，或撲過來）；中型怪每隔幾秒砸地放一圈震波 ----------
+const foes = [];
+window.__bt = { foes, get S() { return S; }, cast: (n, sc = 0.97) => cast(n, sc), lob: (...a) => lob(...a) };   // 測試用
+function spawnFoes() {
+  for (const f of foes) scene.remove(f.g);
+  for (const o of [...S.rings ?? [], ...S.shells ?? []]) scene.remove(o.m, o.mark);
+  foes.length = 0; S.rings = []; S.shells = [];
+  for (let i = 0; i < NFOE; i++) {
+    const kind = KIND(i), FOE = FOES[kind];
+    const g = new THREE.Group(), f = { g, F: FOE, h: null, hp: TRIAL ? TRIAL_HP : FOE.hp, st: 'chase', stT: 0, atkCd: 1.2 + i * 0.8, ringCd: 5, dead: false, anim: '', style: TRIAL ? ['rush', 'hop', 'guard'][i % 3] : 'rush', guardCd: 2 + i, orbit: i % 2 ? 1 : -1 };
+    g.position.set((i - (NFOE - 1) / 2) * 4.5, 0, FOE.mid ? -12 : -4 - (i % 2) * 3); g.add(blob(FOE.r * (FOE.mid ? 0.7 : 0.9))); scene.add(g); foes.push(f);
+    loadHero(FOE.model ?? kind, { hue: FOE.hue }).then(h => { if (!foes.includes(f)) return; h.scale.setScalar(CHAR); if (FOE.fly) h.position.y = FOE.fly; g.add(h); f.h = h; h.userData.play('idle'); });
+  }
+}
+function lob(from, to, T, r, k, burn, ink) {   // 丟一團熔岩／一塊石頭：沿著弧線飛 T 秒，落點先畫實心圈；ink：墨汁、泡泡（顏色，2026-12-14 橫甲島）
+  const spit = burn > 0, m = new THREE.Mesh(spit || ink ? new THREE.IcosahedronGeometry(ink ? 0.8 : 0.9, 1) : new THREE.DodecahedronGeometry(1.6), new THREE.MeshLambertMaterial(spit ? { color: 0xff5a10, emissive: 0xc83a00 } : { color: ink ?? 0x7a6a5a }));
+  m.position.copy(from); scene.add(m);
+  S.shells.push({ F: FOE, m, from, to, T, t: 0, r, k, burn, spit, ink, mark: landMark(to, r) });
+}
+const act = (f, a) => { if (f.anim !== a) { f.anim = a; f.h?.userData.play(a); } };
+const foeDmg = (k = 1) => Math.round(FOE.dmg * k * 20 / (10 + DEF) * rnd());   // 傷害公式（系統設計 §2）：怪的攻擊當 10
+// 考驗用：誰離主角近（0＝最近）、防禦時的光罩、跳起來時落點的紅圈
+const rank = f => { const p = me.position, d = o => Math.hypot(o.g.position.x - p.x, o.g.position.z - p.z); return foes.filter(o => !o.dead && o !== f && d(o) < d(f)).length; };
+function shieldOn(f, on) {
+  if (on && !f.shield) { f.shield = new THREE.Mesh(new THREE.SphereGeometry(1.7, 20, 14), new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.35, depthWrite: false })); f.shield.position.y = 1; f.g.add(f.shield); }
+  else if (!on && f.shield) { f.g.remove(f.shield); f.shield = null; }
+}
+// 落點的圈（2026-12-13：實心、淡一點）
+function landMark(at, r = 2.6) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color: 0xff8a7a, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(at.x, 0.08, at.z); scene.add(m); return m; }
+function hitFoe(n, big) {   // 打中的是現在瞄準的那隻（最近的）
+  const f = S.tgt; if (!f || f.dead) return;
+  const FOE = f.F;
+  if (FOE.front && !big && mobPhys(f) < 1 && !S.frontTip) { S.frontTip = true; toast('盾牌擋住了！', `${FOE.name}正面的普攻只剩一半：等牠撞完卡住再打，或用法術`, true); }
+  if (f.shield) { n *= 0.2; if (!S.guardTip) { S.guardTip = true; toast('擋住了！', '防禦中的史萊姆只吃兩成傷害，等牠放下再打'); } }
+  f.hp = Math.max(0, f.hp - n); S.boss = foes.reduce((t, x) => t + x.hp, 0);
+  pop(String(Math.round(n)), big ? 'big' : '', f.g, (FOE.top ?? 3) + (FOE.fly ?? 0));
+  if (!f.hp) {
+    f.dead = true; act(f, 'down'); burst(f.g.position.clone().add(V(0, 1.2, 0)), 0xffe38a, 14, 1.4, 6); setTimeout(() => scene.remove(f.g), 1300);
+    if (!foes.some(x => !x.dead)) setTimeout(winMobs, 800);
+  } else if (!FOE.mid && f.st === 'chase') { f.st = 'hurt'; f.stT = 0.3; act(f, 'hurt'); }   // 小型怪被打到會縮一下（蓄力中不會被打斷，還是要閃）
+}
+const HOP = 0.75;
+function farStart(f, face) {   // 小型怪的遠招開始：記號先出來，翻滾閃開（第一次出招跳一行說明）
+  const F = FOE.far; f.farCd = F.cd + Math.random() * 2; f.g.rotation.y = face; act(f, F.anim ?? 'attack');
+  const mark = geo => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff8a7a, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false })); f.g.add(m); return m; };
+  if (F.kind === 'hop') { f.st = 'hopwind'; f.stT = 0.7; }
+  else if (F.kind === 'lob') { f.st = 'far'; f.stT = 0.7; }
+  else if (F.kind === 'cone') { f.st = 'cone'; f.stT = 1; f.mark = mark(new THREE.CircleGeometry(F.max, 24, -Math.PI / 2 - 0.55, 1.1).rotateX(-Math.PI / 2).translate(0, 0.08, 0)); }   // 前方 ±32° 的扇形（g 的 +Z 是正前方）
+  else if (F.kind === 'charge') { f.st = 'cwind'; f.stT = 0.85; f.mark = mark(new THREE.PlaneGeometry(2.4, F.max).rotateX(-Math.PI / 2).translate(0, 0.08, F.max / 2)); }
+}
+function mobTick(dt) {
+  const p = me.position;
+  let best = null, bd = Infinity;
+  for (const f of foes) if (!f.dead) { const d = Math.hypot(f.g.position.x - p.x, f.g.position.z - p.z); if (d < bd) { bd = d; best = f; } }
+  S.tgt = best; if (best) boss.position.copy(best.g.position);   // boss 只當瞄準點：普攻、法術飛向最近的那隻
+  for (const f of foes) {
+    FOE = f.F;
+    f.h?.userData.update(dt);
+    if (f.dead || !f.h || S.over) continue;
+    const b = f.g.position, dx = p.x - b.x, dz = p.z - b.z, dist = Math.hypot(dx, dz) || 0.01, face = Math.atan2(dx, dz);
+    f.stT -= dt; f.atkCd -= dt; f.ringCd -= dt; f.guardCd -= dt;
+    if (FOE.fly && FOE.miss) f.h.position.y += ((f.st === 'stuck' ? 0 : FOE.fly) - f.h.position.y) * Math.min(1, dt * 12);   // 判羽卡住：筆尖插到地上
+    if (TRIAL && f.st === 'chase' && rank(f) >= 2) {   // 考驗：離主角第 3 近以後的在外圈繞，等前面的打完
+      f.g.rotation.y = face; const want = 7.5, rad = (dist - want) * 1.5, tan = 2.2, v = dt;
+      b.x += (dx / dist * rad + -dz / dist * tan * f.orbit) * v; b.z += (dz / dist * rad + dx / dist * tan * f.orbit) * v; act(f, 'walk');
+    } else if (f.st === 'chase' && f.style === 'hop' && dist < 10 && f.atkCd <= 0) { f.st = 'hopwind'; f.stT = 0.7; f.g.rotation.y = face; act(f, 'attack'); }
+    else if (f.st === 'chase' && f.style === 'guard' && dist < FOE.reach + 2 && f.guardCd <= 0) { f.st = 'guard'; f.stT = 1.6; act(f, 'idle'); shieldOn(f, true); }
+    else if (f.st === 'hopwind') {
+      if (f.stT <= 0) { f.st = 'hop'; f.stT = HOP; f.from = b.clone(); f.to = V(p.x, 0, p.z); f.mark = null; }
+    } else if (f.st === 'hop') {   // 2026-12-13：空中一直追著主角（算進走路的方向），落地前 0.3 秒才定下落點、地上出現圈：用走的躲不掉，要翻滾
+      if (!f.mark) { f.to.set(p.x + S.vx * Math.max(0, f.stT), 0, p.z + S.vz * Math.max(0, f.stT)); keepIn(f.to, 1); if (f.stT <= 0.3) f.mark = landMark(f.to); }
+      const k = 1 - Math.max(0, f.stT) / HOP; b.lerpVectors(f.from, f.to, k); b.y = Math.sin(k * Math.PI) * 3.2;
+      if (f.stT <= 0) {
+        b.y = 0; scene.remove(f.mark); burst(b.clone().add(V(0, 0.3, 0)), 0xffc070, 10, 1.4, 5); S.shake = 0.2;
+        if (Math.hypot(p.x - b.x, p.z - b.z) < 2.6) hurtMe(foeDmg(1.3), `被${FOE.name}壓到了！`);   // 翻滾中＝完美閃避
+        f.atkCd = (1.6 + Math.random()) / (FOE.haste ?? 1); f.st = 'recover'; f.stT = 0.8;
+      }
+    } else if (f.st === 'guard') {
+      f.g.rotation.y = face;
+      if (f.stT <= 0) { shieldOn(f, false); f.guardCd = 3.5 + Math.random() * 2; f.st = 'windup'; f.stT = 0.35; act(f, 'attack'); }   // 放下防禦馬上反擊
+    } else if (f.st === 'chase') {
+      f.g.rotation.y = face;
+      if (dist > FOE.reach * 0.75) { const v = FOE.speed * dt; b.x += dx / dist * v; b.z += dz / dist * v; act(f, FOE.go); } else act(f, 'idle');
+      if ((FOE.spit || FOE.toss) && (f.farCd = (f.farCd ?? 3) - dt) <= 0 && dist > 7) { f.st = 'far'; f.stT = 0.9; act(f, 'attack'); if (!S.farTip) { S.farTip = true; toast(FOE.ink ? `${FOE.name}要噴墨了！` : FOE.spit ? '熔岩龜要吐熔岩了！' : '石像抓起一塊大石頭……', '看地上的圈，翻滾閃開', true); } }
+      else if (FOE.far && !TRIAL && (f.farCd = (f.farCd ?? 0.8 + Math.random() * 1.5) - dt) <= 0 && dist >= FOE.far.min && dist <= (FOE.far.max ?? 99)) farStart(f, face);
+      else if (FOE.pull && (f.pullCd = (f.pullCd ?? 4) - dt) <= 0 && dist > 5) { f.st = 'pull'; f.stT = 2; act(f, FOE.go); toast(`${FOE.name}把風往裡面捲……`, '被吸過去了！往外跑', true); }
+      else if (FOE.ring && f.ringCd <= 0 && dist < (FOE.ringR ?? 16) - 2) { f.st = 'slam'; f.stT = FOE.slamT ?? 1.2; act(f, FOE.slamAnim ?? 'attack'); toast(`${FOE.name}舉起來了……`, '要砸地了！翻滾穿過震波', true); }
+      else if (dist < FOE.reach && f.atkCd <= 0) { f.st = 'windup'; f.stT = FOE.wind; act(f, 'attack');
+        if (FOE.two) { const to = V(p.x + S.vx, 0, p.z + S.vz); keepIn(to, 1); lob(b.clone().add(V(0, 4, 0)), to, 1, 2.2, 0.8, 0, 0xffffff); } }   // 兩顆頭各打各的：這顆啄，另一顆同時吐一顆風彈
+    } else if (f.st === 'windup') {
+      if (f.stT > FOE.wind * 0.4) f.g.rotation.y = face;   // 蓄力的後半段方向就固定了：這時往旁邊翻滾就閃得掉
+      if (f.stT <= 0) {
+        f.atkCd = (1.4 + Math.random()) / (FOE.haste ?? 1);   // haste：出招快幾倍（殼堡怪 2 倍）
+        if (FOE.lunge) { f.st = 'lunge'; f.stT = 0.3; f.hit = false; }
+        else {   // 原地揮打：前方 120°
+          const ang = Math.abs(((face - f.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+          if (dist < FOE.reach + 0.6 && ang < Math.PI / 3) hurtMe(foeDmg(), `被${FOE.name}打到了！`, FOE.burn ?? 0);
+          burst(b.clone().add(V(Math.sin(f.g.rotation.y) * 2, 1, Math.cos(f.g.rotation.y) * 2)), 0xff7a3a, 8, 1.2, 5);
+          f.st = 'recover'; f.stT = 0.5;
+        }
+      }
+    } else if (f.st === 'lunge') {   // 撲過來：沿著蓄力時面對的方向衝一小段
+      const v = 15 * dt; b.x += Math.sin(f.g.rotation.y) * v; b.z += Math.cos(f.g.rotation.y) * v;
+      if (!f.hit && dist < FOE.r + 1.2) { f.hit = true; hurtMe(foeDmg(), `被${FOE.name}撞到了！`, FOE.burn ?? 0); }
+      if (f.stT <= 0) { if (FOE.miss && !f.hit) { f.st = 'stuck'; f.stT = FOE.miss; act(f, 'stuck'); } else { f.st = 'recover'; f.stT = 0.6; act(f, 'idle'); } }   // miss：撲空了卡在地上
+    } else if (f.st === 'far' && FOE.far) {   // 小型怪丟東西：火瓶、火星（落點照主角走的方向算）
+      f.g.rotation.y = face;
+      if (f.stT <= 0) {
+        const F = FOE.far, T = 1, from = b.clone().add(V(0, (FOE.fly ?? 0) + 2, 0));
+        for (let k = 0; k < F.n; k++) { const to = k ? V(p.x + (Math.random() - 0.5) * 5, 0, p.z + (Math.random() - 0.5) * 5) : V(p.x + S.vx * T, 0, p.z + S.vz * T); keepIn(to, 1); lob(from, to, T, F.r, F.k, F.burn, F.ink); }
+        f.st = 'recover'; f.stT = 0.6;
+      }
+    } else if (f.st === 'cone') {   // 火蜥蜴噴火：前方扇形，蓄力前半段還會轉向，後半段方向固定
+      if (f.stT > 0.4) f.g.rotation.y = face;
+      if (f.stT <= 0) {
+        const F = FOE.far, ang = Math.abs(((face - f.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+        for (let i = 0; i < 26; i++) { const a = f.g.rotation.y + (Math.random() - 0.5) * 0.9, l = 1 + Math.random() * F.max; spark(b.clone().add(V(Math.sin(a) * l, 1, Math.cos(a) * l)), 0xff6a1a, 1.2, 0.5, V(0, 1.5, 0), 0.4); }
+        if (dist < F.max + 0.5 && ang < 0.6) hurtMe(foeDmg(1.2), `被${FOE.name}的火燒到了！`, 0.5);
+        f.g.remove(f.mark); f.mark = null; f.st = 'recover'; f.stT = 0.7;
+      }
+    } else if (f.st === 'cwind') {   // 燼甲蟲衝撞的蓄力：前方出現一條長長的記號
+      if (f.stT > 0.35) f.g.rotation.y = face;
+      if (f.stT <= 0) { f.g.remove(f.mark); f.mark = null; f.st = 'charge'; f.stT = 0.6; f.hit = false; }
+    } else if (f.st === 'charge') {
+      const v = 22 * dt; b.x += Math.sin(f.g.rotation.y) * v; b.z += Math.cos(f.g.rotation.y) * v;
+      if (!f.hit && dist < FOE.r + 1.3) { f.hit = true; hurtMe(foeDmg(1.4), `被${FOE.name}撞飛了！`); }
+      if (f.stT <= 0) { if (FOE.stuck) { f.st = 'stuck'; f.stT = FOE.stuck; act(f, 'stuck'); } else { f.st = 'recover'; f.stT = 0.9; act(f, 'idle'); } }   // stuck：撞完卡住
+    } else if (f.st === 'far') {
+      f.g.rotation.y = face;
+      if (f.stT <= 0) {
+        const T = FOE.spit ? 1.1 : 1.3, lead = V(p.x + S.vx * T, 0, p.z + S.vz * T), from = b.clone().add(V(Math.sin(face) * FOE.r, FOE.spit ? 3 : 9, Math.cos(face) * FOE.r));
+        const spots = FOE.spit ? [lead, V(p.x, 0, p.z), lead.clone().add(V(-dz / dist * 3.5, 0, dx / dist * 3.5))] : [lead];   // 熔岩龜三團：算進走的方向、現在站的地方、旁邊
+        for (const to of spots) { keepIn(to, 1); lob(from, to, T, FOE.spit ? 2.2 : 3.4, FOE.spit ? 0.9 : 1.4, FOE.spit && !FOE.ink ? 0.6 : 0, FOE.ink); }
+        f.farCd = (FOE.spit ?? FOE.toss) + Math.random() * 2; f.st = 'recover'; f.stT = 0.6;
+      }
+    } else if (f.st === 'pull') {   // 把主角吸過來（翻滾中吸不動），吸完馬上砸地
+      f.g.rotation.y = face; f.g.rotation.y += performance.now() / 60 % 6.283;
+      if (S.inv <= 0 && dist > FOE.r + 1.5) { const v = 6.5 * dt; p.x -= dx / dist * v; p.z -= dz / dist * v; }
+      if (Math.random() < 0.5) spark(V(p.x, 1 + Math.random() * 2, p.z), 0xbff5dd, 0.8, 0.4, V(-dx / dist * 6, 0, -dz / dist * 6), 0.3);
+      if (f.stT <= 0) { f.pullCd = FOE.pull; f.ringCd = 0; f.st = 'slam'; f.stT = 0.7; act(f, 'attack'); }
+    } else if (f.st === 'slam') {
+      if (f.stT <= 0) {
+        const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
+        m.rotation.x = -Math.PI / 2; m.position.set(b.x, 0.3, b.z); scene.add(m);
+        S.rings.push({ F: FOE, m, r: 2, hit: false, max: FOE.ringR ?? 16 }); f.ringCd = FOE.ring; S.shake = 0.3; f.st = 'recover'; f.stT = 0.9;   // ringR：震波推到多遠（沒寫 16 公尺；鐵鉗巨蟹多三成）。2026-12-14 修：後面三句以前被這行註解吃掉，怪砸完地就卡住不動、每一格都再放一圈震波，碰到就連扣到死
+      }
+    } else if (f.st !== 'chase' && f.stT <= 0) f.st = 'chase';   // hurt、recover 結束
+    keepIn(b, FOE.r * 0.5);   // 不出場地、不穿過訓練場的塔
+    if (RECT) for (const [x, z, R] of pillars) { const ex = b.x - x, ez = b.z - z, d = Math.hypot(ex, ez), m = R + FOE.r; if (d < m && d > 0) { b.x = x + ex / d * m; b.z = z + ez / d * m; } }
+    for (const o of foes) if (o !== f && !o.dead) {   // 不疊在一起
+      const ex = b.x - o.g.position.x, ez = b.z - o.g.position.z, d = Math.hypot(ex, ez), m = FOE.r * 2;
+      if (d < m && d > 0) { b.x += ex / d * (m - d) / 2; b.z += ez / d * (m - d) / 2; }
+    }
+  }
+  for (let i = S.shells.length - 1; i >= 0; i--) {   // 飛過來的熔岩、石頭：落地那一下圈裡的人受傷（翻滾＝完美閃避、護盾擋得住）
+    const o = S.shells[i]; o.t += dt; const k = Math.min(1, o.t / o.T); FOE = o.F;
+    o.m.position.lerpVectors(o.from, o.to, k); o.m.position.y = o.from.y * (1 - k) + Math.sin(k * Math.PI) * 6 + 0.5; o.m.rotation.x += dt * 5;
+    o.mark.material.opacity = 0.2 + 0.25 * k;
+    if (o.spit && Math.random() < 0.5) spark(o.m.position.clone(), 0xff6a1a, 0.9, 0.3, V(0, 0.5, 0), 0.3);
+    if (k >= 1) {
+      scene.remove(o.m, o.mark); S.shells.splice(i, 1); burst(o.to.clone().add(V(0, 0.4, 0)), o.spit ? 0xff6a1a : o.ink ?? 0xb09070, 14, 1.6, 6); S.shake = 0.25;
+      if (!S.over && Math.hypot(p.x - o.to.x, p.z - o.to.z) < o.r) { const h0 = S.hp; hurtMe(foeDmg(o.k), o.ink ? `被${FOE.name}噴到了！` : o.spit ? '被熔岩噴到了！' : '被石頭砸到了！', o.burn); if (FOE.blot && S.hp < h0) { S.blot = FOE.blot; toast('墨水濺到眼前了！', `描星畫面被遮住一塊，${FOE.blot} 秒後消失`, true); } }
+    }
+  }
+  for (let i = S.rings.length - 1; i >= 0; i--) {   // 震波：一圈往外推（跟汐守的漲潮一樣：翻滾穿過去，或用護盾擋）
+    const w = S.rings[i]; w.r += 9 * dt; w.m.scale.setScalar(w.r); w.m.material.opacity = 0.6 * (1 - w.r / w.max); FOE = w.F;
+    const d = Math.hypot(p.x - w.m.position.x, p.z - w.m.position.z);
+    if (!w.hit && !S.over && Math.abs(d - w.r) < 0.9) { w.hit = true; if (S.inv > 0) hurtMe(0, ''); else if (S.shield > 0) toast('護盾擋住了震波'); else { hurtMe(foeDmg(0.8), FOE.two ? '被風吹飛了！' : FOE.push ? '被震飛了！' : '被震波打到了！');
+      if (FOE.push && d > 0) {   // 雙頭鷹：整個人被推出去；推到場地邊緣外面＝被吹下橋，再扣一次、回到場地中間
+        const ox = (p.x - w.m.position.x) / d, oz = (p.z - w.m.position.z) / d; p.x += ox * FOE.push; p.z += oz * FOE.push;
+        if (FOE.two && Math.hypot(p.x, p.z) > floorR - 0.6 && !S.over) { hurtMe(foeDmg(0.8), '被吹下橋了！'); p.set(0, 0, 6); }
+      } } }
+    if (w.r > w.max) { scene.remove(w.m); S.rings.splice(i, 1); }
+  }
+  FOE = FOE0;
+}
+function winMobs() { if (S.over) return; S.over = true; exitGaze(); H?.userData.play('win'); $('endT').textContent = '戰鬥勝利'; $('endP').textContent = ''; S.won = true; ended(); $('end').classList.add('on'); }
+// 道具欄：遊戲裡用背包的快捷欄（最多 3 格），數量是背包裡的；用掉的打完寫回去
+// 能回 HP、MP 的道具都要列在這裡，才放得進戰鬥的快捷欄（2026-12-14 補中星露、母親做的便當；以後新的回復道具照加）
+const USE = { hp_s: () => heal(80), hp_m: () => heal(200), mp_s: () => { S.mp = Math.min(S.mpMax, S.mp + 30); pop('+30 MP', 'heal', me, 4.6); },
+  mp_m: () => { S.mp = Math.min(S.mpMax, S.mp + 100); pop('+100 MP', 'heal', me, 4.6); }, bento: () => { heal(S.hpMax); S.mp = S.mpMax; pop('MP 全滿', 'heal', me, 5.4); }, balm: () => { S.burn = 0; toast('燒傷解除了'); } };
+const ITEM_NAME = { hp_s: '小回復藥', hp_m: '回復藥', mp_s: '小星露', mp_m: '中星露', bento: '母親做的便當', balm: '清涼膏' };
+function bagItems() {
+  const ks = [...new Set([...(HERO.quick ?? []).filter(Boolean), 'hp_s', 'mp_s'])].filter(k => USE[k]).slice(0, 3);
+  return ks.map(k => ({ icon: k === 'bento' ? 'q_bento' : k, key: k, name: ITEM_NAME[k], n: HERO.bag?.[k] ?? 0, use: USE[k] }));
+}
+const need = lv => Math.round(20 * lv ** 1.5);   // 升級要的經驗（系統設計 §2）
+console.assert(need(10) === 632, 'Lv10→11 約 630');
+// 超過推薦等級上限，打怪的經驗：超過 1 級 80%、2 級 60%、3 級 40%、4 級 20%、5 級以上 10%（系統設計 §5）
+const fade = over => over <= 0 ? 1 : [0.8, 0.6, 0.4, 0.2][over - 1] ?? 0.1;
+console.assert(fade(0) === 1 && fade(1) === 0.8 && fade(4) === 0.2 && fade(9) === 0.1, 'fade');
+function saveHero(won) {   // 寫回存檔：HP、MP、道具；贏了加經驗、星砂（會升級）；輸了 HP、MP 回滿（遊戲接「回到…，HP 回滿了」）。回傳結束畫面多的一行
+  if (!HERO) return '';
+  let h; try { h = JSON.parse(localStorage.getItem('star:hero')) ?? HERO; } catch { h = HERO; }
+  h.bag ??= {};
+  for (const it of S.items) if (it.key) { if (it.n) h.bag[it.key] = it.n; else delete h.bag[it.key]; }
+  let out = '';
+  if (!won) { h.hp = h.maxHp; h.mp = h.maxMp; }
+  else {
+    h.hp = Math.max(1, Math.round(S.hp)); h.mp = Math.floor(S.mp);
+    const f = MOB ? FOE : BOSS;   // 魔王：赤鬥 40（序章升到 Lv5 要 340，魔王和支線給 2 成）
+    if (f.exp) {
+      const exp = MOB ? Math.max(1, Math.round(foes.reduce((t, x) => t + x.F.exp, 0) * fade(h.lv - CAP))) : f.exp, gold = !MOB ? 0 : foes.reduce((t, x) => t + (x.F.mid ? x.F.gold : Math.round(x.F.gold * (2 + Math.random()))), 0);   // 2026-12-14：小型怪每隻掉表上的 2～3 倍（隨機；裝備太貴存不到錢），中型怪照表   // 只有打怪的經驗會遞減，星砂不減
+      h.exp = (h.exp ?? 0) + exp; h.money = (h.money ?? 0) + gold;
+      // 結束畫面一行一項：左邊小圖示＋名稱，數字靠右（2026-12-12）
+      out = `<span class="got"><img src="../../models/icons/btn_star.png" alt="">經驗值<b>${exp}</b></span>` + (gold ? `<span class="got"><img src="../../models/icons/stardust.png" alt="">星砂<b>${gold}</b></span>` : '');
+      while (h.exp >= need(h.lv)) {   // 升級：HP +6、MP +3、攻擊魔攻防禦各 +6%（初始值的 6%）
+        h.exp -= need(h.lv); h.lv++; h.maxHp += 6; h.maxMp += 3; h.hp = h.maxHp; h.mp = h.maxMp;   // 升級：HP、MP 回滿（2026-12-13）
+        h.base ??= {}; for (const k of ['攻擊', '魔攻', '防禦']) h.base[k] = Math.round(((h.base[k] ?? 10) + 0.6) * 10) / 10; h.base.HP = h.maxHp;
+        out += `<span class="got up">升到 Lv${h.lv}！</span>`;
+      }
+    }
+  }
+  localStorage.setItem('star:hero', JSON.stringify(h));
+  return out;
+}
+
+// ---------- 主迴圈 ----------
+let last = performance.now();
+function loop() {
+  const now = performance.now();
+  tick(Math.max(0, Math.min(0.05, (now - last) / 1000))); last = now;   // 不會是負的
+  requestAnimationFrame(loop);
+}
+function tick(dt, draw = true) {   // draw=false：模擬用，不畫圖
+  const gazing = app.classList.contains('gazing');
+  if (gazing) { S.gaze -= dt; $('gazeBar').firstChild.style.width = `${Math.max(0, S.gaze / S.gazeMax * 100)}%`; if (S.gaze <= 0) S.final ? finalFail() : (exitGaze(), toast('描星結束')); dt *= 0.25; }   // 描星時世界變慢
+  for (const k in S.cd) S.cd[k] = Math.max(0, S.cd[k] - dt);
+  if (MOB && TIME && !S.over) {   // 限時（史萊姆考驗）：目標欄倒數
+    S.left -= dt; const t = `▶ 剩 ${Math.max(0, Math.ceil(S.left))} 秒：打倒 ${NFOE - foes.filter(f => !f.dead).length}／${NFOE} 隻${FOE.name}`;
+    if ($('goal').textContent !== t) $('goal').textContent = t;
+    if (S.left <= 0) lose('時間到了！');
+  }
+  S.comboT -= dt; S.counter = Math.max(0, S.counter - dt); S.slow = Math.max(0, S.slow - dt); $('slowfx').style.opacity = S.slow > 0 ? 1 : 0;
+  S.inv = Math.max(0, S.inv - dt); S.shield = Math.max(0, S.shield - dt);
+  if (S.burn > 0) { S.burn = Math.max(0, S.burn - dt); S.hp = Math.max(1, S.hp - S.hpMax * 0.01 * dt); }
+  const f = S.boss / S.bossMax * 100; S.phase = f > 60 ? 1 : f > 25 ? 2 : 3;   // 階段在這裡算（模擬時不畫圖也要更新）
+  bossTick(S.slow > 0 ? dt * 0.3 : dt); walk(dt); fx(dt); if (draw) { render(); renderer.render(scene, camera); }   // 完美閃避後 1 秒，赤鬥變成 0.3 倍速
+}
+
+// ---------- 示意選項 ----------
+document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const k = seg.dataset.k, v = b.dataset.v;
+  if (k === 'items') { seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); $('items').className = v; }
+  if (k === 'hero') { seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); $('face').style.backgroundImage = `url(../../models/portraits/hero_${v}.png?v=2)`; setHero(v); }
+  if (v === 'clone') { S.clone = !S.clone; S.me = 'self'; b.classList.toggle('on', S.clone); }
+  if (v === 'low') { S.boss = S.bossMax * 0.05; toast(`${BOSS.name}只剩 5%`, '再打幾下試最後一擊'); }
+  if (k === 'boss' && v !== BOSS.id) { const q = new URLSearchParams(location.search); q.set('boss', v); location.search = q; }
+  render();
+}));
+$('opt').onclick = () => $('opts').classList.add('on');
+$('close').onclick = () => $('opts').classList.remove('on');
+$('again').onclick = reset;
+// 從遊戲（graybox）開的戰鬥（?game）：打完按「繼續」回到地圖，把輸贏告訴遊戲；不顯示試玩選項
+const GAME = Q.has('game') && parent !== window;
+function ended() {
+  const got = saveHero(S.won);
+  if (!GAME) return;
+  $('again').textContent = '繼續';
+  $('endP').innerHTML = S.won ? (MOB ? got : `${BOSS.star}回到了天上。${got}`) : S.ko ? (localStorage.getItem('star:slot') !== null ? '回到上一個記錄點（宿屋）。' : '回到海邊剛醒來的時候。') : '再試一次吧。';
+}
+if (GAME) { $('again').onclick = () => parent.postMessage({ battle: S.won ? 'win' : 'lose', ko: !!S.ko }, location.origin); $('opt').style.display = 'none'; }
+$('goal').textContent = `▶ ${BOSS.goal}`; $('face').querySelector('b').textContent = `Lv${LV}`; bossName.textContent = BOSS.name;
+document.querySelector(`[data-k="boss"] [data-v="${BOSS.id}"]`)?.classList.add('on'); $('bossTips').hidden = BOSS.id !== 'shishou';
+if (BOSS.id === 'shishou') $('intro').textContent = '直向手機、第一章的汐守戰（Lv12）。場地是殼堡內部。數值是示意用。';
+reset(); if (!Q.has('play')) $('opts').classList.add('on');
+if (Q.has('clone')) { S.clone = true; S.burn = 6; }
+if (Q.get('demo') === 'gaze') enterGaze(); if (Q.get('demo') === 'final') { S.boss = 0; startFinal(); }
+requestAnimationFrame(loop);
+(function unboot() { if (window.demo?.ready() || performance.now() - T0 > 10000) requestAnimationFrame(() => $('boot').remove()); else requestAnimationFrame(unboot); })();   // 模型都載好、畫過一格才拿掉黑幕（10 秒還沒好也拿掉，免得一直黑）
+window.demo = { horns: () => horns, BOSS, foes, ready: () => (MOB ? foes.length > 0 && foes.every(f => f.h) : !!B) && !!H, reset, stick2, me, boss, S, tick, shoot, cast, pillars: () => pillars, combo, charged, dodge: () => $('dodge').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), item: i => $('items').children[i].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })) };   // 測試用
+</script>
+</body>
+</html>

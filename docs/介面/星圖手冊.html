@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>星圖手冊示意</title>
+<!-- 星圖手冊的可點示意（直向手機）：星座頁（解封的亮、沒解封的暗）、點進去看魔王和法術、符號的筆順動畫、練習畫（用遊戲的辨識）、法術頁、任務頁。
+     符號形狀直接取 symbols.js 的辨識模板，跟遊戲認得的一模一樣。見 docs/系統設計.md 第 13 節 -->
+<style>
+  :root{--ink:#f3e6c4;--gold:#e8c060;--page:#16203d;--line:#e8c06055}
+  html,body{margin:0;height:100%;background:#111;overflow:hidden;font-family:system-ui,"Noto Sans TC",sans-serif;-webkit-user-select:none;user-select:none}
+  #app{position:relative;margin:0 auto;width:min(100vw,430px);height:100dvh;overflow:hidden;color:var(--ink);
+    background:radial-gradient(ellipse at 50% 0,#2a3868,#16203d 60%,#0d1329);border-left:6px solid #5a3a22;border-right:6px solid #5a3a22;box-sizing:border-box}
+  header{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 6px}
+  header h1{flex:1;margin:0;font-size:18px;letter-spacing:2px;color:var(--gold)}
+  header button{border:2px solid var(--gold);background:#0006;color:var(--ink);border-radius:10px;font-size:16px;width:40px;height:34px}
+  nav{display:flex;gap:6px;padding:0 12px 8px;border-bottom:1px solid var(--line)}
+  nav button{flex:1;border:1.5px solid var(--line);background:#0004;color:var(--ink);border-radius:10px 10px 4px 4px;padding:7px 0;font:600 14px system-ui}
+  nav button.on{background:var(--gold);color:#2b1d14;border-color:var(--gold)}
+  main{position:absolute;top:calc(96px + env(safe-area-inset-top));bottom:calc(52px + env(safe-area-inset-bottom));left:0;right:0;overflow-y:auto;padding:4px 12px 16px;-webkit-overflow-scrolling:touch}
+  h2{font-size:13px;color:var(--gold);margin:14px 2px 6px;font-weight:600;letter-spacing:1px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .cell{text-align:center;font-size:11px;line-height:1.3}
+  .cell img{width:100%;aspect-ratio:1;display:block;border-radius:50%;transition:filter .3s}
+  .cell.lock img{filter:grayscale(1) brightness(.32) contrast(1.2)}
+  .cell.lock span{opacity:.45}
+  .cell.secret img{filter:grayscale(1) brightness(.12) drop-shadow(0 0 5px #b79cff)}
+  #demo{position:absolute;left:0;right:0;bottom:0;padding:8px 14px calc(8px + env(safe-area-inset-bottom));background:#0009;font-size:12px;display:flex;align-items:center;gap:8px}
+  #demo input{flex:1}
+  /* 詳細頁 */
+  #detail{position:absolute;inset:0;background:inherit;background:radial-gradient(ellipse at 50% 0,#2a3868,#16203d 60%,#0d1329);display:none;overflow-y:auto;padding:calc(12px + env(safe-area-inset-top)) 16px 20px;box-sizing:border-box}
+  #detail.on{display:block}
+  #back{border:2px solid var(--gold);background:#0006;color:var(--ink);border-radius:10px;padding:5px 12px;font-size:14px}
+  .hero{display:flex;gap:12px;align-items:center;margin:10px 0}
+  .hero img{width:120px;height:120px;border-radius:50%}
+  .hero h3{margin:0 0 4px;font-size:20px;color:var(--gold)}
+  .chip{display:inline-block;font:600 11px system-ui;border-radius:9px;padding:2px 8px;margin:2px 3px 2px 0;color:#16203d}
+  .card{border:1px solid var(--line);border-radius:12px;background:#0004;padding:10px 12px;margin:10px 0}
+  .card b{color:var(--gold)}
+  canvas{display:block;margin:6px auto;border-radius:12px;background:#0b1024;touch-action:none}
+  #msg{text-align:center;min-height:20px;font:700 14px system-ui}
+  .row{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line)}
+  .row canvas{margin:0;flex:none;background:#0b1024}
+  .row.lock{opacity:.35}
+  .q{padding:9px 4px;border-bottom:1px solid var(--line);font-size:14px}
+  .q small{display:block;opacity:.7;margin-top:2px}
+  .qtab{display:flex;gap:6px;margin:8px 0 2px}
+  .qtab button{flex:1;border:1.5px solid var(--line);background:#0004;color:var(--ink);border-radius:999px;padding:5px 0;font:600 13px system-ui}
+  .qtab button.on{background:#e8c06033;border-color:var(--gold);color:var(--gold)}
+  /* 劇情動畫（#play=y18）：剛解封的星座跳出來發光；可以前往的島輪廓亮起來 */
+  .cell.pop img{animation:pop 1.4s ease-out}
+  @keyframes pop{0%{filter:grayscale(1) brightness(.32);transform:scale(.8)}45%{filter:brightness(1.8) drop-shadow(0 0 18px #ffd27a);transform:scale(1.18)}100%{filter:none;transform:none}}
+  .cell.go img{filter:grayscale(1) brightness(.55) drop-shadow(0 0 6px #ffd27a);animation:glow 1.6s ease-in-out infinite alternate}
+  .cell.go span{opacity:1;color:#ffd27a}
+  @keyframes glow{to{filter:grayscale(.6) brightness(.8) drop-shadow(0 0 14px #ffd27a)}}
+  #play{position:absolute;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#0b1024ee;border-top:1px solid var(--line);text-align:center;font-size:15px;line-height:1.6;opacity:0;transition:opacity .5s}
+  #play.on{opacity:1}
+  #play button{margin-top:8px;border:0;border-radius:999px;padding:8px 28px;font:700 16px system-ui;background:var(--gold);color:#2b1d14}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>✦ 星圖手冊</h1><button title="關閉">✕</button></header>
+  <nav><button data-tab="stars" class="on">星座</button><button data-tab="spells">法術</button><button data-tab="quests">任務</button></nav>
+  <main id="main"></main>
+  <div id="demo">示意：已解封 <b id="n">2</b> 座 <input id="prog" type="range" min="0" max="12" value="2"></div>
+  <div id="detail"></div>
+</div>
+<script type="module">
+import { SYMBOLS, TWO, INFO } from '../../symbols.js';
+import { makeRecognizer, recognize2 } from '../../gesture.js';
+
+const recognize = makeRecognizer(SYMBOLS);
+const EL = { 火: '#ff7a4d', 水: '#5aa6ff', 風: '#36d6a8', 土: '#e6b84a', 無: '#b79cff' };
+// 解封順序＝劇情順序（序章焰角 → 第一章 → 第二章 → 第三章 → 終章執蛇）
+const C = [
+  ['yanjiao', '焰角座', '牡羊', '焰角島', '火', '「焚天衝角」赤鬥', 'fire', 1],
+  ['hengjia', '橫甲座', '巨蟹', '橫甲島', '水', '「萬重殼壘之母」汐守', 'shield', 1],
+  ['tianheng', '天衡座', '天秤', '天衡島', '風', '「永劫的審判天秤」衡音', 'wind', 1],
+  ['haijie', '海羯座', '摩羯', '海羯島', '土', '「不眠的鐵律之崖」磐督', 'wall', 1],
+  ['liuti', '鎏蹄座', '金牛', '鎏蹄島', '土', '「黃金暴食之王」蹄金', 'quake', 2],
+  ['zongwang', '鬃王座', '獅子', '鬃王島', '火', '「萬眾跪拜的烈日」焰鬃', 'sun', 2],
+  ['gouwei', '鉤尾座', '天蠍', '鉤尾島', '水', '「永不遺忘之毒刺」冥鉤', 'ice', 2],
+  ['qingping', '傾瓶座', '水瓶', '傾瓶島', '風', '「狂雷的異端博士」霹靂', 'thunder', 2],
+  ['duiyu', '對語座', '雙子', '對語島', '風', '「表裡相噬的雙子」鏡影', 'clone', 3],
+  ['chunsui', '純穗座', '處女', '純穗島', '土', '「一塵不染的絕對女官」塵絕', 'vine', 3],
+  ['gongshou', '弓手座', '射手', '弓手島', '火', '「無羈的流星之矢」矢風', 'arrow', 3],
+  ['shuangqi', '雙鰭座', '雙魚', '雙鰭島', '水', '「沉溺夢海的泡沫姬」渚夢', 'heal', 3],
+  ['zhishe', '執蛇座', '蛇夫', '執蛇島', '無', '終章', 'serpent', 4],
+].map(([id, name, star, isl, el, boss, sym, ch]) => ({ id, name, star, isl, el, boss, sym, ch }));
+const CH = ['', '序章・第一章', '第二章', '第三章', '終章'];
+// 星座頁點進去看的介紹：這座島發生了什麼事（2026-12-14）。還沒寫的島先顯示一句預設的
+const STORY = {
+  yanjiao: '有烽火台的熱血小島。星座被封印之後，島上所有的火都熄了，村民又冷又沒精神。<br>角鬥場裡的魔王赤鬥守著焰角座。退休的老將軍炎老性子很急，最討厭等人，是他把 △ 火球教給你的。<br>解封之後，島上的火重新燒了起來。',
+  hengjia: '月光守護的海邊小鎮，住著漁夫和拾貝人。星座被封印之後，潮水再也沒有漲回來，海岸乾裂，鎮上的孩子也全都不見了。<br>殼堡的主人汐守其實是一位母親，她只是想把孩子們關在最安全的地方。殼婆教你畫 ○，撐起護盾。<br>解封之後，潮水回來了，孩子們也回家了。',
+  tianheng: '漂浮在高空的庭園，房子、花園、連樹都左右對稱。星座被封印之後，風停了，風車不轉，島一天一天往下沉。<br>居民整天開會，卻決定不了先修哪一座風車。天秤之塔的法官衡音蒙著眼睛，有罪、無罪，怎麼秤都下不了判決。衡羽夫人教你畫 ๑：真正的平衡不是不動，而是一直在轉。<br>解封之後，風回來了，兩座風車一起轉。',
+  haijie: '斷崖和礦坑組成的工匠之島，住著礦工和石匠。星座被封印之後，鐘塔日夜敲著上工鐘，所有人都停不下來，累到眼神發直。<br>魔王磐督說，燈塔蓋好之前誰都不准休息。岩伯教你畫 □，立起岩牆。',
+};
+const $ = id => document.getElementById(id);
+// 星座圖先讀進記憶體（blob），之後換頁、點詳細頁都直接用：臨時網址每張圖都要回伺服器問一次，點一下星座圖就會重新出現一次（2026-12-13）
+const pics = {}, img = id => pics[id] ?? `../../models/icons/zodiac_${id}.png`;
+let tab = 'stars', open = 2, qtab = 'todo';
+const BOOK = new URLSearchParams(location.hash.slice(1)).has('game') ? JSON.parse(localStorage.getItem('star:book') || '{}') : null;
+const isOpen = c => C.indexOf(c) < open;
+// 星座還沒解封、先學會殘缺版的法術（焰角島 Y06 炎老教的 △，旗標 yj.fire；2026-12-13）：法術頁先記下來
+const PART = { yanjiao: 'yj.fire' }, FLAGS = BOOK ? Object.keys(localStorage).filter(k => k.startsWith('story:')).flatMap(k => { try { return JSON.parse(localStorage.getItem(k)) ?? []; } catch { return []; } }) : [];
+const half = c => !isOpen(c) && FLAGS.includes(PART[c.id]), known = c => isOpen(c) || half(c);
+const spellName = c => INFO[c.sym].spell + (half(c) ? '（殘缺版）' : '');
+
+// ---------- 符號：取 symbols.js 的第一個模板，等比例放進方框 ----------
+function strokes(sym) { return sym === 'serpent' ? TWO.serpent : [SYMBOLS[sym][0]]; }
+function fit(list, W, pad) {
+  const all = list.flat(), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), s = (W - 2 * pad) / Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0, 1e-9);
+  const ox = (W - (Math.max(...xs) - x0) * s) / 2, oy = (W - (Math.max(...ys) - y0) * s) / 2;
+  return list.map(st => st.map(([x, y]) => [ox + (x - x0) * s, oy + (y - y0) * s]));
+}
+function drawSym(cv, sym, color, t = 1, glow = true) {   // t：畫到幾成（0～1），筆順動畫用
+  const g = cv.getContext('2d'), W = cv.width, list = fit(strokes(sym), W, W * 0.14);
+  g.clearRect(0, 0, W, W);
+  const lens = list.map(st => st.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - st[i][0], p[1] - st[i][1]), 0));
+  let left = t * lens.reduce((a, b) => a + b, 0), tip = null;
+  g.lineCap = g.lineJoin = 'round';
+  list.forEach((st, k) => {
+    // 淡淡的整個形狀當底
+    g.strokeStyle = color + '33'; g.lineWidth = W * 0.05; g.beginPath(); st.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+    if (left <= 0) return;
+    g.strokeStyle = color; g.lineWidth = W * 0.035; g.shadowColor = color; g.shadowBlur = glow ? W * 0.06 : 0;
+    g.beginPath(); g.moveTo(...st[0]);
+    for (let i = 1; i < st.length && left > 0; i++) {
+      const d = Math.hypot(st[i][0] - st[i - 1][0], st[i][1] - st[i - 1][1]), f = Math.min(1, left / d);
+      tip = [st[i - 1][0] + (st[i][0] - st[i - 1][0]) * f, st[i - 1][1] + (st[i][1] - st[i - 1][1]) * f];
+      g.lineTo(...tip); left -= d;
+    }
+    g.stroke(); g.shadowBlur = 0;
+    if (glow) { g.fillStyle = '#fff'; g.beginPath(); g.arc(...st[0], W * 0.03, 0, 7); g.fill(); if (list.length > 1) { g.fillStyle = color; g.font = `700 ${W * 0.08 | 0}px system-ui`; g.fillText(k + 1, st[0][0] + W * 0.04, st[0][1] - W * 0.03); } }   // 筆順的數字只有兩筆的符號才寫（2026-12-14：一筆的寫個「1」，看起來像符號旁邊多一條線）
+  });
+  if (tip && t < 1) { g.fillStyle = '#fff'; g.beginPath(); g.arc(...tip, W * 0.025, 0, 7); g.fill(); }
+}
+
+// ---------- 分頁 ----------
+function render() {
+  $('n').textContent = open;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  const m = $('main');
+  if (tab === 'stars') {
+    m.innerHTML = [1, 2, 3].map(ch => `<h2>${CH[ch]}</h2><div class="grid">${C.filter(c => c.ch === ch).map(cell).join('')}</div>`).join('');   // 執蛇座先不放，也不留位置（2026-12-11）；終章再加回來
+    m.querySelectorAll('.cell').forEach(el => el.onclick = () => show(C.find(c => c.id === el.dataset.id), 'star'));
+  } else if (tab === 'spells') {
+    m.innerHTML = `<h2>學會的法術（畫出符號就能施放，消耗魔力 15，○ 護盾 8）</h2>` + C.filter(c => c.ch < 4).map(c => `<div class="row ${known(c) ? '' : 'lock'}" data-id="${c.id}"><canvas width="56" height="56" style="width:56px;height:56px"></canvas><div><b style="color:${EL[c.el]}">${known(c) ? spellName(c) : '？？？'}</b><br><small>${half(c) ? `威力有點弱的${INFO[c.sym].spell}` : isOpen(c) ? `${INFO[c.sym].shape}・${c.name}` : '還沒學會'}</small></div></div>`).join('');
+    m.querySelectorAll('.row').forEach(el => { const c = C.find(x => x.id === el.dataset.id); if (known(c)) { drawSym(el.querySelector('canvas'), c.sym, EL[c.el], 1, false); el.onclick = () => show(c); } });
+  } else if (BOOK) {   // 遊戲裡開的：主線＝畫面上方那一行，支線＝接過的（graybox 存在 star:book）
+    // 分成「未完成」「已完成」兩頁（2026-12-13）：做完的移到已完成，不畫刪除線
+    const side = BOOK.side ?? [], todo = side.filter(q => !q.done), done = side.filter(q => q.done);
+    const qtabs = `<div class="qtab"><button data-q="todo" class="${qtab === 'todo' ? 'on' : ''}">未完成</button><button data-q="done" class="${qtab === 'done' ? 'on' : ''}">已完成</button></div>`;
+    m.innerHTML = qtabs + `<h2>主線</h2><div class="q">${BOOK.main || '—'}</div><h2>支線</h2>`
+      + (todo.length ? todo.map(q => `<div class="q">${q.name}（${q.isle}）<small>${q.hint}</small></div>`).join('')
+        : `<div class="q">沒有進行中的支線<small>頭上有金色「？」的人，有事想拜託你</small></div>`);
+    if (qtab === 'done') m.innerHTML = qtabs + (done.length ? done.map(q => `<div class="q">${q.name}（${q.isle}）</div>`).join('') : '<div class="q">還沒有完成的任務</div>');
+    m.querySelectorAll('.qtab button').forEach(b => b.onclick = () => { qtab = b.dataset.q; render(); });
+  } else {
+    m.innerHTML = `<h2>主線</h2><div class="q">${open < 1 ? '點燃三座烽火台：1／3' : open < 4 ? '前往第一章的島，解開星座的封印' : '繼續旅行'}</div>
+      <h2>支線</h2>
+      <div class="q">焦急的爸爸（橫甲島）<small>孩子被關進殼堡了……　進行中</small></div>
+      <div class="q">出海的孩子（橫甲島）<small>去海盜灣找回孩子留下的漂流瓶　進行中・追蹤中</small></div>`;
+  }
+}
+const cell = c => {
+  const secret = c.id === 'zhishe' && !isOpen(c);
+  return `<div class="cell ${isOpen(c) ? '' : 'lock'} ${secret ? 'secret' : ''}" data-id="${c.id}"><img src="${img(c.id)}" alt=""><span>${isOpen(c) ? c.name : secret ? '？？？' : '尚未解封'}</span></div>`;
+};
+
+// ---------- 詳細頁：魔王、法術、筆順動畫、練習畫 ----------
+let anim = 0;
+function show(c, from = 'spell') {   // from：'star'＝從星座頁點進來（星座的介紹＋星座守護封印者＋學會的法術，不放練習）、'spell'＝從法術頁（只有學會的法術＋練習畫，不放魔王，2026-12-14）
+  const d = $('detail'), col = EL[c.el];
+  cancelAnimationFrame(anim);
+  if (!known(c)) {
+    d.innerHTML = `<button id="back">‹ 返回</button><div class="hero"><img src="${img(c.id)}" style="filter:${c.id === 'zhishe' ? 'grayscale(1) brightness(.12) drop-shadow(0 0 6px #b79cff)' : 'grayscale(1) brightness(.32)'}"><div><h3>？？？</h3>${c.id === 'zhishe' ? '天上還有一個找不到的星座……' : `星座被封印在${c.isl}。<br>打倒那裡的魔王，把星座描回天上吧。`}</div></div>`;
+  } else {
+    const two = c.sym === 'serpent';
+    d.innerHTML = `<button id="back">‹ 返回</button>
+      <div class="hero"><img src="${img(c.id)}" style="${half(c) ? 'filter:grayscale(1) brightness(.5)' : ''}"><div><h3>${c.name}${half(c) ? '（還沒解封）' : ''}</h3><span class="chip" style="background:${col}">${c.el}屬性</span><span class="chip" style="background:#e8c060">${c.star}</span><br><small>${c.isl}</small></div></div>
+      ${from === 'star' ? `<div class="card"><b>${c.isl}</b><br><span style="font-size:13.5px;line-height:1.7">${STORY[c.id] ?? '這座島的故事還沒有寫進手冊。'}</span></div>` : ''}
+      ${from === 'star' ? `<div class="card"><b>星座守護封印者</b><br>${c.boss}</div>` : ''}
+      <div class="card"><b>學會的法術：${spellName(c)}</b>　<small>${INFO[c.sym].shape}・魔力 ${c.sym === 'shield' ? 8 : 15}</small>
+        <canvas id="anim" width="440" height="440" style="width:200px;height:200px"></canvas>
+        <div style="text-align:center;font-size:12px;opacity:.8">白點是起筆的地方，照著亮起來的方向畫${two ? '（兩筆：先畫斜杖，再畫纏下來的蛇）' : '；反方向畫也可以'}</div></div>
+      ${from === 'star' ? '<div style="text-align:center;font-size:12px;opacity:.7;margin:6px 0 14px">想練習畫，到「法術」分頁點這個法術</div>' : `<div class="card"><b>練習畫</b>　<small>在框裡畫一次，看認不認得</small>
+        <canvas id="pad" width="520" height="520" style="width:260px;height:260px;touch-action:none"></canvas><div id="msg"></div></div>`}`;
+    const cv = $('anim'), t0 = performance.now();
+    const loop = now => { const t = ((now - t0) / 1800) % 1.4; drawSym(cv, c.sym, col, Math.min(1, t)); anim = requestAnimationFrame(loop); };
+    anim = requestAnimationFrame(loop);
+  }
+  d.classList.add('on');
+  if ($('pad')) practice($('pad'), c, col);   // 詳細頁顯示出來之後才接（2026-12-14：以前先接，畫布還沒有大小，座標全部算成無限大：畫不出線、怎麼畫都被認成火球）
+  $('back').onclick = () => { cancelAnimationFrame(anim); d.classList.remove('on'); };
+}
+function practice(cv, c, col) {
+  const g = cv.getContext('2d'), two = c.sym === 'serpent';
+  let pts = [], done = [], down = false;
+  const clear = () => { g.clearRect(0, 0, cv.width, cv.height); drawSym(cv, c.sym, '#ffffff', 0, false); };
+  clear();
+  const P = e => { const r = cv.getBoundingClientRect(), k = cv.width / r.width; return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k }; };
+  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); down = true; if (!done.length) clear(); pts = [P(e)]; $('msg').textContent = ''; };
+  cv.onpointermove = e => {
+    if (!down) return; const p = P(e), q = pts[pts.length - 1]; pts.push(p);
+    g.strokeStyle = col; g.lineWidth = 10; g.lineCap = 'round'; g.shadowColor = col; g.shadowBlur = 14;
+    g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(p.x, p.y); g.stroke(); g.shadowBlur = 0;
+  };
+  cv.onpointerup = () => {
+    if (!down) return; down = false; done.push(pts);
+    if (two && done.length < 2) return ($('msg').textContent = '再畫第二筆');
+    const r = two ? recognize2(done[0], done[1]) : recognize(done[0]);
+    const all = done.flat(), xs = all.map(p => p.x), ys = all.map(p => p.y), size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    done = [];
+    const m = $('msg');
+    if (size < cv.width * 0.3) return (m.textContent = '畫大一點', m.style.color = '#ffb3a0');
+    if (!r?.name || r.score < 0.88) return (m.textContent = '線條太歪了，再畫一次', m.style.color = '#ffb3a0');
+    if (r.name !== c.sym) return (m.textContent = `這個看起來像「${INFO[r.name].spell}」`, m.style.color = '#ffd27a');
+    m.textContent = r.score >= 0.95 ? '✦ 完美！' : '✓ 認得了'; m.style.color = '#9ff0c0';
+  };
+}
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
+$('prog').oninput = e => { open = +e.target.value; render(); };
+// 網址可以直接指定：#n=5&tab=spells&show=hengjia（截圖、分享用）
+const H = new URLSearchParams(location.hash.slice(1));
+if (H.has('n')) $('prog').value = open = +H.get('n');
+if (H.has('tab')) tab = H.get('tab');
+render();
+Promise.all(C.map(c => fetch(img(c.id)).then(r => r.blob()).then(b => { pics[c.id] = URL.createObjectURL(b); }).catch(() => {}))).then(() => { if (!document.querySelector('#play')) render(); });
+if (H.has('show')) show(C.find(c => c.id === H.get('show')));
+
+// 自我檢查：13 個星座的符號都在辨識模板裡；用模板本身去辨識要認得出自己
+for (const c of C) {
+  console.assert(c.sym === 'serpent' ? TWO.serpent : SYMBOLS[c.sym], `${c.name} 沒有符號模板`);
+  if (c.sym !== 'serpent') { const t = SYMBOLS[c.sym][0], pts = t.slice(1).flatMap((q, i) => Array.from({ length: 8 }, (_, j) => ({ x: (t[i][0] + (q[0] - t[i][0]) * j / 8) * 200, y: (t[i][1] + (q[1] - t[i][1]) * j / 8) * 200 }))); // 模板的點太少（三角形只有 4 點），補密一點再辨識
+    const r = recognize(pts); console.assert(r?.name === c.sym, `${c.name} 的模板辨識成 ${r?.name}`); }
+}
+// 遊戲裡開的（#game）：解封了幾座照存檔、任務頁照 star:book；右上 ✕ 回到地圖
+if (H.has('game')) {
+  $('demo').style.display = 'none';
+  open = Object.keys(localStorage).filter(k => k.startsWith('story:') && (JSON.parse(localStorage.getItem(k) || '[]')).some(f => f.endsWith('.sealed'))).length;
+  render();
+  document.querySelector('header button').onclick = () => parent.postMessage({ close: 1 }, location.origin);
+  const toBag = Object.assign(document.createElement('button'), { textContent: '背包', title: '回到背包' });   // 手冊是背包裡的分頁（2026-12-12）
+  toBag.style.cssText = 'margin-left:auto;margin-right:8px;font-size:13px;width:auto;padding:0 10px';
+  toBag.onclick = () => parent.postMessage({ open: 'bag' }, location.origin);
+  document.querySelector('header button').before(toBag);
+}
+// 劇情動畫（遊戲裡解封之後開的，#play=y18 焰角島／h18 橫甲島）：手冊自己翻開 → 剛解封的星座亮起來 → 傳送石去得了的島亮起來 → 按「知道了」回到遊戲
+// 2026-12-14：天衡島、海羯島還沒做成正式版，先不亮（傳送石也選不到，graybox/waystone.js）
+const PLAY = { y18: { open: 1, star: 'yanjiao', go: ['hengjia'], text: '焰角座回到了天上。<br>下一頁，<b style="color:var(--gold)">橫甲島</b>亮了起來。' },
+  h18: { open: 2, star: 'hengjia', go: [], text: '橫甲座回到了天上。<br>月汐鎮的孩子們，都回家了。' },
+  t22: { open: 3, star: 'tianheng', go: [], text: '天衡座回到了天上。<br>風，又吹起來了。' },
+  k20: { open: 4, star: 'haijie', go: [], text: '海羯座回到了天上。<br>鐘停了，大家終於可以下班。' } }[H.get('play')];
+if (PLAY) {
+  $('demo').style.display = 'none'; open = PLAY.open - 1; tab = 'stars'; render();
+  const cellOf = id => document.querySelector(`.cell[data-id="${id}"]`), wait = ms => new Promise(r => setTimeout(r, ms));
+  const bar = Object.assign(document.createElement('div'), { id: 'play' }); $('app').append(bar);
+  (async () => {
+    await wait(900); open = PLAY.open; render(); cellOf(PLAY.star).classList.add('pop');
+    await wait(1800);
+    for (const id of PLAY.go) { const c = cellOf(id); c.classList.add('go'); c.querySelector('span').textContent = '可以前往'; }
+    await wait(1200);
+    bar.innerHTML = `${PLAY.text}<br><button>知道了</button>`; bar.classList.add('on');
+    bar.querySelector('button').onclick = () => parent.postMessage({ close: 1 }, location.origin);
+  })();
+}
+window.handbook = { C, show, render, set: n => { open = n; render(); } };
+</script>
+</body>
+</html>

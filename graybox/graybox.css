@@ -1,0 +1,92 @@
+html,body{margin:0;height:100%;overflow:hidden;background:#9fd3ff;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:system-ui,"Noto Sans TC",sans-serif}
+canvas{display:block}
+#info{position:fixed;top:calc(8px + env(safe-area-inset-top));left:10px;right:140px;color:#fff;font-weight:700;font-size:16px;text-shadow:0 1px 3px #000a;pointer-events:none}
+#log{position:fixed;top:calc(58px + env(safe-area-inset-top));left:10px;color:#fff;font-size:14px;line-height:1.5;text-shadow:0 1px 3px #000;pointer-events:none}
+#log div:first-child{color:#ffe066;font-weight:700}
+/* 小地圖（2026-12-11）：平常是 60px 寬的簡版（島的形狀＋主角），點一下放大到畫面正中間、顯示全部（標記、名字、怪物），旁邊變暗；再點一下收回 */
+#mini{position:fixed;top:calc(8px + env(safe-area-inset-top));right:8px;width:60px;border-radius:6px;overflow:hidden;box-shadow:0 2px 8px #0006}
+#mini.big{z-index:30;top:50%;left:50%;right:auto;width:min(90vw,420px);transform:translate(-50%,-50%);box-shadow:0 0 0 200vmax #0008;border-radius:10px}   /* 真的換寬度（只在點的那一下重排一次），用 scale 放大會糊 */
+#mini:not(.big) svg text,#mini:not(.big) svg g[font-size],#mini:not(.big) svg g[stroke-dasharray],#mini:not(.big) svg g[transform],#mini:not(.big) i.mob{display:none}   /* 簡版：不畫編號標記、名字、怪物分布、比例尺、怪物點（地形、路、建築留著） */
+#mini svg g[font-size="18"],#mini svg g[fill="#5a3a00"],#mini svg g[font-size="19"],#mini svg g[stroke-dasharray]{display:none}   /* 2026-12-13：怪物的名字、分布虛線圈也不畫，只看橘點 */
+#mini i.mob.mid{width:10px;height:10px;margin:-5px 0 0 -5px;background:#c2410c}   /* 中型怪：深一點的橘、大一點 */   /* 遊戲裡的地圖不畫編號標記和支線位置（只留文字）；設計文件的地圖照舊有編號 */
+#mini:not(.big) #dot{width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-width:1.5px}
+#mini svg{display:block;width:100%;height:auto}
+#mini i.mob{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#ff9f1c;border:1px solid #fff}
+#dot{z-index:1;position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#ff2d2d;border:2px solid #fff}
+#stick{position:fixed;left:24px;bottom:calc(24px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:#ffffff26;border:2px solid #ffffff5a}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#ffffffa0;pointer-events:none}
+#btns{position:fixed;right:10px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px}
+#btns button{font:700 12px system-ui;padding:5px 10px;border-radius:999px;border:2px solid #fffa;background:#0006;color:#fff}
+#btns button.big{font-size:18px;padding:8px 15px}   /* 背包：1.5 倍 */
+#help{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;background:#000a;color:#fff;text-align:center}
+#help h1{margin:0;font-size:28px}
+#help p{margin:0;line-height:1.6;max-width:340px}
+#help button{font:700 20px system-ui;padding:10px 32px;border-radius:999px;border:0;background:#ffcf40;color:#332}
+#help button:disabled{background:#8889;color:#fff}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .25s}
+#fade.on{opacity:1}
+#fade.say{z-index:60;display:flex;align-items:center;justify-content:center;font:700 22px system-ui,"Noto Sans TC",sans-serif;color:#fff;letter-spacing:4px}   /* 體力耗盡……（蓋在戰鬥頁上面） */
+#toast{position:fixed;left:50%;top:38%;transform:translateX(-50%);width:max-content;max-width:min(78vw,320px);padding:7px 14px;border-radius:10px;background:#fffbefee;color:#332;font:700 13px/1.5 system-ui,"Noto Sans TC",sans-serif;text-align:center;box-shadow:0 4px 16px #0006;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.on{opacity:1}
+#toast .ph{display:inline-block}   /* 2026-12-12：畫面中間的訊息也只在標點後面換行、字小一點 */
+#uimenu{position:fixed;right:12px;bottom:calc(150px + env(safe-area-inset-bottom));display:none;flex-direction:column;gap:8px;z-index:30}
+#uimenu.on{display:flex}
+#uimenu button{font:700 16px system-ui;padding:10px 16px;border-radius:14px;border:2px solid #fff;background:#ffcf40;color:#332;box-shadow:0 2px 8px #0006}
+#uisheet{position:fixed;inset:0;display:none;z-index:40;background:#000}
+#uisheet.on{display:block}
+#uisheet iframe{position:absolute;left:0;right:0;bottom:0;top:calc(44px + env(safe-area-inset-top));width:100%;height:calc(100% - 44px - env(safe-area-inset-top));border:0}
+#uisheet button{position:absolute;left:8px;top:calc(5px + env(safe-area-inset-top));font:700 15px system-ui;padding:8px 18px;border-radius:999px;border:2px solid #fff;background:#000a;color:#fff}
+#talk,#way{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;font:700 13px system-ui,"Noto Sans TC",sans-serif;padding:4px 12px;border-radius:999px;border:1.5px solid #fff;background:#ffcf40;color:#332;box-shadow:0 1px 4px #0006}   /* 2026-12-13 縮小：跟對話框的字一樣小（以前 18px） */
+#dlg{gap:8px;align-items:center;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:380px;margin:0 auto;display:none;padding:8px 12px;border-radius:12px;background:#fffbefee;color:#332;font-size:14px;line-height:1.5;box-shadow:0 4px 16px #0006}   /* 2026-12-12 縮小一半：頭像 84→48、字 17→14 */
+#dlg b{display:block;color:#b04020;margin-bottom:1px;font-size:12px}
+#dlg small{display:block;text-align:right;color:#998;font-size:10px}
+#dlg img{width:48px;height:48px;flex:none;border-radius:9px;border:2px solid #e8d8b0;background:#fff;object-fit:cover}
+#dlg div{flex:1}
+#dlg .ask{display:flex;gap:8px;margin-top:6px}
+#dlg .ask button{font:700 14px system-ui,"Noto Sans TC",sans-serif;padding:4px 18px;border-radius:999px;border:2px solid #b04020;background:#ffcf40;color:#332}
+#dlg .ask button+button{background:#fff;border-color:#998}
+#dlg .ask.col{display:grid;grid-template-columns:1fr 1fr}   /* 宿屋的四個選項排兩排 */
+/* 載入中：圓角的進度條，上面一隻小哥布林側面跟著進度往右跑（models/icons/loading_goblin_run_<色>.png：一排 6 格跑步動作，make_run_sprites.py 從 docs/美術/介面_哥布林跑步_*_v1.png 切的；每座島用自己的哥布林，見 I.loadGoblin） */
+#loadbar{position:fixed;left:24px;right:24px;bottom:calc(150px + env(safe-area-inset-bottom));height:12px;border-radius:999px;background:#0007;border:2px solid #fff9;box-shadow:0 2px 6px #0006;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;--p:0%}
+#loadbar.on{opacity:1}
+#loadbar i{display:block;height:100%;width:var(--p);border-radius:999px;background:linear-gradient(#ffe27a,#ffb21f);transition:width .3s}
+#loadbar b{position:absolute;bottom:6px;left:calc(var(--p) - 22px);width:44px;height:53px;background:0 100%/600% 100% no-repeat;animation:gobRun .78s steps(6) infinite;transition:left .3s}
+#loadbar span{position:absolute;right:2px;bottom:16px;font:700 12px system-ui;color:#fff;text-shadow:0 1px 3px #000}
+@keyframes gobRun{to{background-position-x:120%}}   /* 6 格輪播：0%、20%…100% 各停一格 */
+/* 常駐的 HP、MP、星砂（左上）：主角可以自由走動時才出現 */
+#hud{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;width:150px;display:none;pointer-events:none;font:700 11px system-ui,"Noto Sans TC",sans-serif;color:#fff;text-shadow:0 1px 2px #000}
+#hud .bar{position:relative;height:15px;margin-bottom:4px;border-radius:999px;background:#0008;border:2px solid #fffc;overflow:hidden}
+#hud .bar i{display:block;height:100%;border-radius:999px}
+#hud .hp i{background:linear-gradient(#8ff07a,#2fa84f)}
+#hud .mp i{background:linear-gradient(#8fd0ff,#2f6fd8)}
+#hud .bar span{position:absolute;left:8px;top:0;line-height:15px}
+#hud .sd{display:inline-flex;align-items:center;gap:4px;margin-top:1px;padding:1px 10px 1px 3px;border-radius:999px;background:#0008;font-size:14px}
+#hud .sd img{width:20px;height:20px}
+#uisheet.full iframe{top:0;height:100%}   /* 戰鬥、劇情動畫：沒有「回到地圖」，整頁蓋滿 */
+#dlg .ph{display:inline-block}
+#dlg .tw{visibility:hidden}   /* 打字機效果還沒出來的字（text.js typeIn） */   /* 對話只在標點後面換行（graybox/text.js） */
+/* 標題畫面（graybox.js titleScreen）：夜空、劃過的星星、12 星座一圈（解封的亮）、按鈕 */
+#help.title{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(6vh + env(safe-area-inset-top)) 0 calc(3vh + env(safe-area-inset-bottom));background:#14164a url(../models/art/title.webp) center bottom/cover no-repeat;color:#fff;overflow:hidden}   /* 插畫上面三分之一是空的天、下面四分之一是暗的沙：名稱、選單放那裡 */
+#help.title .falls{position:absolute;inset:0;pointer-events:none}   /* 劃過的星星不佔版面（不然名稱會被擠到中間） */
+#help.title h1{margin:0;line-height:0}
+#help.title h1 img{width:min(86vw,380px);filter:drop-shadow(0 4px 10px #0008)}   /* LOGO 下緣要在杖頭的星星上面（手機直的畫面，星星大約在 42% 的高度） */
+#help.title .menu{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;min-height:130px}
+#help.title .menu p{margin:0;color:#dde}
+#help.title .menu button{min-width:200px}
+#help.title #loadbar.intitle{position:relative;left:auto;right:auto;bottom:auto;width:min(86vw,360px);margin-top:auto;opacity:1}   /* 標題畫面：哥布林進度條放在選單的位置 */
+#help.title .menu button.back{background:#0008;color:#fff;border:2px solid #fffa;min-width:0}
+#help.title .pick{display:flex;gap:18px}
+#help.title .pick button{min-width:0;padding:8px 8px 6px;border-radius:16px;background:#0006;border:3px solid #ffffff44;color:#fff;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:18px}
+#help.title .pick button.on{border-color:#ffcf40;background:#ffcf4033;box-shadow:0 0 14px #ffcf4088}
+#help.title .pick img{width:96px;height:96px;border-radius:50%;object-fit:cover;background:#fff2}
+#help.title .menu .row{display:flex;gap:12px}
+#help.title .menu .row button{min-width:120px}
+#help.title .menu textarea{width:min(82vw,330px);box-sizing:border-box;font:16px/1.3 ui-monospace,monospace;padding:8px;border-radius:10px;border:2px solid #ffd86a;background:#fff;color:#222;resize:none;user-select:text;-webkit-user-select:text;touch-action:auto}   /* 16px：iPhone 點進去才不會放大；整頁鎖了選字，這裡要能貼上 */
+#movie{position:fixed;inset:0;z-index:60;background:#000}   /* 開頭動畫（標題畫面按確定就播） */
+#movie video{width:100%;height:100%;object-fit:contain}
+#movie button{position:absolute;right:12px;top:calc(16px + env(safe-area-inset-top));font:700 15px system-ui;padding:6px 14px;border-radius:999px;border:2px solid #fffa;background:#0006;color:#fff}
+#movie i{position:absolute;left:0;bottom:0;height:3px;width:0;background:#ffcf40aa;transition:width .25s linear}
+#help.title .falls i{position:absolute;top:-10%;width:2px;height:70px;background:linear-gradient(#fff0,#fff);opacity:0;transform:rotate(25deg);animation:fall 10s linear infinite}
+@keyframes fall{0%{opacity:0;transform:translate(0,0) rotate(25deg)}4%{opacity:.9}14%{opacity:0;transform:translate(-120px,260px) rotate(25deg)}100%{opacity:0}}
+#dlg .ask.name input{font:16px system-ui,"Noto Sans TC",sans-serif;width:7em;padding:6px 10px;border-radius:8px;border:2px solid #ffd86a;background:#fff;color:#222}   /* 16px：iPhone 點進去才不會放大 */
+#ver{position:fixed;right:6px;bottom:calc(2px + env(safe-area-inset-bottom));z-index:70;font:10px system-ui;color:#fffa;text-shadow:0 0 3px #000;pointer-events:none}   /* 版本號（settings.js VERSION） */
