@@ -17,7 +17,7 @@ export function pickSlot(mode) {
     box.id = 'slots';
     // 2026-12-13：做成一本冒險筆記——米色紙、橫線、左邊的裝訂孔和紅色邊線，字是深棕色的墨水
     box.innerHTML = `<style>
-      #slots{position:fixed;inset:0;z-index:60;background:#0b0f2ae8;display:flex;align-items:center;justify-content:center;padding:calc(14px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom));font-family:"Noto Serif TC","Songti TC",serif;touch-action:manipulation}
+      #slots{position:fixed;inset:0;z-index:60;background:#0b0f2ae8;display:flex;align-items:center;justify-content:center;padding:calc(14px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom));font-family:Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;touch-action:manipulation}
       #slots .book{position:relative;width:min(94vw,430px);max-height:100%;display:flex;flex-direction:column;align-items:center;padding:18px 16px 16px 40px;border-radius:6px 14px 14px 6px;color:#3b2a1a;
         background:linear-gradient(90deg,transparent 30px,#d8705a66 30px 32px,transparent 32px),repeating-linear-gradient(#f6ecd2 0 33px,#dccaa0 33px 34px);box-shadow:0 10px 30px #000a,inset 0 0 40px #b8955a55}
       #slots .book::before{content:"";position:absolute;left:8px;top:18px;bottom:18px;width:14px;background:radial-gradient(circle at 7px 7px,#2a2238 5px,transparent 6px) 0 0/14px 46px repeat-y}   /* 裝訂孔 */
@@ -32,7 +32,7 @@ export function pickSlot(mode) {
       #slots li b{display:block;font-size:15px}
       #slots li small{color:#7a6040;font-size:12px}
       #slots .row{display:flex;gap:12px;margin-top:12px}
-      #slots button.act{min-width:116px;font:700 16px "Noto Serif TC","Songti TC",serif;padding:9px 18px;border-radius:999px;border:0;background:#c9572e;color:#fff8e8}
+      #slots button.act{min-width:116px;font:700 16px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;padding:9px 18px;border-radius:999px;border:0;background:#c9572e;color:#fff8e8}
       #slots button.act.back{background:transparent;color:#6b3d1e;border:2px solid #6b3d1e}
       #slots button.act:disabled{opacity:.4}
     </style>
