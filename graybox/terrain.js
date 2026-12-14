@@ -184,7 +184,7 @@ export function makeTerrain(I, k) {
       lists[kind].push({ X, Z, Y: heightAt(x, y) - (kind === 'rock' ? s * 0.25 : 0), s, sy: kind === 'rock' && big ? s * (0.8 + rnd() * 0.8) : s, rot: rnd() * 6.28, col });
       if (['pine', 'burnt'].includes(kind)) obstacles.push({ x: X, z: Z, r: (kind === 'burnt' ? 0.75 : 0.55) * s + 0.1 });   // 只擋樹幹的根部（樹葉在頭頂上）；以前一律 1.4 公尺，看起來夠寬的樹縫走不過去
       if (big) obstacles.push({ x: X, z: Z, r: s * rockR });
-      else if (kind === 'rock' && s > 1.1) obstacles.push({ x: X, z: Z, r: s * 0.6 });   // 中型石頭也擋路；小的（腳踝高）跨得過去
+      else if (kind === 'rock') obstacles.push({ x: X, z: Z, r: s * 0.6 });   // 石頭不管大小都擋路（2026-12-15：原本小的可以直接穿過去，看起來像沒做碰撞）
       if (kind === 'bush') obstacles.push({ x: X, z: Z, r: s * 0.9 });   // 草堆（樹叢）
       got++;
     }

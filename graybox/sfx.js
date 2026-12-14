@@ -1,6 +1,6 @@
-// 音效（2026-12-15）：錄製的 CC0 音效（graybox/sfx/*.mp3，來源見那裡的 來源.txt）。sfx('fire_hit') 播一個；設定頁可以關（soundOn）
+// 音效（2026-12-15）：錄製的 CC0 音效（graybox/sfx/*.mp3，來源見那裡的 來源.txt）。sfx('fire_hit') 播一個；大小聲照設定頁的「音效」滑桿（sfxVol，0＝關）
 // 2026-12-14 第一版是程式合成的，聽起來太廉價、太復古，整個換掉
-import { soundOn } from './settings.js';
+import { sfxVol } from './settings.js';
 
 // 一個聲音＝幾層同時播。每層：[檔名（多個＝每次隨機挑一個，連打才不會像機關槍）, 音量, 播放速度（>1 比較高比較短）, 延遲秒]
 const SOUNDS = {
@@ -32,6 +32,16 @@ export function play(ctx, bufs, name, t0 = ctx.currentTime, vol = 1) {
 }
 
 let ctx, bufs = {};
-// 手機瀏覽器要等玩家碰過畫面才准出聲：第一次碰到時建立／喚醒，這時才開始抓音檔（不拖慢開場）
-addEventListener('pointerdown', () => { try { if (!ctx) { ctx = new AudioContext(); load(ctx).then(b => bufs = b); } if (ctx.state === 'suspended') ctx.resume(); } catch { /* 沒有聲音裝置：安靜就好 */ } }, { capture: true });
-export function sfx(name, vol = 1) { if (ctx?.state === 'running' && soundOn()) play(ctx, bufs, name, ctx.currentTime, vol); }
+// 手機瀏覽器要等玩家碰過畫面才准出聲，這時才建立並開始抓音檔（不拖慢開場）。
+// 2026-12-15：原本只聽 pointerdown，手機上沒聲音：觸控的「按下」不算解鎖，要「放開」（pointerup／touchend）或 click 才算
+function unlock() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';   // iPhone：開著靜音鍵也出聲（遊戲音效，不是提示音）
+    if (!ctx) { ctx = new AudioContext(); load(ctx).then(b => bufs = b); }
+    if (ctx.state !== 'running') ctx.resume();
+  } catch { /* 沒有聲音裝置：安靜就好 */ }
+}
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, unlock, { capture: true });
+export function sfx(name, vol = 1) { const k = sfxVol(); if (ctx?.state === 'running' && k > 0) play(ctx, bufs, name, ctx.currentTime, vol * k); }
+export const NAMES = Object.keys(SOUNDS);
+export const sfxState = () => ({ ctx: ctx?.state ?? '還沒建立', loaded: Object.keys(bufs).length, total: FILES.length, vol: sfxVol() });   // 音效測試頁用

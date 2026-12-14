@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>音效測試</title>
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Chocolate+Classical+Sans&display=swap");
+  html,body{margin:0;background:#1b1830;color:#f4ecd8;font-family:Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;-webkit-user-select:none;user-select:none}
+  #app{margin:0 auto;width:min(100vw,430px);box-sizing:border-box;padding:calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+  h1{font-size:20px;margin:0 0 12px} h2{font-size:15px;margin:22px 0 4px;color:#ffd98a} small{display:block;color:#b9b2d0;line-height:1.6;margin-bottom:10px}
+  #state{background:#2a2646;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.7}
+  #state b{color:#8fe8a0} #state b.bad{color:#ff9a8a}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  button{font:inherit;font-size:15px;color:#f4ecd8;background:#3a3560;border:0;border-radius:10px;padding:14px 8px;touch-action:manipulation}
+  button:active{background:#5a52a0} button.file{font-size:13px;padding:10px 6px;background:#2f2b4c} #back{width:100%;margin-top:22px;background:#4a3a2a}
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>音效測試</h1>
+  <div id="state">先隨便按下面一顆按鈕。</div>
+
+  <h2>一、遊戲裡的聲音</h2>
+  <small>跟戰鬥用的是同一套播法。每顆多按幾次：同一個動作有兩三種變化，音高也會差一點點。</small>
+  <div class="grid" id="game"></div>
+
+  <h2>二、直接播檔案</h2>
+  <small>另一種播法，用來比對。如果「一」沒聲音、這裡有聲音，把上面那塊狀態的字告訴我。</small>
+  <div class="grid" id="files"></div>
+
+  <h2>兩邊都沒聲音的話</h2>
+  <small>1. 把手機的媒體音量調大（不是鈴聲音量）。<br>2. iPhone：把側邊的靜音鍵切回有聲。<br>3. 藍牙耳機連著的話，聲音會跑去耳機。<br>4. 設定頁的「音效」滑桿不能是 0。</small>
+  <button id="back" onclick="location.href='設定.html'">回設定</button>
+</div>
+<script type="module">
+import { sfx, sfxState, NAMES, FILES } from '../../graybox/sfx.js';
+const LABEL = { tap: '法杖普攻打中', star3: '第三下星爆', charge: '蓄力射擊打中', whoosh: '法術飛出去', fire_hit: '火球爆開', wind: '旋風', shield: '護盾', hurt: '主角受傷', dodge: '完美閃避', perfect: '畫得很準（叮）' };
+const $ = id => document.getElementById(id), btn = (to, text, f, cls = '') => { const b = document.createElement('button'); b.textContent = text; b.className = cls; b.onclick = f; to.append(b); };
+for (const n of NAMES) btn($('game'), LABEL[n] ?? n, () => sfx(n));
+let msg = '';
+for (const f of FILES) btn($('files'), f, () => new Audio(new URL(`../../graybox/sfx/${f}.mp3`, import.meta.url)).play().then(() => msg = '', e => msg = `直接播 ${f} 失敗：${e.name}`), 'file');
+const ok = (good, text) => `<b class="${good ? '' : 'bad'}">${text}</b>`;
+setInterval(() => { const s = sfxState();
+  $('state').innerHTML = `聲音系統：${ok(s.ctx === 'running', { running: '已啟動', suspended: '還沒解鎖（再按一次按鈕）', closed: '已關閉' }[s.ctx] ?? s.ctx)}<br>音檔：${ok(s.loaded === s.total, `${s.loaded} / ${s.total} 個載入`)}<br>設定的音效大小：${ok(s.vol > 0, Math.round(s.vol * 100))}${msg ? '<br>' + ok(false, msg) : ''}`; }, 300);
+</script>
+</body>
+</html>

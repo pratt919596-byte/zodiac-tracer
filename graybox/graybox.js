@@ -922,10 +922,11 @@ export function startGraybox(I) {
   if (!localStorage.getItem('star:hero')) { if (I.stardust != null) stats.money = I.stardust; save.saveHero(stats); }   // 新的冒險：先存一份，背包、商店頁才讀得到（灰盒試走的島開場星砂照島的設定）   // shortcut: 灰盒還沒有戰鬥和背包，只有住宿會用到（焰角島星砂 50＝住得起兩晚；I.stardust 換別的島的開場星砂）；做戰鬥時換成正式的角色資料
   // 訊息只在標點後面換行（跟對話一樣，2026-12-12）；文字都是遊戲自己寫的，名字也濾過（save.cleanName）
   function say(text) { addLog(text); toast.innerHTML = phrases(text); toast.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => toast.classList.remove('on'), 2800); }
-  async function swapRoom(model, place, dark = 0) {   // 淡出、換到 model 那間（第一次才載入），place(房間) → [x, z, 面向]
+  async function swapRoom(model, place, dark = 0, slow = 0) {   // 淡出、換到 model 那間（第一次才載入），place(房間) → [x, z, 面向]；slow＝慢慢暗下來的毫秒數（睡覺），醒來時一下子就亮
     busy = true;
+    if (slow) fade.style.transition = `opacity ${slow}ms ease-in`;
     fade.classList.add('on');
-    await new Promise(res => setTimeout(res, 250 + dark));
+    await new Promise(res => setTimeout(res, (slow || 250) + dark));
     const to = rooms.find(r => r.model === model) ?? (linked[model] ??= { name: room.name, model, out: room.out, door: room.door });
     const next = await waitRoom(to);
     if (next) {
@@ -935,13 +936,13 @@ export function startGraybox(I) {
       player.rotation.y = face * Math.PI / 180;
     }
     snap = true;
-    fade.classList.remove('on');
+    if (slow) { fade.style.transition = 'none'; fade.classList.remove('on'); void fade.offsetWidth; fade.style.transition = ''; } else fade.classList.remove('on');
     busy = false;
     return next;
   }
   let linkLock = false;   // 剛換樓層：先離開樓梯口的範圍，才會再觸發（不然一到就被彈回去）
   const climb = l => swapRoom(l.room, () => [...l.spawn, l.face ?? 0]).then(r => { if (r) { yaw = (l.face ?? 0) * Math.PI / 180 + Math.PI; linkLock = true; } });   // 鏡頭轉到主角背後
-  const wakeUp = (dark = 900) => room?.data.up && swapRoom(room.data.up.room, r => [...r.data.spots.wake.at, r.data.spots.wake.face], dark);   // 轉黑 → 在二樓客房的床邊（json 的 wake 站位）醒來
+  const wakeUp = (dark = 900, slow = 0) => room?.data.up && swapRoom(room.data.up.room, r => [...r.data.spots.wake.at, r.data.spots.wake.face], dark, slow);   // 轉黑 → 在二樓客房的床邊（json 的 wake 站位）醒來
   async function wakeIn(name) {   // 從外面直接到某間宿屋的二樓醒來（讀正式記錄、劇情的隔天早上）
     const r = rooms.find(r => r.name === name);
     if (!r) return;
@@ -959,7 +960,7 @@ export function startGraybox(I) {
     return true;
   }
   async function stay(rec = true) {   // 住宿：轉黑 → 在二樓客房醒來，HP／MP 回滿；rec：醒來再選一格記錄
-    if (!await wakeUp()) return;
+    if (!await wakeUp(600, 2200)) return;   // 2026-12-15：睡著的感覺＝2.2 秒慢慢變黑、黑著 0.6 秒，然後一睜眼就在二樓
     stats.hp = stats.maxHp; stats.mp = stats.maxMp; save.saveHero(stats);
     say('睡了一晚，體力和魔力都恢復了');
     if (rec) await record();

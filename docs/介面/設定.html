@@ -34,7 +34,8 @@
     <h2>聲音</h2>
     <div class="row"><label for="bgm">背景音樂</label><input id="bgm" type="range" min="0" max="100" step="5"><output></output></div>
     <div class="row"><label for="sfx">音效</label><input id="sfx" type="range" min="0" max="100" step="5"><output></output></div>
-    <small>遊戲還沒有聲音，先把大小聲記下來，之後加了音樂和音效就照這裡的設定。</small>
+    <small>戰鬥已經有音效，照這裡的大小聲（拉到 0 就是關掉）。背景音樂還沒有，先把大小聲記下來。</small>
+    <div class="row"><button class="btn" onclick="location.href='音效測試.html'">音效測試</button></div>
   </section>
   <section>
     <h2>操作</h2>
@@ -42,7 +43,6 @@
     <div class="row"><label>搖桿大小</label><div class="seg" data-k="stick" data-def="m"><button data-v="s">小</button><button data-v="m">中</button><button data-v="l">大</button></div></div>
     <div class="row"><label>搖桿高度</label><div class="seg" data-k="stickUp" data-def="low"><button data-v="low">低</button><button data-v="mid">中</button><button data-v="high">高</button></div></div>
     <div class="row"><label>震動</label><div class="seg" data-k="shake" data-def="on"><button data-v="on">開</button><button data-v="off">關</button></div></div>
-    <div class="row"><label>音效</label><div class="seg" data-k="sound" data-def="on"><button data-v="on">開</button><button data-v="off">關</button></div></div>
     <small>文字速度：對話一個字一個字出來，打字中點一下整句馬上出來。震動：戰鬥時畫面搖晃、畫錯符號時手機震動。</small>
   </section>
   <section>
@@ -86,8 +86,8 @@ for (const k of ['bgm', 'sfx']) {
   const r = $(k), o = r.nextElementSibling; r.value = set[k]; o.textContent = set[k];
   r.oninput = () => { set[k] = +r.value; o.textContent = r.value; save(); };
 }
-// 選項按鈕（data-k＝存的名字）：震動、音效存 true/false（graybox/settings.js shakeOn、soundOn），其他存字串
-const BOOL = ['shake', 'sound'];
+// 選項按鈕（data-k＝存的名字）：震動存 true/false（graybox/settings.js shakeOn），其他存字串
+const BOOL = ['shake'];
 for (const seg of document.querySelectorAll('.seg')) {
   const k = seg.dataset.k, val = () => BOOL.includes(k) ? (set[k] === false ? 'off' : 'on') : set[k] ?? seg.dataset.def;
   const show = () => seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === val()));
