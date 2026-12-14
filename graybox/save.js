@@ -47,7 +47,7 @@ export function writeSave(isle, at, i) {   // 存進第 i 格（0 起算），�
 export function loadSlot(i) {   // 標題畫面選了記錄檔：換成那時候的狀態，回傳要去哪座島（呼叫完換頁）
   const sv = slots()[i]; restore(sv); localStorage.setItem('star:slot', String(i)); sessionStorage.setItem('star:new', 'load'); return sv.isle;
 }
-// 存檔搬家（2026-12-14）：測試網址一換，手機瀏覽器就當成另一個網站，讀不到舊存檔。所有 star:、story: 的資料打包成一段文字（ZT1. 開頭），到新網址的標題畫面「搬存檔」貼回去
+// 存檔搬家（2026-12-14）：測試網址一換，手機瀏覽器就當成另一個網站，讀不到舊存檔。所有 star:、story: 的資料打包成一段文字（ZT1. 開頭），到新的那邊貼回去（設定頁；固定網址之後主要是 iPhone 的 Safari → 主畫面版）
 const MOVE = 'ZT1.', ours = k => /^(star|story):/.test(k);
 export function exportCode() {
   const o = Object.fromEntries(Object.keys(localStorage).filter(ours).map(k => [k, localStorage.getItem(k)]));

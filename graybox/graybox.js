@@ -755,17 +755,12 @@ export function startGraybox(I) {
     help.className = 'title';
     help.innerHTML = `<div class="falls">${falls}</div><h1><img src="../models/art/logo.webp?v=2" alt="星圖守望者 Zodiac Tracer"></h1><div class="menu"></div>`;
     const home = () => {
-      menu().innerHTML = `<button data-a="new">新的冒險</button>${save.hasProgress() ? '<button data-a="go">繼續冒險</button>' : ''}<button data-a="move" class="back">搬存檔</button>`;   // 2026-12-12：繼續冒險放在新的冒險下面
+      menu().innerHTML = `<button data-a="new">新的冒險</button>${save.hasProgress() ? '<button data-a="go">繼續冒險</button>' : ''}`;   // 2026-12-12：繼續冒險放在新的冒險下面
     };
     const pick = () => {
       // 2026-12-12：頭像（不用全身 Q 版），點一下只是選，按「確定」才往下
       menu().innerHTML = `<p>選擇主角性別</p><div class="pick"><button data-g="boy"><img src="../models/portraits/hero_boy.png" alt=""><b>男</b></button><button data-g="girl"><img src="../models/portraits/hero_girl.png" alt=""><b>女</b></button></div><div class="row"><button data-a="home" class="back">返回</button><button data-a="pickok" disabled>確定</button></div>`;
     };
-    // 搬存檔（2026-12-14）：換了測試網址讀不到舊存檔 → 舊網址複製代碼、新網址貼上（save.js exportCode／importCode）
-    const move = () => {
-      menu().innerHTML = `<p>從舊網址複製存檔代碼，貼在這裡</p><textarea rows="3" placeholder="ZT1. 開頭的一長串文字" spellcheck="false" autocomplete="off"></textarea><div class="row"><button data-a="home" class="back">返回</button><button data-a="imp">匯入</button></div><button data-a="exp" class="back">複製這裡的存檔代碼</button>`;
-    };
-    const say = t => { menu().querySelector('p').textContent = t; };
     const load = async () => {   // 記錄檔不會被新的冒險洗掉，所以不用再問「確定嗎？」
       const i = await pickSlot('load');
       if (i < 0) return;
@@ -790,9 +785,6 @@ export function startGraybox(I) {
       if (b.dataset.a === 'go') load();
       else if (b.dataset.a === 'new' || b.dataset.a === 'pick') pick();
       else if (b.dataset.a === 'home') home();
-      else if (b.dataset.a === 'move') move();
-      else if (b.dataset.a === 'imp') { if (save.importCode(help.querySelector('textarea').value)) { home(); menu().insertAdjacentHTML('afterbegin', '<p>存檔搬好了，按「繼續冒險」選記錄</p>'); } else say('代碼不對，請回舊網址整段重新複製'); }
-      else if (b.dataset.a === 'exp') { const t = help.querySelector('textarea'), c = save.exportCode(); t.value = c; t.select(); navigator.clipboard?.writeText(c).then(() => say('已複製，到新網址的「搬存檔」貼上'), () => say('請長按框裡的文字，全選後複製')) ?? say('請長按框裡的文字，全選後複製'); }
       else if (b.dataset.g) { for (const x of help.querySelectorAll('[data-g]')) x.classList.toggle('on', x === b); help.querySelector('[data-a="pickok"]').disabled = false; }
       else if (b.dataset.a === 'pickok') start(help.querySelector('[data-g].on').dataset.g);
     };

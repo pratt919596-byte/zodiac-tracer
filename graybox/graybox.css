@@ -84,7 +84,6 @@ canvas{display:block}
 #help.title .pick img{width:96px;height:96px;border-radius:50%;object-fit:cover;background:#fff2}
 #help.title .menu .row{display:flex;gap:12px}
 #help.title .menu .row button{min-width:120px}
-#help.title .menu textarea{width:min(82vw,330px);box-sizing:border-box;font:16px/1.3 ui-monospace,monospace;padding:8px;border-radius:10px;border:2px solid #ffd86a;background:#fff;color:#222;resize:none;user-select:text;-webkit-user-select:text;touch-action:auto}   /* 16px：iPhone 點進去才不會放大；整頁鎖了選字，這裡要能貼上 */
 #movie{position:fixed;inset:0;z-index:60;background:#000}   /* 開頭動畫（標題畫面按確定就播） */
 #movie video{width:100%;height:100%;object-fit:contain}
 #movie button{position:absolute;right:12px;top:calc(16px + env(safe-area-inset-top));font:700 15px system-ui;padding:6px 14px;border-radius:999px;border:2px solid #fffa;background:#0006;color:#fff}

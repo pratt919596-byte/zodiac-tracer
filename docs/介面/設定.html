@@ -52,7 +52,10 @@
     <h2>搬存檔</h2>
     <div class="row"><button class="btn main" id="exp">複製存檔代碼</button></div>
     <textarea id="expcode" rows="3" readonly hidden></textarea>
-    <small>換了測試網址會讀不到舊存檔：先在這裡複製，到新網址的標題畫面按「搬存檔」貼上。</small>
+    <small>iPhone 上，在 Safari 裡玩的存檔和「加入主畫面」之後的存檔是分開的。在舊的那邊按「複製存檔代碼」，到新的那邊貼在下面。</small>
+    <textarea id="impcode" rows="3" placeholder="ZT1. 開頭的一長串文字" spellcheck="false" autocomplete="off"></textarea>
+    <div class="row"><button class="btn" id="imp">換成貼上的存檔</button></div>
+    <small>這裡現在的存檔會被換掉，然後回到標題畫面。</small>
     <div id="expmsg"></div>
   </section>
   <section>
@@ -71,7 +74,7 @@
 </div>
 <script type="module">
 import { redeem } from '../../graybox/codes.js';
-import { exportCode } from '../../graybox/save.js';
+import { exportCode, importCode } from '../../graybox/save.js';
 import { VERSION } from '../../graybox/settings.js';
 const $ = id => document.getElementById(id);
 const read = k => { try { return JSON.parse(localStorage.getItem(k)) ?? {}; } catch { return {}; } };
@@ -94,8 +97,9 @@ const copyOut = (c, box, msg, ok) => {
   box.hidden = false; box.value = c; box.select();
   navigator.clipboard?.writeText(c).then(() => say(ok), () => say('請長按框裡的文字，全選後複製')) ?? say('請長按框裡的文字，全選後複製');
 };
-// 存檔搬家（graybox/save.js）：匯入只放在標題畫面，遊戲中換掉存檔會被記憶體裡的進度蓋回去
-$('exp').onclick = () => copyOut(exportCode(), $('expcode'), $('expmsg'), '已複製，到新網址的標題畫面按「搬存檔」貼上');
+// 存檔搬家（graybox/save.js）。匯入完馬上讓整個遊戲重新載入回標題畫面（2026-12-14 從標題畫面搬過來）：不然記憶體裡的進度會把剛換上的存檔蓋回去
+$('exp').onclick = () => copyOut(exportCode(), $('expcode'), $('expmsg'), '已複製，到另一邊的設定頁貼上');
+$('imp').onclick = () => { if (importCode($('impcode').value)) parent.location.replace(parent.location.pathname); else $('expmsg').textContent = '代碼不對，請整段重新複製'; };
 // 回報問題（2026-12-14，試玩試讀計畫 M2）：玩家寫的話＋對得起來的資料。主角的名字不帶
 // shortcut: 還沒有接收回報的地方，先複製給玩家自己貼；選好回饋表單或群組之後，改成直接送出
 $('rep').onclick = () => {
