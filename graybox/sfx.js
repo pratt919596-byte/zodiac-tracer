@@ -10,9 +10,9 @@ const SOUNDS = {
   whoosh: [[['swing1', 'swing2', 'swing3'], 0.4, 0.8]],                      // 法術飛出去
   fire_hit: [[['fire1', 'fire2', 'fire3'], 0.9, 1]],                         // 火球爆開
   wind: [[['wind1', 'wind2', 'wind3'], 0.8, 1]],                             // 旋風捲一圈
-  shield: [[['heal1', 'heal2'], 0.7, 1]],                                    // 護盾
+  shield: [[['heal2'], 0.7, 1]],                                             // 護盾（2026-12-15 試聽後固定用 heal2）
   hurt: [[['hit_m1', 'hit_m2', 'hit_m3'], 0.7, 0.75]],                       // 主角被打到：同一組撞擊聲放慢變悶
-  dodge: [[['shing'], 0.5, 1.2]],                                            // 完美閃避
+  dodge: [[['swing2'], 0.5, 1]],                                             // 完美閃避（2026-12-15 試聽後固定用 swing2）
   perfect: [[['ding'], 0.5, 1, 0.05]],                                       // 畫得很準：多一聲叮
 };
 export const FILES = [...new Set(Object.values(SOUNDS).flat().flatMap(L => L[0]))];
@@ -42,6 +42,12 @@ function unlock() {
   } catch { /* 沒有聲音裝置：安靜就好 */ }
 }
 for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, unlock, { capture: true });
-export function sfx(name, vol = 1) { const k = sfxVol(); if (ctx?.state === 'running' && k > 0) play(ctx, bufs, name, ctx.currentTime, vol * k); }
+// 2026-12-15：跳去別的 app 再回來，手機會把聲音停掉。回到畫面就試著接回來；接不回來的（iPhone 要等手指碰一下）由上面那排和 sfx 自己補
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx) unlock(); });
+export function sfx(name, vol = 1) {
+  const k = sfxVol(); if (!ctx || k <= 0) return;
+  if (ctx.state === 'running') play(ctx, bufs, name, ctx.currentTime, vol * k);
+  else ctx.resume().then(() => play(ctx, bufs, name, ctx.currentTime, vol * k), () => {});   // 被停掉的時候：先接回來再播，這一聲不漏
+}
 export const NAMES = Object.keys(SOUNDS);
 export const sfxState = () => ({ ctx: ctx?.state ?? '還沒建立', loaded: Object.keys(bufs).length, total: FILES.length, vol: sfxVol() });   // 音效測試頁用
