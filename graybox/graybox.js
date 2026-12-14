@@ -972,10 +972,13 @@ export function startGraybox(I) {
   function doors() {
     if (busy || gating) return;
     for (const r of rooms) {
-      if (r.needs && ![].concat(r.needs).every(f => f[0] === '!' ? !I.flags?.has(f.slice(1)) : I.flags?.has(f))) continue;   // 可以寫好幾個；'!旗標'＝還沒有才進得去（月潮洞窟解封後關起來，2026-12-14）   // needs：劇情旗標，還沒走到就進不去（橫甲島的殼堡內部，2026-12-14）
+      const shut = r.needs && ![].concat(r.needs).every(f => f[0] === '!' ? !I.flags?.has(f.slice(1)) : I.flags?.has(f));
+      if (shut && !r.locked) continue;   // 可以寫好幾個；'!旗標'＝還沒有才進得去（月潮洞窟解封後關起來，2026-12-14）   // needs：劇情旗標，還沒走到就進不去（橫甲島的殼堡內部，2026-12-14）
       r.fixed ??= r.r !== undefined;   // 島的資料自己寫了 r 的照它
       if (!r.fixed && r.n !== solids.length) { r.n = solids.length; r.r = reach(r); }
-      if ([r.p, ...r.ps].some(p => Math.hypot(player.position.x - p.x, player.position.z - p.z) < r.r) || onLanding(r)) return go(r);
+      const at = [r.p, ...r.ps].some(p => Math.hypot(player.position.x - p.x, player.position.z - p.z) < r.r) || onLanding(r);
+      if (shut) { if (at && !r.told) say(r.locked); r.told = at; continue; }   // locked（2026-12-14）：還不能進的房間，走到門口說一句，離開再回來才再說
+      if (at) return go(r);
     }
   }
   // 2026-12-14：有石階的門（step）：走上最上面那階、在門前 1.5 公尺內、左右不超過 1.2 公尺就進去。以前只看門前的小圓圈，
@@ -1002,12 +1005,14 @@ export function startGraybox(I) {
   for (const a of things) if (found(a)) { a.prop.opened = true; a.prop.setOpen?.(true); }   // 開過的寶箱一直開著（模型還沒載完就先記 opened）
   function nearTalk() {
     let best = null, bd = 6, thing = null, td = 1.8;   // 老闆站在櫃台後面，隔著櫃台也要叫得到
+    const fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y);
     if (!talking && !busy) for (const a of room ? room.actors : [...actors, ...things]) {
       if (a.h.visible === false) continue;   // 劇情藏起來的角色（解封後收攤的流浪商人）不出現「說話」
       const d = lines(a)?.length && Math.hypot(a.h.position.x - player.position.x, a.h.position.z - player.position.z) - Math.max(0, (a.r ?? 0) - 1);   // 大隻的（熔岩龜、石像）身體寬，量到身體邊緣
       if (!d) continue;
       if (!a.thing) { if (d < bd) { bd = d; best = a; } }
-      else if (d < td) { td = d; thing = a; }   // 小東西要走到旁邊（離邊緣 1.8 公尺內）才出現「看看」（2026-12-13，以前 6 公尺）
+      else if (d < td && (a.h.position.x - player.position.x) * fx + (a.h.position.z - player.position.z) * fz >= 0) { td = d; thing = a; }   // 背對的東西不出現「看看」（2026-12-14：面對桌子，跳出來的是背後的掛衣架）
+      //   // 小東西要走到旁邊（離邊緣 1.8 公尺內）才出現「看看」（2026-12-13，以前 6 公尺）
     }
     // 2026-12-14：人優先。旁邊 2.5 公尺內有人可以說話，就不出現「看看」（以前站在鐵鬚旁邊按到的是淬火桶）；還沒拿的東西（寶箱、有道具的）照舊最近的優先
     if (thing && (!best || bd > 2.5 || (thing.get && !found(thing) && td < bd))) best = thing;

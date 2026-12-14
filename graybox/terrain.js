@@ -167,6 +167,8 @@ export function makeTerrain(I, k) {
   // ---------- 撒東西 ----------
   const S0 = shapes(rnd), flatMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const swayMat = Object.assign(flatMat.clone(), { userData: { sway: true } });   // 草、花、樹：look.js 讓它們跟著風搖（石頭不搖）
+  // 大石頭擋路的半徑照模型量（2026-12-14）：以前固定 0.9 倍，石頭的角凸出去 1～2 公尺，主角可以從角穿過去。地面以上最凸的那一點算十成，取九成五
+  const rockR = (() => { const p = S0.rock.attributes.position; let r = 0; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.25) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i))); return r * 0.95; })();
   const lists = { grass: [], flower: [], rock: [], bush: [], pine: [], burnt: [], vent: [] }, obstacles = [];
   const roadGap = { grass: roadHalf + 1, flower: roadHalf + 3, rock: roadHalf + 6, bush: roadHalf + 6, pine: roadHalf + 10, burnt: roadHalf + 10, vent: roadHalf + 12 };
   const clearings = I.clearings ?? [];   // [x, y, w, h]：村子這種地方不撒草堆、石頭、高草（花可以），免得擋在店門口
@@ -181,7 +183,7 @@ export function makeTerrain(I, k) {
       const X = wx(x), Z = wz(y), col = new THREE.Color(tint ?? 0xffffff).multiplyScalar(0.85 + rnd() * 0.3);
       lists[kind].push({ X, Z, Y: heightAt(x, y) - (kind === 'rock' ? s * 0.25 : 0), s, sy: kind === 'rock' && big ? s * (0.8 + rnd() * 0.8) : s, rot: rnd() * 6.28, col });
       if (['pine', 'burnt'].includes(kind)) obstacles.push({ x: X, z: Z, r: (kind === 'burnt' ? 0.75 : 0.55) * s + 0.1 });   // 只擋樹幹的根部（樹葉在頭頂上）；以前一律 1.4 公尺，看起來夠寬的樹縫走不過去
-      if (big) obstacles.push({ x: X, z: Z, r: s * 0.9 });
+      if (big) obstacles.push({ x: X, z: Z, r: s * rockR });
       else if (kind === 'rock' && s > 1.1) obstacles.push({ x: X, z: Z, r: s * 0.6 });   // 中型石頭也擋路；小的（腳踝高）跨得過去
       if (kind === 'bush') obstacles.push({ x: X, z: Z, r: s * 0.9 });   // 草堆（樹叢）
       got++;
@@ -199,7 +201,7 @@ export function makeTerrain(I, k) {
     scatter(f.kind ?? 'pine', f.count, () => { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * (f.wobble !== undefined ? 0.92 * wobR(f.wobble, a) : 1); return [cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]; });
   }
   // 指定位置的大石頭（I.terrain.boulders：[x, y, 大小]，地圖座標）：劇情用的，朔繞到大石頭後面不見（2026-12-13）
-  for (const [x, y, s] of I.terrain.boulders ?? []) { const X = wx(x), Z = wz(y); lists.rock.push({ X, Z, Y: heightAt(x, y) - s * 0.25, s, sy: s * 1.15, rot: 0.6, big: true, col: new THREE.Color(0x9a8a7a) }); obstacles.push({ x: X, z: Z, r: s * 0.9 }); }
+  for (const [x, y, s] of I.terrain.boulders ?? []) { const X = wx(x), Z = wz(y); lists.rock.push({ X, Z, Y: heightAt(x, y) - s * 0.25, s, sy: s * 1.15, rot: 0.6, big: true, col: new THREE.Color(0x9a8a7a) }); obstacles.push({ x: X, z: Z, r: s * rockR }); }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
   const setAt = (im, i, o, k = 1) => im.setMatrixAt(i, m4.compose(v.set(o.X, o.Y, o.Z), q.setFromAxisAngle(up, o.rot), sc.set(o.s * k, (o.sy ?? o.s) * k, o.s * k)));
   const tall = [];   // 松樹、枯樹：擋在鏡頭和主角中間的先藏起來（update）
