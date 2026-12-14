@@ -204,6 +204,8 @@ import { loadProp } from '../../models/prop_glb.js';
 import { makeRecognizer } from '../../gesture.js';
 import { SYMBOLS, INFO } from '../../symbols.js';
 import { shakeOn, applyStick } from '../../graybox/settings.js';
+import { createFrame, clearFrame, createFx, composite } from '../../lib/pixelfx/core/index.js';   // 像素特效（2026-12-14 試接：火焰法術打中噴火柱）
+import * as flamePillar from '../../lib/pixelfx/fx/fire/flame-pillar.js';
 const ONE = Object.fromEntries(Object.entries(SYMBOLS).filter(([k]) => !['seal', 'serpent'].includes(k)));   // 兩筆的符號這裡先不收
 const recognize = makeRecognizer(ONE);
 const $ = id => document.getElementById(id), app = $('app');
@@ -336,6 +338,15 @@ function spark(pos, color, size = 1, life = 0.6, vel = V(0, 2, 0), spread = 1, a
   m.position.copy(pos); m.scale.setScalar(size); scene.add(m);
   parts.push({ m, life, t: 0, size, v: vel.clone().add(V((Math.random() - 0.5) * spread, Math.random() * spread * 0.6, (Math.random() - 0.5) * spread)) });
 }
+// pixelfx 的特效：每格畫在一張小畫布上，貼在永遠面向鏡頭的板子上；pos＝特效腳下的位置，high＝整張畫面在場景裡多高（公尺）
+const pix = [];
+function pixFx(mod, pos, high) {
+  const [w, h] = mod.meta.size, [ox, oy] = mod.meta.origin, cv = Object.assign(document.createElement('canvas'), { width: w, height: h }), ctx = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  m.center.set(ox / w, 1 - oy / h); m.scale.set(high * w / h, high, 1); m.position.copy(pos); scene.add(m);
+  pix.push({ fx: createFx(mod, { x: ox, y: oy }), frame: createFrame(w, h), ctx, img: ctx.createImageData(w, h), tex, m });
+}
 function burst(pos, color, n = 16, size = 1.6, spread = 9) { for (let i = 0; i < n; i++) spark(pos, color, size, 0.5, V(0, 1, 0), spread); }
 const COLOR = { charge: 0xfff0a0, fire: 0xff6a1a, ice: 0x8fe8ff, thunder: 0xfff27a, wind: 0xb8ffcf, wall: 0xd9a066, quake: 0xd9a066, sun: 0xffd23a, lion: 0xffd23a, arrow: 0xff8a3a, vine: 0x7ddc5a, star: 0xffe38a };
 function shoot(kind, size, onHit) {   // 從法杖頭飛向赤鬥
@@ -349,6 +360,11 @@ bubble.position.y = 2; me.add(bubble);
 const guardFx = new THREE.Mesh(new THREE.SphereGeometry(3.2, 24, 16), new THREE.MeshBasicMaterial({ color: 0xff7a30, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));   // 赤鬥格擋時的火焰護盾
 guardFx.position.y = 2.6 * BS; guardFx.scale.setScalar(BS); guardFx.visible = false; boss.add(guardFx);
 function fx(dt) {
+  for (let i = pix.length - 1; i >= 0; i--) {
+    const p = pix[i]; p.fx.update(dt);
+    if (p.fx.done()) { scene.remove(p.m); p.tex.dispose(); p.m.material.dispose(); pix.splice(i, 1); continue; }
+    clearFrame(p.frame); p.fx.draw(p.frame, 'back'); p.fx.draw(p.frame, 'front'); composite(p.frame, p.img.data, null); p.ctx.putImageData(p.img, 0, 0); p.tex.needsUpdate = true;
+  }
   for (let i = parts.length - 1; i >= 0; i--) {
     const p = parts[i]; p.t += dt; const k = p.t / p.life;
     if (k >= 1) { scene.remove(p.m); p.m.material.dispose(); parts.splice(i, 1); continue; }
@@ -694,6 +710,7 @@ function cast(name, score) {   // 畫對了：扣魔力、放法術
     const m = MAGIC(r.name);
     if (!m) { for (let i = 0; i < 14; i++) spark(boss.position.clone().add(V(0, 3.5 * BS, 0)), 0x999999, 2, 1.2, V(0, 2, 0), 2, false); if (!S.smoked) { S.smoked = true; toast('噗……只冒了一陣煙', '火打在殼上沒有用（水剋火）', true); } return; }
     hitBoss(25 * ATK * (6 + Math.random() * 2) * (perfect ? 1.3 : 1) * m, true);
+    if (r.name === 'fire') pixFx(flamePillar, V(boss.position.x, 0, boss.position.z), 11 * BS);
     const f = S.tgt;
     if (MOB && r.name === 'wind' && f && !f.dead && !f.F.mid) {   // 旋風打小怪：吹退 4 公尺；秤鈴被吹得一直轉；砝碼衛兵太重吹不動
       if (f.F.heavy) toast(`${f.F.name}太重了，吹不動！`);

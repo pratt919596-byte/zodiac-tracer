@@ -1,6 +1,6 @@
 // 設定頁（docs/介面/設定.html）存在 localStorage star:settings 的東西：每次用的時候現讀，改了設定不用重新載入
 // 版本號：開發時是 dev；python deploy.py 部署時換成「月日-時分」。畫面角落和回報內容（設定.html）都用這個
-export const VERSION = '1214-2215';
+export const VERSION = '1214-2228';
 export const setting = (k, def) => { try { return JSON.parse(localStorage.getItem('star:settings'))?.[k] ?? def; } catch { return def; } };
 // 文字速度：每秒幾個字（0＝一次全部出來）
 export const textCps = () => ({ slow: 20, mid: 40, fast: 80, now: 0 })[setting('text', 'mid')] ?? 40;
