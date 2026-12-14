@@ -337,42 +337,64 @@ function spark(pos, color, size = 1, life = 0.6, vel = V(0, 2, 0), spread = 1, a
   parts.push({ m, life, t: 0, size, v: vel.clone().add(V((Math.random() - 0.5) * spread, Math.random() * spread * 0.6, (Math.random() - 0.5) * spread)) });
 }
 // 命中爆點（2026-12-14 試做，先只給火焰法術）：往外飛的亮線、白色亮核、一圈往外擴的光環、全畫面閃一下白、整場頓一下
-const ringTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 40, 64, 64, 64); gr.addColorStop(0, '#fff0'); gr.addColorStop(0.72, '#fff'); gr.addColorStop(1, '#fff0'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+const ringTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); let sd = 7; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647;   // 固定的亂數：每次開都長一樣
+  x.lineCap = 'round'; x.shadowColor = '#fff'; x.shadowBlur = 7; x.strokeStyle = '#ffffff40'; x.lineWidth = 2; x.beginPath(); x.arc(64, 64, 49, 0, 7); x.stroke();
+  for (let i = 0; i < 11; i++) { const a0 = R() * 6.283; x.strokeStyle = `rgba(255,255,255,${0.45 + R() * 0.55})`; x.lineWidth = 1.5 + R() * 5.5; x.beginPath(); x.arc(64, 64, 47 + R() * 5, a0, a0 + 0.25 + R() * 0.9); x.stroke(); }
+  return new THREE.CanvasTexture(c); })();
+const streakTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 16; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, '#fff0'); gr.addColorStop(0.8, '#fff'); gr.addColorStop(1, '#fff0'); x.fillStyle = gr; x.fillRect(0, 0, 64, 16);
+  const v = x.createLinearGradient(0, 0, 0, 16); v.addColorStop(0, '#000'); v.addColorStop(0.5, '#0000'); v.addColorStop(1, '#000'); x.globalCompositeOperation = 'destination-out'; x.fillStyle = v; x.fillRect(0, 0, 64, 16); return new THREE.CanvasTexture(c); })();
+const DECAL = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const hot = (color, k = 0.55) => new THREE.Color(color).lerp(new THREE.Color(0xffffff), k);   // 偏亮的同色（不用純白：純白的短線看起來像刮痕）
 const flashEl = Object.assign(document.createElement('div'), { style: 'position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none' }); $('hurt').after(flashEl);
 const hits = [];   // { m, life, t, step(k) }：k＝0～1
 function glow(map, color, pos) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true })); m.position.copy(pos); scene.add(m); return m; }
 // 強度分級（2026-12-14）：普攻的小星星只有幾條亮線；第三下星爆、蓄力多一圈光環、頓一點點；法術最強，畫得準（完美）再放大三成
 // n＝亮線幾條、k＝大小、core 亮核、ring 光環、flash 白閃的不透明度、stop 頓幾秒、shake 震幾秒
-const FX = { tap: { n: 5, k: 0.5 }, star3: { n: 9, k: 0.8, core: true, ring: true, stop: 0.03, shake: 0.12 }, charge: { n: 12, k: 1, core: true, ring: true, flash: 0.15, stop: 0.05, shake: 0.2 },
-  spell: big => ({ n: big ? 18 : 12, k: big ? 1.35 : 1, core: true, ring: true, flash: big ? 0.4 : 0.28, stop: big ? 0.08 : 0.05, shake: big ? 0.3 : 0.18 }) };
+const FX = { tap: { n: 5, k: 0.5 }, star3: { n: 9, k: 0.8, core: true, ring: true, stop: 0.03, shake: 0.12, recoil: 0.05 }, charge: { n: 12, k: 1, core: true, ring: true, flash: 0.12, stop: 0.05, shake: 0.2, recoil: 0.09 },
+  spell: big => ({ n: big ? 18 : 12, k: big ? 1.35 : 1, core: true, ring: true, flash: big ? 0.3 : 0.2, stop: big ? 0.08 : 0.05, shake: big ? 0.3 : 0.18, recoil: big ? 0.16 : 0.12, debris: big ? 12 : 8, scorch: true }) };
 const hitAt = () => boss.position.clone().add(V(0, 2.6 * BS, 0));
 let lastPunch = -1e9;
-function punch(flash = 0, stop = 0, shake = 0) {   // 白閃、頓一下、震動；0.25 秒內只來一次（連續打中好幾隻小怪時畫面不會一直卡）
+function punch(flash = 0, stop = 0, shake = 0, tint = 0xffffff) {   // 閃一下、頓一下、震動；0.25 秒內只來一次（連續打中好幾隻小怪時畫面不會一直卡）
   S.shake = Math.max(S.shake, shake);
   if (!(flash || stop) || performance.now() - lastPunch < 250) return; lastPunch = performance.now();
   S.stop = stop; if (!flash) return;
-  flashEl.style.transition = 'none'; flashEl.style.opacity = flash; requestAnimationFrame(() => { flashEl.style.transition = 'opacity .22s'; flashEl.style.opacity = 0; });
+  flashEl.style.background = '#' + hot(tint, 0.6).getHexString(); flashEl.style.transition = 'none'; flashEl.style.opacity = flash; requestAnimationFrame(() => { flashEl.style.transition = 'opacity .22s'; flashEl.style.opacity = 0; });
+}
+function recoil(amt) {   // 頭目被打到：壓扁一下再彈回來。shortcut: 小怪有自己的縮放動畫，先不加，等要打磨小怪戰再補
+  if (MOB || !B || !amt) return; const b = B.userData.rc0 ??= B.scale.clone();
+  hits.push({ life: 0.24, t: 0, step(k) { const a = Math.sin(k * Math.PI) * (1 - k * 0.5) * amt; B.scale.set(b.x * (1 + a * 0.6), b.y * (1 - a), b.z * (1 + a * 0.6)); }, end() { B.scale.copy(b); } });
 }
 function impact(pos, color, o) {   // 放射形（火球、法杖）
-  const K = o.k, right = V().setFromMatrixColumn(camera.matrixWorld, 0), up = V().setFromMatrixColumn(camera.matrixWorld, 1);
-  for (let i = 0; i < o.n; i++) {   // 亮線：照鏡頭的平面往外飛，越飛越短
-    const a = i / o.n * Math.PI * 2 + Math.random() * 0.4, dir = right.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a)), len = (1.6 + Math.random() * 2.2) * K, sp = (9 + Math.random() * 9) * K;
-    const m = glow(glowTex, i % 3 ? color : 0xffffff, pos); m.material.rotation = a;
-    hits.push({ m, life: 0.22 + Math.random() * 0.1, t: 0, step(k) { m.position.copy(pos).addScaledVector(dir, 0.6 * K + sp * this.life * (1 - (1 - k) * (1 - k))); m.scale.set(len * (1 - 0.6 * k), 0.22 * K, 1); m.material.opacity = 1 - k * k; } });
+  const K = o.k, right = V().setFromMatrixColumn(camera.matrixWorld, 0), up = V().setFromMatrixColumn(camera.matrixWorld, 1), pale = hot(color);
+  const NC = 3 + (Math.random() * 2 | 0), cen = Array.from({ length: NC }, () => Math.random() * Math.PI * 2);   // 亮線擠成三四束、長短差很多：平均散開的放射線看起來像畫出來的星號
+  for (let i = 0; i < o.n; i++) {
+    const a = cen[i % NC] + (Math.random() - 0.5) * 0.55, long = Math.random() < 0.25, dir = right.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a)), len = (long ? 3.2 + Math.random() * 1.6 : 0.9 + Math.random() * 1.2) * K, sp = (long ? 15 + Math.random() * 6 : 7 + Math.random() * 6) * K;
+    const m = glow(streakTex, i % 3 ? color : pale, pos); m.material.rotation = a;
+    hits.push({ m, life: 0.2 + Math.random() * 0.12, t: 0, step(k) { m.position.copy(pos).addScaledVector(dir, 0.6 * K + sp * this.life * (1 - (1 - k) * (1 - k))); m.scale.set(len * (1 - 0.6 * k), (long ? 0.42 : 0.3) * K, 1); m.material.opacity = 1 - k * k; } });
   }
-  if (o.core) { const core = glow(glowTex, 0xffffff, pos); hits.push({ m: core, life: 0.16, t: 0, step(k) { core.scale.setScalar((7 - 5 * k) * K); core.material.opacity = 1 - k; } }); }
-  if (o.ring) { const ring = glow(ringTex, color, pos); hits.push({ m: ring, life: 0.38, t: 0, step(k) { ring.scale.setScalar((1.5 + 9 * (1 - (1 - k) * (1 - k))) * K); ring.material.opacity = (1 - k) * 0.9; } }); }
-  punch(o.flash, o.stop, o.shake);
+  if (o.core) { const core = glow(glowTex, pale, pos); hits.push({ m: core, life: 0.12, t: 0, step(k) { core.scale.setScalar((4.6 - 3 * k) * K); core.material.opacity = 1 - k; } }); }   // 亮核小而短：大白球會把被打的人蓋住
+  if (o.ring) { const ring = glow(ringTex, color, pos); ring.material.rotation = Math.random() * 6.283; hits.push({ m: ring, life: 0.38, t: 0, step(k) { ring.scale.setScalar((1.5 + 9 * (1 - (1 - k) * (1 - k))) * K); ring.material.opacity = (1 - k) * 0.9; } }); }
+  for (let i = 0; i < (o.debris ?? 0); i++) {   // 火星：往外噴、受重力掉下來、落地就停，顏色從亮變暗
+    const a = Math.random() * Math.PI * 2, v = V(Math.cos(a) * (3 + Math.random() * 5), 4 + Math.random() * 6, Math.sin(a) * (3 + Math.random() * 5)), m = glow(glowTex, pale, pos), life = 0.6 + Math.random() * 0.35, c0 = pale.clone(), c1 = new THREE.Color(color).multiplyScalar(0.7), sz = (0.28 + Math.random() * 0.25) * K;
+    hits.push({ m, life, t: 0, step(k) { const t = k * life; m.position.set(pos.x + v.x * t, Math.max(0.12, pos.y + v.y * t - 13 * t * t), pos.z + v.z * t); m.material.color.copy(c0).lerp(c1, k); m.scale.setScalar(sz * (1 - 0.5 * k)); m.material.opacity = k < 0.7 ? 1 : (1 - k) / 0.3; } });
+  }
+  if (o.scorch) {   // 地上的焦痕：先是發燙的橘色，很快涼掉剩一塊黑，再慢慢淡掉
+    const at = V(pos.x, 0.07, pos.z), mk = (c, add) => { const m = new THREE.Mesh(DECAL, new THREE.MeshBasicMaterial({ map: glowTex, color: c, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending })); m.position.copy(at); m.scale.setScalar(5.5 * K); m.rotation.y = Math.random() * 6.283; scene.add(m); return m; };
+    const dark = mk(0x160a04, false), heat = mk(color, true); heat.position.y += 0.01; heat.scale.setScalar(3.6 * K);
+    hits.push({ m: dark, life: 2.6, t: 0, step(k) { dark.material.opacity = 0.6 * Math.min(1, k * 20) * (k < 0.5 ? 1 : (1 - k) * 2); } });
+    hits.push({ m: heat, life: 0.7, t: 0, step(k) { heat.material.opacity = 0.8 * (1 - k) * (1 - k); } });
+  }
+  recoil(o.recoil); punch(o.flash, o.stop, o.shake, color);
 }
 function swirl(pos, color, big) {   // 旋風：幾道弧形的氣流繞著目標轉出去，沒有亮核，頓得最短
   const K = big ? 1.3 : 1, right = V().setFromMatrixColumn(camera.matrixWorld, 0), up = V().setFromMatrixColumn(camera.matrixWorld, 1), ARMS = big ? 6 : 5;
   for (let arm = 0; arm < ARMS; arm++) for (let j = 0; j < 6; j++) {   // 每道氣流 6 小段，後面的晚一點、淡一點＝尾巴
-    const a0 = arm / ARMS * Math.PI * 2, lag = j * 0.035, m = glow(glowTex, j < 2 ? 0xffffff : color, pos); m.visible = false;
+    const a0 = arm / ARMS * Math.PI * 2, lag = j * 0.035, m = glow(glowTex, j < 2 ? hot(color, 0.35) : color, pos); m.visible = false;
     hits.push({ m, life: 0.5 + lag, t: 0, step(k) { const u = Math.max(0, (k * this.life - lag) / 0.5); m.visible = u > 0; const e = 1 - (1 - u) * (1 - u), a = a0 + e * Math.PI * 1.6, r = (0.8 + 4.6 * e) * K;
       m.position.copy(pos).addScaledVector(right, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r * 0.55); m.material.rotation = Math.atan2(Math.cos(a) * 0.55, -Math.sin(a)); m.scale.set((2.4 - j * 0.25) * K, (0.34 - j * 0.03) * K, 1); m.material.opacity = (1 - u) * (1 - j / 7); } });
   }
   const ring = glow(ringTex, color, pos); hits.push({ m: ring, life: 0.45, t: 0, step(k) { ring.scale.set((2 + 10 * k) * K, (2 + 10 * k) * K * 0.55, 1); ring.material.opacity = (1 - k) * 0.6; } });
-  punch(big ? 0.18 : 0.12, 0.03, big ? 0.22 : 0.14);
+  recoil(big ? 0.1 : 0.07); punch(big ? 0.14 : 0.1, 0.03, big ? 0.22 : 0.14, color);
 }
 function shieldFx() {   // 護盾：一圈光從外面收攏到身上、柔光往上飄；打在自己身上的不閃白、不頓
   const pos = me.position.clone().add(V(0, 2, 0)), ring = glow(ringTex, 0x8fd8ff, pos);
@@ -394,7 +416,7 @@ guardFx.position.y = 2.6 * BS; guardFx.scale.setScalar(BS); guardFx.visible = fa
 function fx(dt) {
   for (let i = hits.length - 1; i >= 0; i--) {
     const h = hits[i]; h.t += dt;
-    if (h.t >= h.life) { scene.remove(h.m); h.m.material.dispose(); hits.splice(i, 1); } else h.step(h.t / h.life);
+    if (h.t >= h.life) { if (h.m) { scene.remove(h.m); h.m.material.dispose(); } h.end?.(); hits.splice(i, 1); } else h.step(h.t / h.life);
   }
   for (let i = parts.length - 1; i >= 0; i--) {
     const p = parts[i]; p.t += dt; const k = p.t / p.life;
