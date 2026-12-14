@@ -97,7 +97,7 @@ export function startGraybox(I) {
   addEventListener('pageshow', e => { if (e.persisted) reload(); });
   // 試玩用：程式出錯直接顯示在畫面上方（手機上看不到主控台），點一下關掉
   const oops = msg => { const d = Object.assign(document.createElement('div'), { textContent: '出錯了：' + msg }); d.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:99;padding:8px 12px;border-radius:8px;background:#b00020e6;color:#fff;font:14px system-ui;white-space:pre-wrap'; d.onclick = () => d.remove(); document.body.append(d); };
-  addEventListener('error', e => oops(`${e.message}\n${(e.filename || '').split('/').pop()}:${e.lineno}`));
+  addEventListener('error', e => { if (e.filename) oops(`${e.message}\n${e.filename.split('/').pop()}:${e.lineno}`); });   // 沒有檔名的「Script error.」是別人的腳本（iPhone 按分享鈕時 Safari 自己跑的、瀏覽器外掛），不是遊戲的錯，不顯示（2026-12-14）
   addEventListener('unhandledrejection', e => oops(String(e.reason?.stack || e.reason).slice(0, 300)));
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fd3ff);
