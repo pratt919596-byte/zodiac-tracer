@@ -1,4 +1,7 @@
-html,body{margin:0;height:100%;overflow:hidden;background:#9fd3ff;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:system-ui,"Noto Sans TC",sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;background:#14164a;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:system-ui,"Noto Sans TC",sans-serif}
+/* 底色用深藍（2026-12-14）：iPhone 會拿它染狀態列附近和畫面蓋不到的地方，淺藍會在標題畫面上下露出來 */
+/* 從主畫面打開（iPhone）：頁面會比螢幕短一截狀態列的高度，底部露出底色，所以補回來 */
+@media (display-mode:standalone){html{min-height:calc(100% + env(safe-area-inset-top))}}
 canvas{display:block}
 #info{position:fixed;top:calc(8px + env(safe-area-inset-top));left:10px;right:140px;color:#fff;font-weight:700;font-size:16px;text-shadow:0 1px 3px #000a;pointer-events:none}
 #log{position:fixed;top:calc(58px + env(safe-area-inset-top));left:10px;color:#fff;font-size:14px;line-height:1.5;text-shadow:0 1px 3px #000;pointer-events:none}
