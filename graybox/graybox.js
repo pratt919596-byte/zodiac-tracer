@@ -696,7 +696,11 @@ export function startGraybox(I) {
     if (a.fixed || a.talking) return;
     if (!a.goal) {
       if ((a.wait -= dt) > 0) return;
-      const w = room.data.walk, [x, z] = w[Math.floor(Math.random() * w.length)];
+      // 2026-12-14：只挑直線走得到的走動點（中間不穿過家具；村長家的小孩會穿過大桌子）。這次沒挑到就下次再挑
+      // shortcut: 有些屋子的走動點互相被家具隔開（橫甲、海羯的宿屋），連挑 20 次都沒有就照舊直走過去；要根治得重排那幾間的走動點
+      const w = room.data.walk, [x, z] = w[Math.floor(Math.random() * w.length)], P = a.h.position, n = Math.ceil(Math.hypot(x - P.x, z - P.z) / 0.4);
+      if ((a.miss = (a.miss ?? 0) + 1) <= 20) for (let i = 1; i < n; i++) { const px = P.x + (x - P.x) * i / n, pz = P.z + (z - P.z) * i / n; if (room.data.blocks.some(([bx, bz, bw, bd]) => Math.abs(px - bx) < bw / 2 + 0.4 && Math.abs(pz - bz) < bd / 2 + 0.4)) return; }
+      a.miss = 0;
       a.goal = new THREE.Vector3(x, 0, z);
       a.h.userData.play('walk');
     }
