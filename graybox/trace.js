@@ -10,8 +10,8 @@ console.assert(recognize([{ x: 0, y: 90 }, { x: 30, y: 45 }, { x: 60, y: 0 }, { 
 export function trace(sym, { msg = '', guide = false } = {}) {
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 45%,#3b1d7a99,#14062ee6);touch-action:none;user-select:none;-webkit-user-select:none';
-  box.innerHTML = `<div style="position:absolute;left:16px;right:16px;top:calc(70px + env(safe-area-inset-top));text-align:center;color:#fff;font:700 17px system-ui,'Noto Sans TC',sans-serif;text-shadow:0 1px 4px #000">描星　<span style="color:#ffe38a">${INFO[sym].shape}</span><div class="m" style="font-size:14px;font-weight:500;margin-top:6px;opacity:.9">${msg}</div></div>
-    <div class="r" style="position:absolute;left:0;right:0;bottom:calc(120px + env(safe-area-inset-bottom));text-align:center;color:#fff;font:700 18px system-ui;text-shadow:0 1px 4px #000"></div>`;
+  box.innerHTML = `<div style="position:absolute;left:16px;right:16px;top:calc(70px + env(safe-area-inset-top));text-align:center;color:#fff;font:700 17px Chocolate Classical Sans,system-ui,'Noto Sans TC',sans-serif;text-shadow:0 1px 4px #000">描星　<span style="color:#ffe38a">${INFO[sym].shape}</span><div class="m" style="font-size:14px;font-weight:500;margin-top:6px;opacity:.9">${msg}</div></div>
+    <div class="r" style="position:absolute;left:0;right:0;bottom:calc(120px + env(safe-area-inset-bottom));text-align:center;color:#fff;font:700 18px Chocolate Classical Sans,system-ui;text-shadow:0 1px 4px #000"></div>`;
   const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
   box.prepend(cv); document.body.append(box);
   const W = innerWidth, H = innerHeight, dpr = devicePixelRatio, g = cv.getContext('2d');

@@ -663,7 +663,7 @@ const GIRL = () => heroKind() === 'girl', memo = S => [1, 2, 3].filter(i => S.ha
 const markOf = (S, q) => S.has(`${q.id}.done`) ? '' : !S.has(`${q.id}.on`) && !(q.id === 'sq2' && S.has('sq2.got')) ? (q.avail(S) ? '？' : '') : q.ready(S) ? '！' : '…';   // 2026-12-12 照玩家意見對調：先「？」再「！」
 function markSprite(S, text) {
   const { THREE } = S.g, c = document.createElement('canvas'); c.width = c.height = 64;
-  const x = c.getContext('2d'); x.font = '900 54px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const x = c.getContext('2d'); x.font = '900 54px Chocolate Classical Sans,system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.lineWidth = 8; x.strokeStyle = '#3a2410'; x.strokeText(text, 32, 34); x.fillStyle = text === '…' ? '#d0d0d0' : '#ffd23c'; x.fillText(text, 32, 34);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, fog: false }));
   sp.scale.setScalar(0.9); sp.renderOrder = 20; return sp;   // 2026-12-12：小小的冒在頭上（以前 2.2 太大）

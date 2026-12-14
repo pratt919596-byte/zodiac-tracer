@@ -7,15 +7,16 @@
 <!-- 星圖手冊的可點示意（直向手機）：星座頁（解封的亮、沒解封的暗）、點進去看魔王和法術、符號的筆順動畫、練習畫（用遊戲的辨識）、法術頁、任務頁。
      符號形狀直接取 symbols.js 的辨識模板，跟遊戲認得的一模一樣。見 docs/系統設計.md 第 13 節 -->
 <style>
+@import url("https://fonts.googleapis.com/css2?family=Chocolate+Classical+Sans&display=swap");
   :root{--ink:#f3e6c4;--gold:#e8c060;--page:#16203d;--line:#e8c06055}
-  html,body{margin:0;height:100%;background:#111;overflow:hidden;font-family:system-ui,"Noto Sans TC",sans-serif;-webkit-user-select:none;user-select:none}
+  html,body{margin:0;height:100%;background:#111;overflow:hidden;font-family:Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;-webkit-user-select:none;user-select:none}
   #app{position:relative;margin:0 auto;width:min(100vw,430px);height:100dvh;overflow:hidden;color:var(--ink);
     background:radial-gradient(ellipse at 50% 0,#2a3868,#16203d 60%,#0d1329);border-left:6px solid #5a3a22;border-right:6px solid #5a3a22;box-sizing:border-box}
   header{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 6px}
   header h1{flex:1;margin:0;font-size:18px;letter-spacing:2px;color:var(--gold)}
   header button{border:2px solid var(--gold);background:#0006;color:var(--ink);border-radius:10px;font-size:16px;width:40px;height:34px}
   nav{display:flex;gap:6px;padding:0 12px 8px;border-bottom:1px solid var(--line)}
-  nav button{flex:1;border:1.5px solid var(--line);background:#0004;color:var(--ink);border-radius:10px 10px 4px 4px;padding:7px 0;font:600 14px system-ui}
+  nav button{flex:1;border:1.5px solid var(--line);background:#0004;color:var(--ink);border-radius:10px 10px 4px 4px;padding:7px 0;font:600 14px Chocolate Classical Sans,system-ui}
   nav button.on{background:var(--gold);color:#2b1d14;border-color:var(--gold)}
   main{position:absolute;top:calc(96px + env(safe-area-inset-top));bottom:calc(52px + env(safe-area-inset-bottom));left:0;right:0;overflow-y:auto;padding:4px 12px 16px;-webkit-overflow-scrolling:touch}
   h2{font-size:13px;color:var(--gold);margin:14px 2px 6px;font-weight:600;letter-spacing:1px}
@@ -34,18 +35,18 @@
   .hero{display:flex;gap:12px;align-items:center;margin:10px 0}
   .hero img{width:120px;height:120px;border-radius:50%}
   .hero h3{margin:0 0 4px;font-size:20px;color:var(--gold)}
-  .chip{display:inline-block;font:600 11px system-ui;border-radius:9px;padding:2px 8px;margin:2px 3px 2px 0;color:#16203d}
+  .chip{display:inline-block;font:600 11px Chocolate Classical Sans,system-ui;border-radius:9px;padding:2px 8px;margin:2px 3px 2px 0;color:#16203d}
   .card{border:1px solid var(--line);border-radius:12px;background:#0004;padding:10px 12px;margin:10px 0}
   .card b{color:var(--gold)}
   canvas{display:block;margin:6px auto;border-radius:12px;background:#0b1024;touch-action:none}
-  #msg{text-align:center;min-height:20px;font:700 14px system-ui}
+  #msg{text-align:center;min-height:20px;font:700 14px Chocolate Classical Sans,system-ui}
   .row{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line)}
   .row canvas{margin:0;flex:none;background:#0b1024}
   .row.lock{opacity:.35}
   .q{padding:9px 4px;border-bottom:1px solid var(--line);font-size:14px}
   .q small{display:block;opacity:.7;margin-top:2px}
   .qtab{display:flex;gap:6px;margin:8px 0 2px}
-  .qtab button{flex:1;border:1.5px solid var(--line);background:#0004;color:var(--ink);border-radius:999px;padding:5px 0;font:600 13px system-ui}
+  .qtab button{flex:1;border:1.5px solid var(--line);background:#0004;color:var(--ink);border-radius:999px;padding:5px 0;font:600 13px Chocolate Classical Sans,system-ui}
   .qtab button.on{background:#e8c06033;border-color:var(--gold);color:var(--gold)}
   /* 劇情動畫（#play=y18）：剛解封的星座跳出來發光；可以前往的島輪廓亮起來 */
   .cell.pop img{animation:pop 1.4s ease-out}
@@ -55,7 +56,7 @@
   @keyframes glow{to{filter:grayscale(.6) brightness(.8) drop-shadow(0 0 14px #ffd27a)}}
   #play{position:absolute;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#0b1024ee;border-top:1px solid var(--line);text-align:center;font-size:15px;line-height:1.6;opacity:0;transition:opacity .5s}
   #play.on{opacity:1}
-  #play button{margin-top:8px;border:0;border-radius:999px;padding:8px 28px;font:700 16px system-ui;background:var(--gold);color:#2b1d14}
+  #play button{margin-top:8px;border:0;border-radius:999px;padding:8px 28px;font:700 16px Chocolate Classical Sans,system-ui;background:var(--gold);color:#2b1d14}
 </style>
 </head>
 <body>
@@ -133,7 +134,7 @@ function drawSym(cv, sym, color, t = 1, glow = true) {   // t：畫到幾成（0
       g.lineTo(...tip); left -= d;
     }
     g.stroke(); g.shadowBlur = 0;
-    if (glow) { g.fillStyle = '#fff'; g.beginPath(); g.arc(...st[0], W * 0.03, 0, 7); g.fill(); if (list.length > 1) { g.fillStyle = color; g.font = `700 ${W * 0.08 | 0}px system-ui`; g.fillText(k + 1, st[0][0] + W * 0.04, st[0][1] - W * 0.03); } }   // 筆順的數字只有兩筆的符號才寫（2026-12-14：一筆的寫個「1」，看起來像符號旁邊多一條線）
+    if (glow) { g.fillStyle = '#fff'; g.beginPath(); g.arc(...st[0], W * 0.03, 0, 7); g.fill(); if (list.length > 1) { g.fillStyle = color; g.font = `700 ${W * 0.08 | 0}px Chocolate Classical Sans,system-ui`; g.fillText(k + 1, st[0][0] + W * 0.04, st[0][1] - W * 0.03); } }   // 筆順的數字只有兩筆的符號才寫（2026-12-14：一筆的寫個「1」，看起來像符號旁邊多一條線）
   });
   if (tip && t < 1) { g.fillStyle = '#fff'; g.beginPath(); g.arc(...tip, W * 0.025, 0, 7); g.fill(); }
 }

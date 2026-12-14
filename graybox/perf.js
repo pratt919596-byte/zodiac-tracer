@@ -11,12 +11,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 export function perf(G) {
   const { renderer, scene, player } = G, extra = [];
   const box = document.createElement('div');
-  box.style.cssText = 'position:fixed;left:8px;top:calc(110px + env(safe-area-inset-top));z-index:70;padding:8px 10px;border-radius:10px;background:#000c;color:#fff;font:13px/1.5 system-ui,"Noto Sans TC",sans-serif;max-width:min(330px,calc(100vw - 16px))';
+  box.style.cssText = 'position:fixed;left:8px;top:calc(110px + env(safe-area-inset-top));z-index:70;padding:8px 10px;border-radius:10px;background:#000c;color:#fff;font:13px/1.5 Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;max-width:min(330px,calc(100vw - 16px))';
   box.innerHTML = `<b>⏱ 效能測試</b><div class="v"></div>
     <div class="b" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"></div><pre class="r" style="margin:6px 0 0;white-space:pre-wrap;font:12px/1.45 ui-monospace,monospace;color:#cfe"></pre>`;
   document.body.append(box);
   const v = box.querySelector('.v'), res = box.querySelector('.r');
-  const btn = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'font:700 13px system-ui;padding:5px 9px;border-radius:8px;border:1px solid #fff8;background:#333;color:#fff'; b.onclick = f; box.querySelector('.b').append(b); return b; };
+  const btn = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'font:700 13px Chocolate Classical Sans,system-ui;padding:5px 9px;border-radius:8px;border:1px solid #fff8;background:#333;color:#fff'; b.onclick = f; box.querySelector('.b').append(b); return b; };
 
   // 每格：多出來的角色播走路動作；記下每一格花幾毫秒
   let times = [], last = performance.now();

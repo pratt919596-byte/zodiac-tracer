@@ -7,7 +7,8 @@
 <!-- 背包（道具、裝備、快捷欄）和商店（道具店、武器防具店：買、賣）的可點示意（直向手機）。
      價格照 docs/系統設計.md 第 3、4 節（第一章第 1 座島：橫甲島）；裝備名字和能力值是示意用 -->
 <style>
-  html,body{margin:0;height:100%;background:#1a1a1a;overflow:hidden;font-family:system-ui,"Noto Sans TC",sans-serif;-webkit-user-select:none;user-select:none}
+@import url("https://fonts.googleapis.com/css2?family=Chocolate+Classical+Sans&display=swap");
+  html,body{margin:0;height:100%;background:#1a1a1a;overflow:hidden;font-family:Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;-webkit-user-select:none;user-select:none}
   #app{position:relative;margin:0 auto;width:min(100vw,430px);height:100dvh;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box}
   /* 示意用的切換列（不是遊戲畫面） */
   #demo{display:flex;align-items:center;gap:4px;padding:calc(4px + env(safe-area-inset-top)) 8px 4px;background:#111;color:#999;font-size:11px;flex:none}
@@ -23,7 +24,7 @@
   .pr{display:inline-flex;align-items:center;gap:2px;font-weight:700}.pr img{width:16px}
   .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 8px;font-size:12px;margin:6px 0}
   .up{color:#3ccf6e;font-weight:700}.down{color:#ff6b5b;font-weight:700}
-  #toast{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);background:#000d;color:#fff;border-radius:12px;padding:10px 16px;font:700 14px system-ui;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;white-space:pre-line;z-index:5}
+  #toast{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);background:#000d;color:#fff;border-radius:12px;padding:10px 16px;font:700 14px Chocolate Classical Sans,system-ui;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;white-space:pre-line;z-index:5}
   #toast.on{opacity:1}
   .it{position:relative;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:26px;box-sizing:border-box}
   .it img{width:80%;height:80%;object-fit:contain}
@@ -36,21 +37,21 @@
   .bagHead .who{flex:1;font-size:12px}
   .bagHead .who b{font-size:15px;color:#e8c060;letter-spacing:2px}
   .bar{position:relative;height:11px;border-radius:6px;background:#0007;border:1px solid #fff5;overflow:hidden;margin-top:4px}
-  .bar i{position:absolute;inset:0 auto 0 0}.bar span{position:absolute;inset:0;font:700 9px/10px system-ui;text-align:center;text-shadow:0 1px 2px #000}
+  .bar i{position:absolute;inset:0 auto 0 0}.bar span{position:absolute;inset:0;font:700 9px/10px Chocolate Classical Sans,system-ui;text-align:center;text-shadow:0 1px 2px #000}
   .bar.hp i{background:linear-gradient(#ff7a6b,#e8483f)}.bar.mp i{background:linear-gradient(#8ab6ff,#4c8dff)}.bar.exp i{background:linear-gradient(#ffe38a,#e0a92e)}
-  .bagHead .sd{display:flex;align-items:center;gap:3px;font:700 14px system-ui;color:#ffe9a8}.bagHead .sd img{width:20px}
-  .bag .tabs button{flex:1;border:1.5px solid #e8c06055;border-bottom:0;background:#0003;color:#f3e6c4;border-radius:12px 12px 0 0;padding:7px 0;font:600 14px system-ui}
+  .bagHead .sd{display:flex;align-items:center;gap:3px;font:700 14px Chocolate Classical Sans,system-ui;color:#ffe9a8}.bagHead .sd img{width:20px}
+  .bag .tabs button{flex:1;border:1.5px solid #e8c06055;border-bottom:0;background:#0003;color:#f3e6c4;border-radius:12px 12px 0 0;padding:7px 0;font:600 14px Chocolate Classical Sans,system-ui}
   .bag .tabs button.on{background:#e8c060;color:#2b1d14}
   .bag main{border-top:2px solid #e8c060}
   .bag .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
   .bag .it{border-radius:12px;background:radial-gradient(circle at 50% 40%,#2d3e72,#151d3c);border:1.5px solid #e8c06044;box-shadow:inset 0 2px 6px #0008}
   .bag .it b{color:#fff;text-shadow:0 1px 2px #000}
   .bag .it.sel{border-color:#ffe38a;box-shadow:0 0 0 2px #ffe38a,0 0 14px #ffe38a99}
-  .bag .it.q::after{content:"快捷";position:absolute;left:3px;top:2px;font:700 9px system-ui;background:#e8c060;color:#2b1d14;border-radius:6px;padding:0 3px}
+  .bag .it.q::after{content:"快捷";position:absolute;left:3px;top:2px;font:700 9px Chocolate Classical Sans,system-ui;background:#e8c060;color:#2b1d14;border-radius:6px;padding:0 3px}
   .bag .it.empty{opacity:.35;font-size:20px;color:#e8c060}
   .bag .note{font-size:11px;margin:2px 2px 8px;display:flex;align-items:center;justify-content:space-between}
   .bag .note span{opacity:.7}
-  .bag .sort{font:700 12px system-ui,"Noto Sans TC",sans-serif;padding:4px 12px;border-radius:999px;border:1px solid #e8c060;background:#e8c06022;color:#ffe38a;letter-spacing:0}
+  .bag .sort{font:700 12px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;padding:4px 12px;border-radius:999px;border:1px solid #e8c060;background:#e8c06022;color:#ffe38a;letter-spacing:0}
   .bag h3 span{display:flex;gap:6px}
   /* 長按搬位置（2026-12-14）：拿起來的那格變淡、跟著手指的分身、要放的那格虛線框；圖片不吃手指（iPhone 長按圖片會跳出存圖選單） */
   .bag .it img{pointer-events:none;-webkit-user-drag:none}
@@ -75,37 +76,37 @@
   .bag .row .it{width:40px;flex:none}.bag .row .nm{flex:1;font-size:13px}.bag .row small{display:block;opacity:.7;font-size:11px}
   .bag #info{background:#0c1228;border-top:2px solid #e8c060}
   .bag #info h4{color:#e8c060}
-  .bag #info button{border:0;border-radius:12px;padding:9px 16px;font:700 14px system-ui;background:#e8c060;color:#2b1d14}
+  .bag #info button{border:0;border-radius:12px;padding:9px 16px;font:700 14px Chocolate Classical Sans,system-ui;background:#e8c060;color:#2b1d14}
   .qs{display:flex;gap:6px;margin:6px 0 2px;align-items:center}.qs .it{width:44px}.qs small{opacity:.7;font-size:11px}
-  .qs .it.arm{border-color:#ff6b5b;box-shadow:0 0 0 2px #ff6b5b}.qs .it.arm::after{content:"拿下";position:absolute;left:50%;top:-9px;transform:translateX(-50%);font:700 9px system-ui;background:#ff6b5b;color:#fff;border-radius:6px;padding:0 4px;white-space:nowrap}
+  .qs .it.arm{border-color:#ff6b5b;box-shadow:0 0 0 2px #ff6b5b}.qs .it.arm::after{content:"拿下";position:absolute;left:50%;top:-9px;transform:translateX(-50%);font:700 9px Chocolate Classical Sans,system-ui;background:#ff6b5b;color:#fff;border-radius:6px;padding:0 4px;white-space:nowrap}
 
   /* ===== 商店：明亮的木頭店面，老闆在上面跟你講話，東西擺在貨架上、有價格牌 ===== */
   #app.shop{background:#f4dcae url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cpath d='M0 20h120M0 39h120' stroke='%23e2c38a' stroke-width='1'/%3E%3C/svg%3E");color:#3a2618}
   .shopHead{position:relative;background:linear-gradient(#8a5a33,#6b4526);padding:0 10px 10px;border-bottom:4px solid #4a2f1a}
   .awning{height:16px;margin:0 -10px 8px;background:repeating-linear-gradient(90deg,var(--aw1) 0 26px,#fff7e6 26px 52px);border-radius:0 0 12px 12px;box-shadow:0 3px 0 #0002}
-  .sign{display:inline-block;background:#f6e3b8;color:#5a3418;border:3px solid #3e2614;border-radius:8px;padding:3px 12px;font:800 16px system-ui;letter-spacing:2px;box-shadow:0 3px 0 #3e2614}
-  .wallet{position:absolute;right:10px;top:22px;display:flex;align-items:center;gap:3px;background:#fff8e8;color:#5a3418;border-radius:14px;padding:2px 10px 2px 4px;font:800 14px system-ui;border:2px solid #3e2614}.wallet img{width:20px}
+  .sign{display:inline-block;background:#f6e3b8;color:#5a3418;border:3px solid #3e2614;border-radius:8px;padding:3px 12px;font:800 16px Chocolate Classical Sans,system-ui;letter-spacing:2px;box-shadow:0 3px 0 #3e2614}
+  .wallet{position:absolute;right:10px;top:22px;display:flex;align-items:center;gap:3px;background:#fff8e8;color:#5a3418;border-radius:14px;padding:2px 10px 2px 4px;font:800 14px Chocolate Classical Sans,system-ui;border:2px solid #3e2614}.wallet img{width:20px}
   .keeper{display:flex;align-items:flex-end;gap:8px;margin-top:8px}
   .keeper img{width:78px;height:78px;border-radius:14px;background:var(--aw1);border:3px solid #f6e3b8;flex:none;object-fit:cover}
   .bubble{position:relative;flex:1;background:#fff;color:#3a2618;border-radius:14px;padding:8px 10px;font-size:13px;line-height:1.4;margin-bottom:6px;box-shadow:0 2px 0 #0003}
   .bubble::before{content:"";position:absolute;left:-8px;bottom:12px;border:8px solid transparent;border-right-color:#fff;border-left:0}
   .bubble b{display:block;font-size:11px;color:#a0522d}
   .shop .tabs{padding:10px 12px 2px;gap:10px}
-  .shop .tabs button{flex:1;border:3px solid #6b4526;background:#fff3d6;color:#6b4526;border-radius:999px;padding:6px 0;font:800 15px system-ui;box-shadow:0 3px 0 #6b4526}
+  .shop .tabs button{flex:1;border:3px solid #6b4526;background:#fff3d6;color:#6b4526;border-radius:999px;padding:6px 0;font:800 15px Chocolate Classical Sans,system-ui;box-shadow:0 3px 0 #6b4526}
   .shop .tabs button.on{background:#6b4526;color:#fff3d6;transform:translateY(2px);box-shadow:0 1px 0 #4a2f1a}
   .shelf{display:grid;grid-template-columns:1fr 1fr;gap:14px 10px;padding-bottom:6px}
   .ware{position:relative;background:#fffaf0;border-radius:12px;padding:8px 8px 10px;text-align:center;box-shadow:0 6px 0 -1px #a8784a,0 7px 0 #6b4526;font-size:13px;line-height:1.25}
   .ware .it{width:58px;margin:0 auto 2px}
   .ware small{display:block;opacity:.7;font-size:10.5px;min-height:26px}
-  .ware .tag{position:absolute;right:-4px;top:6px;background:#ffd84a;color:#5a3418;border-radius:4px 10px 10px 4px;padding:1px 7px 1px 9px;font:800 12px system-ui;box-shadow:0 1px 0 #a0761a;display:flex;align-items:center;gap:2px}
+  .ware .tag{position:absolute;right:-4px;top:6px;background:#ffd84a;color:#5a3418;border-radius:4px 10px 10px 4px;padding:1px 7px 1px 9px;font:800 12px Chocolate Classical Sans,system-ui;box-shadow:0 1px 0 #a0761a;display:flex;align-items:center;gap:2px}
   .ware .tag img{width:13px}
   .ware .tag::before{content:"";width:4px;height:4px;border-radius:50%;background:#fffaf0;margin-right:3px}
-  .ware .have{position:absolute;left:6px;top:6px;font:700 10px system-ui;background:#6b452622;border-radius:6px;padding:0 4px}
+  .ware .have{position:absolute;left:6px;top:6px;font:700 10px Chocolate Classical Sans,system-ui;background:#6b452622;border-radius:6px;padding:0 4px}
   .ware.sel{outline:3px solid #e8542f;outline-offset:2px}
   .ware.off{opacity:.45}.ware.off .tag{background:#ccc;box-shadow:none}
   .shop #info{background:#fffdf6;border-top:3px dashed #c9a46a;color:#3a2618;font-family:ui-monospace,"Noto Sans TC",monospace}
-  .shop #info h4{font-family:system-ui,"Noto Sans TC",sans-serif}
-  .shop #info button{border:3px solid #6b4526;border-radius:12px;padding:7px 14px;font:800 14px system-ui;background:#fff3d6;color:#6b4526}
+  .shop #info h4{font-family:Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif}
+  .shop #info button{border:3px solid #6b4526;border-radius:12px;padding:7px 14px;font:800 14px Chocolate Classical Sans,system-ui;background:#fff3d6;color:#6b4526}
   .shop #info button.go{background:#e8542f;border-color:#9c2f14;color:#fff;transform:rotate(-3deg);font-size:16px;box-shadow:0 3px 0 #9c2f14}
   .shop #info .rc{display:flex;justify-content:space-between;border-top:1px dashed #c9a46a;margin-top:4px;padding-top:4px;max-width:190px}
   /* ===== 收藏卡（兌換代碼拿到的，2026-12-13）：跟遊戲不同的現代風，鑽石閃卡；拖曳轉、點一下翻面、點兩下或「收起來」關掉 ===== */
@@ -115,11 +116,11 @@
   #cardv .front{padding:7px;background:conic-gradient(from var(--a,0deg),#e8f6ff,#9fd8ff,#f6d0ff,#ffffff,#a9f0ff,#e2c8ff,#e8f6ff)}
   #cardv .front .in{position:absolute;inset:7px;border-radius:12px;overflow:hidden;background:linear-gradient(160deg,#2a1530,#0c0e22)}
   #cardv .front img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  #cardv .front .none{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff6;font:600 13px system-ui}
-  #cardv .ssr{position:absolute;left:10px;top:8px;font:italic 900 30px/1 "Arial Black",system-ui;letter-spacing:-1px;background:linear-gradient(180deg,#fff,#bfe9ff 45%,#ff9cf0 60%,#fff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 3px #000a)}
-  #cardv .plate{position:absolute;left:0;right:0;bottom:0;padding:26px 12px 10px;background:linear-gradient(transparent,#000d 45%);color:#fff;font-family:system-ui,"Noto Sans TC",sans-serif}
+  #cardv .front .none{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff6;font:600 13px Chocolate Classical Sans,system-ui}
+  #cardv .ssr{position:absolute;left:10px;top:8px;font:italic 900 30px/1 "Arial Black",Chocolate Classical Sans,system-ui;letter-spacing:-1px;background:linear-gradient(180deg,#fff,#bfe9ff 45%,#ff9cf0 60%,#fff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 3px #000a)}
+  #cardv .plate{position:absolute;left:0;right:0;bottom:0;padding:26px 12px 10px;background:linear-gradient(transparent,#000d 45%);color:#fff;font-family:Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif}
   #cardv .plate b{display:block;font-size:24px;letter-spacing:6px;text-shadow:0 0 10px #ff4a6a}
-  #cardv .plate span{display:inline-block;margin-right:12px;font:800 13px system-ui;color:#cfe9ff}
+  #cardv .plate span{display:inline-block;margin-right:12px;font:800 13px Chocolate Classical Sans,system-ui;color:#cfe9ff}
   #cardv .plate span i{font-style:normal;color:#ffd75a;font-size:16px;margin-left:4px}
   #cardv .holo{position:absolute;inset:0;pointer-events:none;mix-blend-mode:color-dodge;background:linear-gradient(115deg,transparent 30%,#ffffff90 44%,#9fe4ff80 50%,#ffa8f080 56%,transparent 70%) var(--p,50%) 0/260% 100%;opacity:var(--o,.15)}
   #cardv .spark{position:absolute;width:10px;height:10px;pointer-events:none;background:radial-gradient(#fff,#fff0 60%);animation:tw 2.4s infinite ease-in-out}
@@ -129,8 +130,8 @@
   #cardv .back{transform:rotateY(180deg);background:radial-gradient(circle at 50% 45%,#1b2550,#090b18 75%);border:7px solid #2c3458;box-sizing:border-box;display:flex;align-items:center;justify-content:center}
   #cardv .back::before{content:"";position:absolute;inset:0;opacity:.35;background:radial-gradient(circle,#fff 1px,transparent 1.5px) 0 0/22px 22px}
   #cardv .back img{width:78%;filter:brightness(.55) saturate(.8);position:relative}
-  #cardv .hint{color:#fff8;font:13px system-ui}
-  #cardv button{font:700 16px system-ui;padding:9px 30px;border-radius:999px;border:2px solid #fffc;background:#fff2;color:#fff}
+  #cardv .hint{color:#fff8;font:13px Chocolate Classical Sans,system-ui}
+  #cardv button{font:700 16px Chocolate Classical Sans,system-ui;padding:9px 30px;border-radius:999px;border:2px solid #fffc;background:#fff2;color:#fff}
 </style>
 </head>
 <body>

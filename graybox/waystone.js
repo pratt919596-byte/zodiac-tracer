@@ -36,7 +36,7 @@ export function openWaystone(here, { fade, onClose, onGo }) {   // onGo(島名)�
   const box = document.createElement('div');
   box.id = 'waystone';
   box.innerHTML = `<style>
-    #waystone{position:fixed;inset:0;z-index:40;background:radial-gradient(ellipse at 50% 42%,#1d2a5a,#070b1e 72%);color:#fff;overflow:hidden;font-family:system-ui,"Noto Sans TC",sans-serif;touch-action:none;user-select:none}
+    #waystone{position:fixed;inset:0;z-index:40;background:radial-gradient(ellipse at 50% 42%,#1d2a5a,#070b1e 72%);color:#fff;overflow:hidden;font-family:Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;touch-action:none;user-select:none}
     #waystone h1{position:absolute;top:calc(14px + env(safe-area-inset-top));left:0;right:0;margin:0;text-align:center;font-size:20px;color:#ffe066;letter-spacing:4px}
     #waystone .count{position:absolute;top:calc(42px + env(safe-area-inset-top));left:0;right:0;text-align:center;color:#99a;font-size:13px}
     #waystone .stage{position:absolute;left:0;right:0;top:calc(62px + env(safe-area-inset-top));height:40%}
@@ -66,10 +66,10 @@ export function openWaystone(here, { fade, onClose, onGo }) {   // onGo(島名)�
     #waystone .confirm{position:absolute;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:#0009}
     #waystone .confirm div{padding:20px 22px;border-radius:18px;background:#1b2350;border:2px solid #ffd86a;text-align:center;box-shadow:0 8px 30px #000a}
     #waystone .confirm b{display:block;font-size:19px;margin-bottom:16px}
-    #waystone .confirm button{font:700 17px system-ui,"Noto Sans TC",sans-serif;padding:9px 24px;margin:0 6px;border-radius:999px;border:2px solid #fffa;background:#0008;color:#fff}
+    #waystone .confirm button{font:700 17px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;padding:9px 24px;margin:0 6px;border-radius:999px;border:2px solid #fffa;background:#0008;color:#fff}
     #waystone .confirm button.go{border-color:#ffd86a;background:#ffcf40;color:#332}
-    #waystone .arrow{position:absolute;top:38%;font:700 28px system-ui;color:#fff8;background:none;border:none;padding:10px}
-    #waystone .close{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);font:700 16px system-ui,"Noto Sans TC",sans-serif;padding:9px 26px;border-radius:999px;border:2px solid #fffa;background:#0008;color:#fff}
+    #waystone .arrow{position:absolute;top:38%;font:700 28px Chocolate Classical Sans,system-ui;color:#fff8;background:none;border:none;padding:10px}
+    #waystone .close{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);font:700 16px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;padding:9px 26px;border-radius:999px;border:2px solid #fffa;background:#0008;color:#fff}
   </style><h1>傳送石</h1><div class="count">✦ 回到天上的星座：${isles.filter(i => i.sealed).length}／12・點最前面的島就能傳送</div>
   <div class="stage"><div class="ring"></div></div>
   <button class="arrow" style="left:4px">‹</button><button class="arrow" style="right:4px">›</button>

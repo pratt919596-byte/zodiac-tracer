@@ -1,4 +1,6 @@
-html,body{margin:0;height:100%;overflow:hidden;background:#14164a;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:system-ui,"Noto Sans TC",sans-serif}
+/* 朱古力黑體（2026-12-14）：從 Google Fonts 載入，只抓畫面上用到的字；還沒載好或連不上就先用系統字體 */
+@import url("https://fonts.googleapis.com/css2?family=Chocolate+Classical+Sans&display=swap");
+html,body{margin:0;height:100%;overflow:hidden;background:#14164a;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif}
 /* 底色用深藍（2026-12-14）：iPhone 會拿它染狀態列附近和畫面蓋不到的地方，淺藍會在標題畫面上下露出來 */
 /* 從主畫面打開（iPhone）：頁面會比螢幕短一截狀態列的高度，底部露出底色，所以補回來 */
 @media (display-mode:standalone){html{min-height:calc(100% + env(safe-area-inset-top))}}
@@ -19,34 +21,34 @@ canvas{display:block}
 #stick{position:fixed;left:24px;bottom:calc(24px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:#ffffff26;border:2px solid #ffffff5a}
 #knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#ffffffa0;pointer-events:none}
 #btns{position:fixed;right:10px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px}
-#btns button{font:700 12px system-ui;padding:5px 10px;border-radius:999px;border:2px solid #fffa;background:#0006;color:#fff}
+#btns button{font:700 12px Chocolate Classical Sans,system-ui;padding:5px 10px;border-radius:999px;border:2px solid #fffa;background:#0006;color:#fff}
 #btns button.big{font-size:18px;padding:8px 15px}   /* 背包：1.5 倍 */
 #help{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;background:#000a;color:#fff;text-align:center}
 #help h1{margin:0;font-size:28px}
 #help p{margin:0;line-height:1.6;max-width:340px}
-#help button{font:700 20px system-ui;padding:10px 32px;border-radius:999px;border:0;background:#ffcf40;color:#332}
+#help button{font:700 20px Chocolate Classical Sans,system-ui;padding:10px 32px;border-radius:999px;border:0;background:#ffcf40;color:#332}
 #help button:disabled{background:#8889;color:#fff}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .25s}
 #fade.on{opacity:1}
-#fade.say{z-index:60;display:flex;align-items:center;justify-content:center;font:700 22px system-ui,"Noto Sans TC",sans-serif;color:#fff;letter-spacing:4px}   /* 體力耗盡……（蓋在戰鬥頁上面） */
-#toast{position:fixed;left:50%;top:38%;transform:translateX(-50%);width:max-content;max-width:min(78vw,320px);padding:7px 14px;border-radius:10px;background:#fffbefee;color:#332;font:700 13px/1.5 system-ui,"Noto Sans TC",sans-serif;text-align:center;box-shadow:0 4px 16px #0006;opacity:0;transition:opacity .3s;pointer-events:none}
+#fade.say{z-index:60;display:flex;align-items:center;justify-content:center;font:700 22px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;color:#fff;letter-spacing:4px}   /* 體力耗盡……（蓋在戰鬥頁上面） */
+#toast{position:fixed;left:50%;top:38%;transform:translateX(-50%);width:max-content;max-width:min(78vw,320px);padding:7px 14px;border-radius:10px;background:#fffbefee;color:#332;font:700 13px/1.5 Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;text-align:center;box-shadow:0 4px 16px #0006;opacity:0;transition:opacity .3s;pointer-events:none}
 #toast.on{opacity:1}
 #toast .ph{display:inline-block}   /* 2026-12-12：畫面中間的訊息也只在標點後面換行、字小一點 */
 #uimenu{position:fixed;right:12px;bottom:calc(150px + env(safe-area-inset-bottom));display:none;flex-direction:column;gap:8px;z-index:30}
 #uimenu.on{display:flex}
-#uimenu button{font:700 16px system-ui;padding:10px 16px;border-radius:14px;border:2px solid #fff;background:#ffcf40;color:#332;box-shadow:0 2px 8px #0006}
+#uimenu button{font:700 16px Chocolate Classical Sans,system-ui;padding:10px 16px;border-radius:14px;border:2px solid #fff;background:#ffcf40;color:#332;box-shadow:0 2px 8px #0006}
 #uisheet{position:fixed;inset:0;display:none;z-index:40;background:#000}
 #uisheet.on{display:block}
 #uisheet iframe{position:absolute;left:0;right:0;bottom:0;top:calc(44px + env(safe-area-inset-top));width:100%;height:calc(100% - 44px - env(safe-area-inset-top));border:0}
-#uisheet button{position:absolute;left:8px;top:calc(5px + env(safe-area-inset-top));font:700 15px system-ui;padding:8px 18px;border-radius:999px;border:2px solid #fff;background:#000a;color:#fff}
-#talk,#way{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;font:700 13px system-ui,"Noto Sans TC",sans-serif;padding:4px 12px;border-radius:999px;border:1.5px solid #fff;background:#ffcf40;color:#332;box-shadow:0 1px 4px #0006}   /* 2026-12-13 縮小：跟對話框的字一樣小（以前 18px） */
+#uisheet button{position:absolute;left:8px;top:calc(5px + env(safe-area-inset-top));font:700 15px Chocolate Classical Sans,system-ui;padding:8px 18px;border-radius:999px;border:2px solid #fff;background:#000a;color:#fff}
+#talk,#way{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;font:700 13px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;padding:4px 12px;border-radius:999px;border:1.5px solid #fff;background:#ffcf40;color:#332;box-shadow:0 1px 4px #0006}   /* 2026-12-13 縮小：跟對話框的字一樣小（以前 18px） */
 #dlg{gap:8px;align-items:center;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:380px;margin:0 auto;display:none;padding:8px 12px;border-radius:12px;background:#fffbefee;color:#332;font-size:14px;line-height:1.5;box-shadow:0 4px 16px #0006}   /* 2026-12-12 縮小一半：頭像 84→48、字 17→14 */
 #dlg b{display:block;color:#b04020;margin-bottom:1px;font-size:12px}
 #dlg small{display:block;text-align:right;color:#998;font-size:10px}
 #dlg img{width:48px;height:48px;flex:none;border-radius:9px;border:2px solid #e8d8b0;background:#fff;object-fit:cover}
 #dlg div{flex:1}
 #dlg .ask{display:flex;gap:8px;margin-top:6px}
-#dlg .ask button{font:700 14px system-ui,"Noto Sans TC",sans-serif;padding:4px 18px;border-radius:999px;border:2px solid #b04020;background:#ffcf40;color:#332}
+#dlg .ask button{font:700 14px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;padding:4px 18px;border-radius:999px;border:2px solid #b04020;background:#ffcf40;color:#332}
 #dlg .ask button+button{background:#fff;border-color:#998}
 #dlg .ask.col{display:grid;grid-template-columns:1fr 1fr}   /* 宿屋的四個選項排兩排 */
 /* 載入中：圓角的進度條，上面一隻小哥布林側面跟著進度往右跑（models/icons/loading_goblin_run_<色>.png：一排 6 格跑步動作，make_run_sprites.py 從 docs/美術/介面_哥布林跑步_*_v1.png 切的；每座島用自己的哥布林，見 I.loadGoblin） */
@@ -54,10 +56,10 @@ canvas{display:block}
 #loadbar.on{opacity:1}
 #loadbar i{display:block;height:100%;width:var(--p);border-radius:999px;background:linear-gradient(#ffe27a,#ffb21f);transition:width .3s}
 #loadbar b{position:absolute;bottom:6px;left:calc(var(--p) - 22px);width:44px;height:53px;background:0 100%/600% 100% no-repeat;animation:gobRun .78s steps(6) infinite;transition:left .3s}
-#loadbar span{position:absolute;right:2px;bottom:16px;font:700 12px system-ui;color:#fff;text-shadow:0 1px 3px #000}
+#loadbar span{position:absolute;right:2px;bottom:16px;font:700 12px Chocolate Classical Sans,system-ui;color:#fff;text-shadow:0 1px 3px #000}
 @keyframes gobRun{to{background-position-x:120%}}   /* 6 格輪播：0%、20%…100% 各停一格 */
 /* 常駐的 HP、MP、星砂（左上）：主角可以自由走動時才出現 */
-#hud{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;width:150px;display:none;pointer-events:none;font:700 11px system-ui,"Noto Sans TC",sans-serif;color:#fff;text-shadow:0 1px 2px #000}
+#hud{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;width:150px;display:none;pointer-events:none;font:700 11px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;color:#fff;text-shadow:0 1px 2px #000}
 #hud .bar{position:relative;height:15px;margin-bottom:4px;border-radius:999px;background:#0008;border:2px solid #fffc;overflow:hidden}
 #hud .bar i{display:block;height:100%;border-radius:999px}
 #hud .hp i{background:linear-gradient(#8ff07a,#2fa84f)}
@@ -86,9 +88,9 @@ canvas{display:block}
 #help.title .menu .row button{min-width:120px}
 #movie{position:fixed;inset:0;z-index:60;background:#000}   /* 開頭動畫（標題畫面按確定就播） */
 #movie video{width:100%;height:100%;object-fit:contain}
-#movie button{position:absolute;right:12px;top:calc(16px + env(safe-area-inset-top));font:700 15px system-ui;padding:6px 14px;border-radius:999px;border:2px solid #fffa;background:#0006;color:#fff}
+#movie button{position:absolute;right:12px;top:calc(16px + env(safe-area-inset-top));font:700 15px Chocolate Classical Sans,system-ui;padding:6px 14px;border-radius:999px;border:2px solid #fffa;background:#0006;color:#fff}
 #movie i{position:absolute;left:0;bottom:0;height:3px;width:0;background:#ffcf40aa;transition:width .25s linear}
 #help.title .falls i{position:absolute;top:-10%;width:2px;height:70px;background:linear-gradient(#fff0,#fff);opacity:0;transform:rotate(25deg);animation:fall 10s linear infinite}
 @keyframes fall{0%{opacity:0;transform:translate(0,0) rotate(25deg)}4%{opacity:.9}14%{opacity:0;transform:translate(-120px,260px) rotate(25deg)}100%{opacity:0}}
-#dlg .ask.name input{font:16px system-ui,"Noto Sans TC",sans-serif;width:7em;padding:6px 10px;border-radius:8px;border:2px solid #ffd86a;background:#fff;color:#222}   /* 16px：iPhone 點進去才不會放大 */
-#ver{position:fixed;right:6px;bottom:calc(2px + env(safe-area-inset-bottom));z-index:70;font:10px system-ui;color:#fffa;text-shadow:0 0 3px #000;pointer-events:none}   /* 版本號（settings.js VERSION） */
+#dlg .ask.name input{font:16px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;width:7em;padding:6px 10px;border-radius:8px;border:2px solid #ffd86a;background:#fff;color:#222}   /* 16px：iPhone 點進去才不會放大 */
+#ver{position:fixed;right:6px;bottom:calc(2px + env(safe-area-inset-bottom));z-index:70;font:10px Chocolate Classical Sans,system-ui;color:#fffa;text-shadow:0 0 3px #000;pointer-events:none}   /* 版本號（settings.js VERSION） */

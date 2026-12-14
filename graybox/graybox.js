@@ -96,7 +96,7 @@ export function startGraybox(I) {
   addEventListener('pagehide', () => { renderer.dispose(); renderer.forceContextLoss(); });
   addEventListener('pageshow', e => { if (e.persisted) reload(); });
   // 試玩用：程式出錯直接顯示在畫面上方（手機上看不到主控台），點一下關掉
-  const oops = msg => { const d = Object.assign(document.createElement('div'), { textContent: '出錯了：' + msg }); d.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:99;padding:8px 12px;border-radius:8px;background:#b00020e6;color:#fff;font:14px system-ui;white-space:pre-wrap'; d.onclick = () => d.remove(); document.body.append(d); };
+  const oops = msg => { const d = Object.assign(document.createElement('div'), { textContent: '出錯了：' + msg }); d.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:99;padding:8px 12px;border-radius:8px;background:#b00020e6;color:#fff;font:14px Chocolate Classical Sans,system-ui;white-space:pre-wrap'; d.onclick = () => d.remove(); document.body.append(d); };
   addEventListener('error', e => { if (e.filename) oops(`${e.message}\n${e.filename.split('/').pop()}:${e.lineno}`); });   // 沒有檔名的「Script error.」是別人的腳本（iPhone 按分享鈕時 Safari 自己跑的、瀏覽器外掛），不是遊戲的錯，不顯示（2026-12-14）
   addEventListener('unhandledrejection', e => oops(String(e.reason?.stack || e.reason).slice(0, 300)));
   const scene = new THREE.Scene();
@@ -273,7 +273,7 @@ export function startGraybox(I) {
     (BOARDS[p.model] ?? []).forEach(([h, d], i) => {
       const c = document.createElement('canvas'), g = c.getContext('2d');
       c.width = 256; c.height = 64;
-      g.font = '700 40px system-ui,"Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#3a2412';
+      g.font = '700 40px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#3a2412';
       g.fillText(p.signs[i] ?? '', 128, 34, 236);
       const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
       const mat = new THREE.MeshBasicMaterial({ map, transparent: true });
@@ -480,7 +480,7 @@ export function startGraybox(I) {
   function label(text, color) {
     const c = document.createElement('canvas'), g = c.getContext('2d');
     c.width = 512; c.height = 128;
-    g.font = '700 56px system-ui,"Noto Sans TC",sans-serif';
+    g.font = '700 56px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif';
     g.fillStyle = color; g.beginPath(); g.roundRect(4, 14, 504, 100, 50); g.fill();
     g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 66);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), fog: false, depthTest: false }));
@@ -706,7 +706,13 @@ export function startGraybox(I) {
     }
     const v = a.goal.clone().sub(a.h.position), len = v.length(), step = (a.speed ?? 1.5) * CHAR * dt;
     if (len < step) { a.h.position.copy(a.goal); a.goal = null; a.wait = 1.5 + Math.random() * 2.5; a.h.userData.play('idle'); return; }
-    a.h.position.addScaledVector(v, step / len);
+    // 2026-12-14：前面有人（別的客人、老闆、主角）就停下來，等一下再挑別的地方走，不穿過去；已經貼在一起的話，只准往離開的方向走
+    const nx = a.h.position.x + v.x * step / len, nz = a.h.position.z + v.z * step / len;
+    const hit = (p, r) => { const d = Math.hypot(nx - p.x, nz - p.z); return d < r && d < Math.hypot(a.h.position.x - p.x, a.h.position.z - p.z); };
+    if (hit(player.position, a.r + 0.6) || room.actors.some(o => o !== a && !o.thing && o.h.visible !== false && hit(o.h.position, a.r + o.r))) {
+      a.goal = null; a.wait = 0.5 + Math.random(); a.h.userData.play('idle'); return;
+    }
+    a.h.position.set(nx, a.h.position.y, nz);
     a.h.rotation.y = Math.atan2(v.x, v.z);
   }
   function leaveRoom() {

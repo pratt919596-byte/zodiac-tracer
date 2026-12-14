@@ -25,12 +25,12 @@ export function withStory(I, key, script) {
   I.story = api => {
     g = api;
     const el = (id, css) => { const e = document.createElement('div'); e.id = id; e.style.cssText = css; document.body.append(e); return e; };
-    const goalEl = el('goal', 'position:fixed;left:10px;top:calc(78px + env(safe-area-inset-top));max-width:calc(100vw - 160px);padding:4px 14px;border-radius:999px;background:#0008;color:#ffe066;font:700 15px system-ui,"Noto Sans TC",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;display:none');
+    const goalEl = el('goal', 'position:fixed;left:10px;top:calc(78px + env(safe-area-inset-top));max-width:calc(100vw - 160px);padding:4px 14px;border-radius:999px;background:#0008;color:#ffe066;font:700 15px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;display:none');
     const skipBtn = Object.assign(document.createElement('button'), { textContent: '跳過' });   // 畫面正上方置中、小小的（2026-12-13）
-    skipBtn.style.cssText = 'position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);display:none;font:700 12px system-ui,"Noto Sans TC",sans-serif;padding:3px 14px;border-radius:999px;border:1.5px solid #fffa;background:#0006;color:#fff;z-index:30';
+    skipBtn.style.cssText = 'position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);display:none;font:700 12px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;padding:3px 14px;border-radius:999px;border:1.5px solid #fffa;background:#0006;color:#fff;z-index:30';
     skipBtn.onclick = () => { skipping = true; next?.(); };
     const actBtn = Object.assign(document.createElement('button'), { id: 'act' });
-    actBtn.style.cssText = 'position:fixed;left:50%;bottom:calc(196px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;font:700 13px system-ui,"Noto Sans TC",sans-serif;padding:4px 12px;border-radius:999px;border:1.5px solid #fff;background:#ff8a3c;color:#fff;box-shadow:0 1px 4px #0006';
+    actBtn.style.cssText = 'position:fixed;left:50%;bottom:calc(196px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;font:700 13px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;padding:4px 12px;border-radius:999px;border:1.5px solid #fff;background:#ff8a3c;color:#fff;box-shadow:0 1px 4px #0006';
     const reset = Object.assign(document.createElement('button'), { textContent: '劇情重來' });
     reset.onclick = () => { if (confirm('清掉劇情進度，從海邊醒來重新開始？')) { localStorage.removeItem(store); location.search = location.search.replace(/[?&](flags|reset)=?[^&]*/g, ''); } };
     if (!I.formal) document.getElementById('btns')?.append(reset);   // 正式版的島沒有（網址加 ?reset 一樣能從頭開始）
@@ -249,7 +249,7 @@ export function playVideo(S, src) {
     document.body.append(v);
     v.play().catch(() => {   // 不准自動播（iPhone 省電模式之類）：中間出現「▶ 播放」，點了再播；播不了才直接進遊戲
       const go = Object.assign(document.createElement('button'), { textContent: '▶ 播放' });
-      go.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font:700 22px system-ui;padding:14px 30px;border-radius:999px;border:2px solid #fffc;background:#0008;color:#fff;z-index:46';
+      go.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font:700 22px Chocolate Classical Sans,system-ui;padding:14px 30px;border-radius:999px;border:2px solid #fffc;background:#0008;color:#fff;z-index:46';
       go.onclick = () => { go.remove(); v.play().catch(end); };
       const old = end; end = () => { go.remove(); old(); };
       document.body.append(go);

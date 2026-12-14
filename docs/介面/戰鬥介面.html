@@ -6,8 +6,9 @@
 <title>戰鬥介面示意</title>
 <!-- 戰鬥介面的可點示意（直向手機）：按鈕位置、大小、血條、描星畫符號、道具欄、魔王血條和最後一擊。數值是示意用，見 docs/系統設計.md -->
 <style>
+@import url("https://fonts.googleapis.com/css2?family=Chocolate+Classical+Sans&display=swap");
   :root{--hp:#e8483f;--mp:#4c8dff;--gold:#ffcf40;--ink:#2b1d14}
-  html,body{margin:0;height:100%;background:#222;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:system-ui,"Noto Sans TC",sans-serif}
+  html,body{margin:0;height:100%;background:#222;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif}
   #app{position:relative;margin:0 auto;width:min(100vw,430px);height:100dvh;overflow:hidden;background:#c8673a url(戰鬥背景_角鬥場.jpg) center 30%/cover no-repeat;color:#fff}
   #view{position:absolute;inset:0;width:100%;height:100%;display:block}
   .top{top:calc(10px + env(safe-area-inset-top))}
@@ -19,16 +20,16 @@
   #face{position:relative;width:54px;height:54px;border-radius:50%;border:3px solid #fff;background:#fff center/cover;box-shadow:0 2px 6px #0006;flex:none}
   #face.clone{border-color:#b38cff}
   #face b{position:absolute;right:-6px;bottom:-4px;font-size:11px;background:#2b1d14;border-radius:8px;padding:1px 5px}
-  #face i{position:absolute;left:-4px;top:-6px;font:700 11px system-ui;font-style:normal;background:#b38cff;border-radius:8px;padding:1px 5px;display:none}
+  #face i{position:absolute;left:-4px;top:-6px;font:700 11px Chocolate Classical Sans,system-ui;font-style:normal;background:#b38cff;border-radius:8px;padding:1px 5px;display:none}
   #face.clone i{display:block}
   .bar{position:relative;width:150px;height:14px;border-radius:7px;background:#0007;border:1.5px solid #fff9;overflow:hidden;margin-bottom:4px}
   .bar>i{position:absolute;inset:0 auto 0 0;border-radius:6px;transition:width .25s}
-  .bar>span{position:absolute;inset:0;font:700 10px/13px system-ui;text-align:center;text-shadow:0 1px 2px #000}
+  .bar>span{position:absolute;inset:0;font:700 10px/13px Chocolate Classical Sans,system-ui;text-align:center;text-shadow:0 1px 2px #000}
   #hp>i{background:linear-gradient(#ff7a6b,var(--hp))}
   #mp>i{background:linear-gradient(#8ab6ff,var(--mp))}
-  #lv{font:700 12px system-ui;margin-bottom:3px}
+  #lv{font:700 12px Chocolate Classical Sans,system-ui;margin-bottom:3px}
   #status{display:flex;gap:4px;min-height:24px}
-  .st{display:flex;align-items:center;gap:2px;font:700 11px system-ui;background:#0008;border-radius:10px;padding:2px 6px 2px 3px}
+  .st{display:flex;align-items:center;gap:2px;font:700 11px Chocolate Classical Sans,system-ui;background:#0008;border-radius:10px;padding:2px 6px 2px 3px}
 
   /* 右上：小地圖、手冊 */
   #mini{position:absolute;right:10px;width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle,#d98b55 0 54%,#7b3b2b 55% 70%,#3a6e9c 71%);box-shadow:0 2px 6px #0006}
@@ -39,9 +40,9 @@
   #opt{position:absolute;left:150px;bottom:calc(4px + env(safe-area-inset-bottom));border:0;border-radius:10px;background:#0009;color:#fff;font-size:11px;padding:4px 8px}
 
   /* 主線目標、魔王血條 */
-  #goal{position:absolute;left:10px;right:80px;top:calc(76px + env(safe-area-inset-top));font:600 13px system-ui;background:#0008;border-left:4px solid var(--gold);border-radius:4px 10px 10px 4px;padding:5px 8px}
+  #goal{position:absolute;left:10px;right:80px;top:calc(76px + env(safe-area-inset-top));font:600 13px Chocolate Classical Sans,system-ui;background:#0008;border-left:4px solid var(--gold);border-radius:4px 10px 10px 4px;padding:5px 8px}
   #boss{position:absolute;left:8px;right:8px;top:calc(130px + env(safe-area-inset-top))}
-  #boss .row{display:flex;justify-content:center;align-items:center;gap:8px;font:700 14px system-ui;margin-bottom:3px}
+  #boss .row{display:flex;justify-content:center;align-items:center;gap:8px;font:700 14px Chocolate Classical Sans,system-ui;margin-bottom:3px}
   #bbar{position:relative;height:18px;border-radius:9px;border:2px solid #fff;overflow:hidden;box-shadow:0 2px 6px #0006}   /* 三層：黃→橘→紅，紅色下面是透明（沒有下一層了） */
   #bbar>i{position:absolute;inset:0 auto 0 0;transition:width .25s}
   #bbar>u{position:absolute;inset:0 auto 0 0;background:#fff;opacity:.7;transition:width .8s .3s}
@@ -86,21 +87,21 @@
   #app.gazing #blot.on{display:block}
   #gaze{position:absolute;inset:0;display:none;background:radial-gradient(circle at 50% 45%,#3b1d7a55,#14062ecc);pointer-events:none}
   #app.gazing #gaze,#app.gazing #ink{display:block}
-  #gazeTop{position:absolute;left:16px;right:16px;top:calc(160px + env(safe-area-inset-top));text-align:center;font:700 15px system-ui}
+  #gazeTop{position:absolute;left:16px;right:16px;top:calc(160px + env(safe-area-inset-top));text-align:center;font:700 15px Chocolate Classical Sans,system-ui}
   #gazeBar{height:8px;border-radius:4px;background:#fff3;margin-top:6px;overflow:hidden}
   #gazeBar i{display:block;height:100%;background:linear-gradient(90deg,#b38cff,#fff);width:100%}
-  #target{font:900 150px/1 system-ui;color:#ffe38a;opacity:.4;margin-top:40px;text-shadow:0 0 20px #fff6}
+  #target{font:900 150px/1 Chocolate Classical Sans,system-ui;color:#ffe38a;opacity:.4;margin-top:40px;text-shadow:0 0 20px #fff6}
   #app.gazing #stick,#app.gazing .act:not(#magic),#app.gazing #items{opacity:.25;pointer-events:none}
 
   #pop{position:absolute;inset:0;pointer-events:none}
-  .num{position:absolute;font:900 26px system-ui;color:#fff;-webkit-text-stroke:1.5px #7a1a00;animation:up .9s ease-out forwards}
+  .num{position:absolute;font:900 26px Chocolate Classical Sans,system-ui;color:#fff;-webkit-text-stroke:1.5px #7a1a00;animation:up .9s ease-out forwards}
   .num.big{font-size:36px;color:var(--gold)}
   .num.guard{color:#ddd;font-size:19px;-webkit-text-stroke-color:#444}
   #atk.full{box-shadow:0 0 0 4px #fff3b0,0 0 26px #ffd24a}
   #slowfx{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px #6fd3ff;opacity:0;transition:opacity .2s}
   .num.heal{color:#7dff8a;-webkit-text-stroke-color:#0b5a14}
   @keyframes up{from{transform:translateY(0) scale(.6);opacity:1}30%{transform:translateY(-14px) scale(1.15)}to{transform:translateY(-46px);opacity:0}}
-  #toast{position:absolute;left:0;right:0;top:40%;text-align:center;font:800 26px system-ui;text-shadow:0 2px 6px #000c;pointer-events:none;opacity:0;transition:opacity .25s}
+  #toast{position:absolute;left:0;right:0;top:40%;text-align:center;font:800 26px Chocolate Classical Sans,system-ui;text-shadow:0 2px 6px #000c;pointer-events:none;opacity:0;transition:opacity .25s}
   #toast small{display:block;font-size:14px;font-weight:600;margin-top:4px}
   #toast.sm{font-size:17px;top:58%}
   #toast.sm small{font-size:12px}
@@ -119,9 +120,9 @@
   .seg{display:flex;gap:6px;margin:4px 0 10px;flex-wrap:wrap}
   .seg button{border:2px solid #c9a96b;background:#fff;border-radius:10px;padding:6px 10px;font-size:14px}
   .seg button.on{background:var(--gold);border-color:#a4801f}
-  .go{display:block;width:100%;border:0;border-radius:999px;background:var(--gold);font:700 17px system-ui;padding:10px;margin-top:8px}
+  .go{display:block;width:100%;border:0;border-radius:999px;background:var(--gold);font:700 17px Chocolate Classical Sans,system-ui;padding:10px;margin-top:8px}
   /* 遊戲裡開的（?game）：模型載好前先蓋一層黑幕，不然會先閃一下預設的畫面（角鬥場、男主角打赤鬥），2026-12-13 */
-  #boot{position:fixed;inset:0;z-index:99;display:none;align-items:center;justify-content:center;background:#111;color:#fff9;font:700 14px system-ui,"Noto Sans TC",sans-serif}
+  #boot{position:fixed;inset:0;z-index:99;display:none;align-items:center;justify-content:center;background:#111;color:#fff9;font:700 14px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif}
 </style>
 </head>
 <body>

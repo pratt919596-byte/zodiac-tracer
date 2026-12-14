@@ -19,7 +19,7 @@ export function starMap(from, to, { arrived = false } = {}) {
   el.style.cssText = `position:fixed;inset:0;z-index:60;background:radial-gradient(ellipse at 50% 45%,#1d2a5a,#070b1e 75%);opacity:${arrived ? 1 : 0};transition:opacity .45s`;
   const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
   const label = document.createElement('div');
-  label.style.cssText = 'position:absolute;left:0;right:0;bottom:calc(16% + env(safe-area-inset-bottom));text-align:center;color:#ffe9a8;font:700 18px system-ui,"Noto Sans TC",sans-serif;letter-spacing:4px;text-shadow:0 0 10px #ffcf40';
+  label.style.cssText = 'position:absolute;left:0;right:0;bottom:calc(16% + env(safe-area-inset-bottom));text-align:center;color:#ffe9a8;font:700 18px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;letter-spacing:4px;text-shadow:0 0 10px #ffcf40';
   label.textContent = `✦ 前往${to} ✦`;
   el.append(cv, label); document.body.append(el);
   const W = innerWidth, H = innerHeight, g = cv.getContext('2d');
@@ -114,7 +114,7 @@ export function warpFx(THREE, scene, at, size) {
 // ---------- 抵達時浮出來的島名 ----------
 export function islandTitle(name) {
   const i = ISLES.find(x => x.name === name), el = document.createElement('div');
-  el.style.cssText = 'position:fixed;left:0;right:0;top:28%;z-index:45;text-align:center;color:#fff;pointer-events:none;font-family:system-ui,"Noto Sans TC",sans-serif;text-shadow:0 2px 12px #000c,0 0 24px #ffcf4088';
+  el.style.cssText = 'position:fixed;left:0;right:0;top:28%;z-index:45;text-align:center;color:#fff;pointer-events:none;font-family:Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;text-shadow:0 2px 12px #000c,0 0 24px #ffcf4088';
   el.innerHTML = `<div style="font-size:46px;font-weight:900;letter-spacing:10px">${name}</div>${i?.title ? `<div style="font-size:17px;font-weight:700;margin-top:8px;letter-spacing:3px;color:#ffe9a8">${i.title}</div>` : ''}`;
   document.body.append(el);
   el.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none', offset: 0.2 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 2800, easing: 'ease-out' }).finished.then(() => el.remove());
