@@ -341,17 +341,43 @@ const ringTex = (() => { const c = document.createElement('canvas'); c.width = c
 const flashEl = Object.assign(document.createElement('div'), { style: 'position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none' }); $('hurt').after(flashEl);
 const hits = [];   // { m, life, t, step(k) }：k＝0～1
 function glow(map, color, pos) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true })); m.position.copy(pos); scene.add(m); return m; }
-function impact(pos, color, big) {
-  const K = big ? 1.35 : 1, right = V().setFromMatrixColumn(camera.matrixWorld, 0), up = V().setFromMatrixColumn(camera.matrixWorld, 1);
-  for (let i = 0, n = big ? 18 : 12; i < n; i++) {   // 亮線：照鏡頭的平面往外飛，越飛越短
-    const a = i / n * Math.PI * 2 + Math.random() * 0.4, dir = right.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a)), len = (1.6 + Math.random() * 2.2) * K, sp = (9 + Math.random() * 9) * K;
+// 強度分級（2026-12-14）：普攻的小星星只有幾條亮線；第三下星爆、蓄力多一圈光環、頓一點點；法術最強，畫得準（完美）再放大三成
+// n＝亮線幾條、k＝大小、core 亮核、ring 光環、flash 白閃的不透明度、stop 頓幾秒、shake 震幾秒
+const FX = { tap: { n: 5, k: 0.5 }, star3: { n: 9, k: 0.8, core: true, ring: true, stop: 0.03, shake: 0.12 }, charge: { n: 12, k: 1, core: true, ring: true, flash: 0.15, stop: 0.05, shake: 0.2 },
+  spell: big => ({ n: big ? 18 : 12, k: big ? 1.35 : 1, core: true, ring: true, flash: big ? 0.4 : 0.28, stop: big ? 0.08 : 0.05, shake: big ? 0.3 : 0.18 }) };
+const hitAt = () => boss.position.clone().add(V(0, 2.6 * BS, 0));
+let lastPunch = -1e9;
+function punch(flash = 0, stop = 0, shake = 0) {   // 白閃、頓一下、震動；0.25 秒內只來一次（連續打中好幾隻小怪時畫面不會一直卡）
+  S.shake = Math.max(S.shake, shake);
+  if (!(flash || stop) || performance.now() - lastPunch < 250) return; lastPunch = performance.now();
+  S.stop = stop; if (!flash) return;
+  flashEl.style.transition = 'none'; flashEl.style.opacity = flash; requestAnimationFrame(() => { flashEl.style.transition = 'opacity .22s'; flashEl.style.opacity = 0; });
+}
+function impact(pos, color, o) {   // 放射形（火球、法杖）
+  const K = o.k, right = V().setFromMatrixColumn(camera.matrixWorld, 0), up = V().setFromMatrixColumn(camera.matrixWorld, 1);
+  for (let i = 0; i < o.n; i++) {   // 亮線：照鏡頭的平面往外飛，越飛越短
+    const a = i / o.n * Math.PI * 2 + Math.random() * 0.4, dir = right.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a)), len = (1.6 + Math.random() * 2.2) * K, sp = (9 + Math.random() * 9) * K;
     const m = glow(glowTex, i % 3 ? color : 0xffffff, pos); m.material.rotation = a;
-    hits.push({ m, life: 0.22 + Math.random() * 0.1, t: 0, step(k) { m.position.copy(pos).addScaledVector(dir, 0.6 + sp * this.life * (1 - (1 - k) * (1 - k))); m.scale.set(len * (1 - 0.6 * k), 0.22 * K, 1); m.material.opacity = 1 - k * k; } });
+    hits.push({ m, life: 0.22 + Math.random() * 0.1, t: 0, step(k) { m.position.copy(pos).addScaledVector(dir, 0.6 * K + sp * this.life * (1 - (1 - k) * (1 - k))); m.scale.set(len * (1 - 0.6 * k), 0.22 * K, 1); m.material.opacity = 1 - k * k; } });
   }
-  const core = glow(glowTex, 0xffffff, pos); hits.push({ m: core, life: 0.16, t: 0, step(k) { core.scale.setScalar((7 - 5 * k) * K); core.material.opacity = 1 - k; } });
-  const ring = glow(ringTex, color, pos); hits.push({ m: ring, life: 0.38, t: 0, step(k) { ring.scale.setScalar((1.5 + 9 * (1 - (1 - k) * (1 - k))) * K); ring.material.opacity = (1 - k) * 0.9; } });
-  flashEl.style.transition = 'none'; flashEl.style.opacity = big ? 0.4 : 0.28; requestAnimationFrame(() => { flashEl.style.transition = 'opacity .22s'; flashEl.style.opacity = 0; });
-  S.stop = big ? 0.08 : 0.05; S.shake = Math.max(S.shake, big ? 0.3 : 0.18);
+  if (o.core) { const core = glow(glowTex, 0xffffff, pos); hits.push({ m: core, life: 0.16, t: 0, step(k) { core.scale.setScalar((7 - 5 * k) * K); core.material.opacity = 1 - k; } }); }
+  if (o.ring) { const ring = glow(ringTex, color, pos); hits.push({ m: ring, life: 0.38, t: 0, step(k) { ring.scale.setScalar((1.5 + 9 * (1 - (1 - k) * (1 - k))) * K); ring.material.opacity = (1 - k) * 0.9; } }); }
+  punch(o.flash, o.stop, o.shake);
+}
+function swirl(pos, color, big) {   // 旋風：幾道弧形的氣流繞著目標轉出去，沒有亮核，頓得最短
+  const K = big ? 1.3 : 1, right = V().setFromMatrixColumn(camera.matrixWorld, 0), up = V().setFromMatrixColumn(camera.matrixWorld, 1), ARMS = big ? 6 : 5;
+  for (let arm = 0; arm < ARMS; arm++) for (let j = 0; j < 6; j++) {   // 每道氣流 6 小段，後面的晚一點、淡一點＝尾巴
+    const a0 = arm / ARMS * Math.PI * 2, lag = j * 0.035, m = glow(glowTex, j < 2 ? 0xffffff : color, pos); m.visible = false;
+    hits.push({ m, life: 0.5 + lag, t: 0, step(k) { const u = Math.max(0, (k * this.life - lag) / 0.5); m.visible = u > 0; const e = 1 - (1 - u) * (1 - u), a = a0 + e * Math.PI * 1.6, r = (0.8 + 4.6 * e) * K;
+      m.position.copy(pos).addScaledVector(right, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r * 0.55); m.material.rotation = Math.atan2(Math.cos(a) * 0.55, -Math.sin(a)); m.scale.set((2.4 - j * 0.25) * K, (0.34 - j * 0.03) * K, 1); m.material.opacity = (1 - u) * (1 - j / 7); } });
+  }
+  const ring = glow(ringTex, color, pos); hits.push({ m: ring, life: 0.45, t: 0, step(k) { ring.scale.set((2 + 10 * k) * K, (2 + 10 * k) * K * 0.55, 1); ring.material.opacity = (1 - k) * 0.6; } });
+  punch(big ? 0.18 : 0.12, 0.03, big ? 0.22 : 0.14);
+}
+function shieldFx() {   // 護盾：一圈光從外面收攏到身上、柔光往上飄；打在自己身上的不閃白、不頓
+  const pos = me.position.clone().add(V(0, 2, 0)), ring = glow(ringTex, 0x8fd8ff, pos);
+  hits.push({ m: ring, life: 0.45, t: 0, step(k) { const e = 1 - (1 - k) * (1 - k); ring.scale.setScalar(13 - 8 * e); ring.material.opacity = Math.min(1, k * 3) * (1 - k * k) * 0.9; } });
+  for (let i = 0; i < 12; i++) spark(me.position.clone().add(V((Math.random() - 0.5) * 3.4, Math.random() * 1.5, (Math.random() - 0.5) * 3.4)), i % 3 ? 0x8fd8ff : 0xffffff, 0.7, 0.9, V(0, 2.6, 0), 0.4);
 }
 function burst(pos, color, n = 16, size = 1.6, spread = 9) { for (let i = 0; i < n; i++) spark(pos, color, size, 0.5, V(0, 1, 0), spread); }
 const COLOR = { charge: 0xfff0a0, fire: 0xff6a1a, ice: 0x8fe8ff, thunder: 0xfff27a, wind: 0xb8ffcf, wall: 0xd9a066, quake: 0xd9a066, sun: 0xffd23a, lion: 0xffd23a, arrow: 0xff8a3a, vine: 0x7ddc5a, star: 0xffe38a };
@@ -380,7 +406,7 @@ function fx(dt) {
     const s = shots[i]; s.t += dt; const k = Math.min(1, s.t / s.dur);
     s.m.position.lerpVectors(s.from, to, k); s.m.position.y += Math.sin(k * Math.PI) * 0.8;
     if (s.kind !== 'star' || Math.random() < 0.5) spark(s.m.position, COLOR[s.kind] ?? 0xd9b3ff, s.size * 0.6, 0.35, V(), 0.6);   // 尾巴
-    if (k >= 1) { scene.remove(s.m); shots.splice(i, 1); burst(to, COLOR[s.kind] ?? 0xd9b3ff, s.kind === 'star' && s.size < 1.5 ? 5 : 18, s.kind === 'star' && s.size < 1.5 ? 0.9 : 1.8); s.onHit(); }
+    if (k >= 1) { scene.remove(s.m); shots.splice(i, 1); burst(to, COLOR[s.kind] ?? 0xd9b3ff, s.kind === 'star' && s.size < 1.5 ? 5 : 18, s.kind === 'star' && s.size < 1.5 ? 0.9 : 1.8); if (s.kind === 'star' || s.kind === 'charge') impact(to, COLOR[s.kind], s.kind === 'charge' ? FX.charge : s.size < 1.5 ? FX.tap : FX.star3); s.onHit(); }
   }
   guardFx.visible = S.st === 'guard'; guardFx.material.opacity = 0.13 + 0.06 * Math.sin(performance.now() / 90);
   bubble.visible = S.shield > 0; bubble.material.opacity = 0.16 + 0.08 * Math.sin(performance.now() / 120);
@@ -706,16 +732,16 @@ function cast(name, score) {   // 畫對了：扣魔力、放法術
   const perfect = score >= 0.95, info = INFO[name], r = { name, score };
   S.mp -= COST(name); exitGaze(); faceBoss(); H?.userData.play('cast'); if (H) H.userData.plain = false;
   toast(`${perfect ? '完美！' : ''}${info.spell}`, `${info.shape}・準度 ${Math.floor(r.score * 100)}%${perfect ? '・威力 +30%' : ''}`);
-  if (r.name === 'shield') { S.shield = 6; burst(me.position.clone().add(V(0, 2, 0)), 0x8fd8ff, 14, 1.4, 5); }
+  if (r.name === 'shield') { S.shield = 6; shieldFx(); burst(me.position.clone().add(V(0, 2, 0)), 0x8fd8ff, 14, 1.4, 5); }
   else if (r.name === 'wall' && BOSS.id === 'shishou') { S.wall = 4; burst(me.position.clone().add(V(Math.sin(me.rotation.y) * 2, 1.5, Math.cos(me.rotation.y) * 2)), 0xd9a066, 18, 1.8, 6); }   // 汐守戰：岩牆立在面前，水砲撞上會彈回去（土剋水）
   else if (r.name === 'wind' && BOSS.id === 'hengyin' && S.st === 'judge') {   // 衡音戰：天秤失衡時畫螺旋，把天秤轉回來 → 她暈眩（破綻）
-    setSt('stun', 4.5, 'stun'); S.chargeCd = 20; S.shake = 0.3; burst(boss.position.clone().add(V(0, 5 * BS, 0)), 0xbff5dd, 26, 2, 12); toast('天秤轉回來了！', '衡音暈眩：破綻，傷害 ×1.5', true); }
+    setSt('stun', 4.5, 'stun'); S.chargeCd = 20; S.shake = 0.3; burst(boss.position.clone().add(V(0, 5 * BS, 0)), 0xbff5dd, 26, 2, 12); swirl(hitAt(), COLOR.wind, perfect); toast('天秤轉回來了！', '衡音暈眩：破綻，傷害 ×1.5', true); }
   else if (r.name === 'heal') { heal(30); S.burn = 0; for (let i = 0; i < 24; i++) spark(me.position.clone().add(V((Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3)), 0x7dff8a, 0.8, 1, V(0, 3, 0), 0.5); }
   else shoot(r.name, perfect ? 3 : 2.3, () => {
     const m = MAGIC(r.name);
     if (!m) { for (let i = 0; i < 14; i++) spark(boss.position.clone().add(V(0, 3.5 * BS, 0)), 0x999999, 2, 1.2, V(0, 2, 0), 2, false); if (!S.smoked) { S.smoked = true; toast('噗……只冒了一陣煙', '火打在殼上沒有用（水剋火）', true); } return; }
     hitBoss(25 * ATK * (6 + Math.random() * 2) * (perfect ? 1.3 : 1) * m, true);
-    if (r.name === 'fire') impact(boss.position.clone().add(V(0, 2.6 * BS, 0)), COLOR.fire, perfect);
+    if (r.name === 'fire') impact(hitAt(), COLOR.fire, FX.spell(perfect)); else if (r.name === 'wind') swirl(hitAt(), COLOR.wind, perfect);   // 其他島的法術等那座島開放再做
     const f = S.tgt;
     if (MOB && r.name === 'wind' && f && !f.dead && !f.F.mid) {   // 旋風打小怪：吹退 4 公尺；秤鈴被吹得一直轉；砝碼衛兵太重吹不動
       if (f.F.heavy) toast(`${f.F.name}太重了，吹不動！`);
