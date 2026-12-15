@@ -352,8 +352,8 @@ export const yanjiao = {
     const t = performance.now() / 1000;
     flames.forEach((f, i) => burn(f, t, i));
     lamps?.forEach((l, k) => { l.glow.material.opacity = 0.75 + 0.2 * Math.sin(t * 8 + k * 2); });
-    const cd = S.actor('chidou'), big = !S.has('yj.boss');   // 附身的赤鬥大一號（跟戰鬥畫面的 BOSS.size 一樣 1.4 倍），解封後變回原本大小
-    if (cd && cd.big !== big) { if (cd.big !== undefined || big) cd.h.scale.multiplyScalar(big ? 1.4 : 1 / 1.4); cd.big = big; possess(S, cd, big); }
+    const cd = S.actor('chidou'), big = !S.has('yj.boss');   // 附身的赤鬥大一號（跟戰鬥畫面的 BOSS.size 一樣 2.2 倍），解封後變回原本大小
+    if (cd && cd.big !== big) { if (cd.big !== undefined || big) cd.h.scale.multiplyScalar(big ? 2.2 : 1 / 2.2); cd.big = big; possess(S, cd, big); }
     if (cd?.follow) { cd.h.updateWorldMatrix(true, true); for (const [o, at] of cd.follow.list) cd.h.worldToLocal(cd.follow.head.localToWorld(o.position.copy(at))); }
     if (cd && S.has('yj.sealed') && !cd.talking && !S.g.room) {   // 解封後赤鬥在角鬥場裡走來走去：跑一段、停一下（2026-12-14；他沒有走路的動作，用跑的）
       const R = cd.roam ??= { t: 1, to: null }, { wx, wz, G } = S.g, P = cd.h.position;

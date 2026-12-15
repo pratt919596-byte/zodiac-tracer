@@ -275,7 +275,7 @@ startGraybox(withStory({
       { model: 'tq_props', part: 'chest', id: '塔三層寶箱', at: [9.5, 3], turn: -70, r: 0.8, name: '寶箱', verb: '打開', look: ['寶箱裡放著一瓶中星露。'], lookAfter: ['寶箱是空的。'], get: { item: 'mp_m', text: '中星露 ×1' } },
     ] },
     { name: '天秤之塔 塔頂', needs: 'tq.never', door: [450, 212.5], out: [450, 223], r: 2.4, model: 'tq_tower_top', cast: [   // 只能從塔內的樓梯上來（json 的 up）；needs 是永遠不會成立的旗標
-      { kind: 'hengyin_boss', spot: 'boss', name: '衡音', talk: ['有罪？無罪？……'] },
+      { kind: 'hengyin_boss', spot: 'boss', scale: 1.14, name: '衡音', talk: ['有罪？無罪？……'] },
       { kind: 'hengyin', spot: 'boss', name: '衡音', talk: ['風車在轉了。……我是不是，又想太久了？', '姊姊她，還好嗎？'] },   // 打倒後換成這個（story_tq.js 的 each）
     ] },
     { name: '衡羽夫人宅邸', needs: 'tq.sym', door: [450, 688.75], out: [450, 698], model: 'tq_mansion_int', cast: [
