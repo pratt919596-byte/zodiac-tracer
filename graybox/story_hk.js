@@ -1,7 +1,8 @@
 // 海羯島（第一章）的劇情事件，照 docs/劇情_海羯島_事件與觸發.md（v2）。座標是地圖像素（docs/地圖/海羯島.html）；室內是公尺。
 // 2026-12-14 第一段：主線 K01～K20 整條走得通。野外的小怪、兩隻中型怪真的能打。
 // 2026-12-15 第二段：磐督接上戰鬥畫面（照時間表出招、岩牆彈滾石、準時休息 3 秒）。
-// 還沒做：兩間店的貨和提神飲料、三條支線、解封動畫、居民睡著的動作、礦坑城專門的怪。
+// 2026-12-15 第三段：兩間店、提神飲料、三條支線（kq1 寄信、kq2 安眠草、kq3 礦坑深處）、鐘停後居民躺著睡。
+// 還沒做：解封動畫、礦坑城專門的怪（都要先有圖和模型）。
 import { heroKind } from './save.js';
 import { pack } from './story.js';
 import { shakeOn } from './settings.js';
@@ -115,6 +116,33 @@ function mineTick(S, R, dt) {
   R.rock.visible = roll < 2.6; R.rock.position.set(0, y, z); R.rock.rotation.x += dt * 5;
   if (R.rock.visible && Math.abs(P.x) < RAMP.x + 0.6 && P.z < RAMP.z0 + 0.5 && P.z > RAMP.z1 - 1 && Math.abs(P.z - z) < 2.4 && !S.g.talking) { P.x = 4.2; P.z = -9.3; S.toast('被滾石撞回坡道底下！要先擋住它。'); }
 }
+// ---- 支線 kq3 礦坑深處（2026-12-15，models/buildings/hk_deep_mine）：裡面全黑，六盞礦燈要照順序用 △ 點亮，點到哪裡才走得到哪裡；兩道裂縫用 □ 搭橋；最裡面採大晶石
+const LAMPS = 6, lit = S => { let n = 0; while (n < LAMPS && S.has(`kq3.l${n}`)) n++; return n; };   // 已經點亮幾盞（從門口往裡面算）
+function deepTick(S, R) {
+  const P = S.g.player.position, T = S.g.THREE, D = R.data, n = lit(S);
+  if (!R.dark) {   // 第一次進來：把房間原本的燈關到幾乎全黑，主角身上帶一點點光（不然連自己都看不到）
+    R.dark = { lights: [], bridges: [] }; R.scene.background = new T.Color(0x050406);
+    for (const c of R.scene.children) if (c.isLight) c.intensity *= 0.04;
+    R.dark.me = new T.PointLight(0xffe2b0, 3, 9, 1.5); R.scene.add(R.dark.me);
+    R.dark.crystal = R.scene.getObjectByName(D.crystal.name);
+  }
+  R.dark.me.position.set(P.x, P.y + 2.4, P.z);
+  for (let i = R.dark.lights.length; i < n; i++) {   // 新點亮的燈：一盞暖色的光，加一顆發亮的燈芯
+    const [x, z, y] = D.lamps[i], l = new T.PointLight(0xffb45a, 28, 30, 1.6), s = new T.Mesh(new T.SphereGeometry(0.28, 10, 8), new T.MeshBasicMaterial({ color: 0xffd58a }));
+    l.position.set(x, y, z); s.position.set(x, y - 0.3, z); R.scene.add(l, s); R.dark.lights.push(l);
+  }
+  if (R.dark.crystal) R.dark.crystal.visible = !S.has('kq3.got');
+  if (n < LAMPS && P.z < D.lamps[n][1] - 6) { P.z = D.lamps[n][1] - 5.8; if (!(R.dark.told > Date.now())) { R.dark.told = Date.now() + 4000; S.toast('前面太黑了，看不到路。先點亮礦燈。'); } }   // 還沒點的那盞燈再往裡面 6 公尺就走不過去
+  D.gaps.forEach(([z0, z1], k) => {
+    if (!S.has(`kq3.g${k}`)) { if (P.z > z0 - 0.4 && P.z < z1 + 0.4) P.z = P.z > (z0 + z1) / 2 ? z1 + 0.45 : z0 - 0.45; }   // 沒搭橋：從哪一邊來就推回哪一邊
+    else if (!R.dark.bridges[k]) { const b = R.dark.bridges[k] = new T.Mesh(new T.BoxGeometry(4.2, 0.4, z1 - z0 + 0.6), new T.MeshLambertMaterial({ color: 0xa8926c })); b.position.set(0, -0.2, (z0 + z1) / 2); R.scene.add(b); }
+    if (S.has(`kq3.g${k}`) && P.z > z0 - 0.4 && P.z < z1 + 0.4 && Math.abs(P.x) > 1.7) P.x = Math.sign(P.x) * 1.7;   // 橋只有 4 公尺寬
+  });
+}
+const inDeep = S => inRoom(S, 'hk_deep_mine');
+const nearLamp = S => { const n = lit(S), L = S.g.room?.data.lamps?.[n], P = S.g.player.position; return inDeep(S) && L && Math.hypot(P.x - L[0], P.z - L[1]) < 6.5 ? n : -1; };
+const nearDeepGap = S => { const P = S.g.player.position; return inDeep(S) ? (S.g.room.data.gaps ?? []).findIndex(([z0, z1], k) => !S.has(`kq3.g${k}`) && P.z > z1 && P.z < z1 + 3.5) : -1; };
+const nearCrystal = S => { const P = S.g.player.position, c = S.g.room?.data.crystal?.at; return inDeep(S) && c && lit(S) >= LAMPS && !S.has('kq3.got') && Math.hypot(P.x - c[0], P.z - c[1]) < 5; };
 const mineOut = async S => { await S.g.go(null); S.toast('退到礦坑城大門外，HP 回滿了'); };
 const nearRamp = S => { const P = S.g.player.position; return inRoom(S, 'hk_mine_int') && P.y < 1 && Math.hypot(P.x, P.z + 9.3) < 5.5; };
 const nearGap = S => { const P = S.g.player.position; return inRoom(S, 'hk_mine_int') && P.y < 1 && Math.abs(P.x) < 4.2 && P.z > 6.5 && P.z < 9.5; };
@@ -151,6 +179,7 @@ export const haijie = {
     if (carry !== null) stones[carry].position.set(P.x, P.y + 3.3 * k, P.z);
     if (R?.model === 'hk_clocktower_int') towerTick(S, R, dt);
     if (R?.model === 'hk_mine_int') mineTick(S, R, dt);
+    if (R?.model === 'hk_deep_mine') deepTick(S, R);
     if (R?.model === 'hk_mine_boss' && R.seen !== S.flags.size + (bossIntro ? 0.5 : 0)) {   // 魔王廳：打倒前是附身的樣子，打倒後變回一般的磐督；隔天早上他已經不在這裡
       R.seen = S.flags.size + (bossIntro ? 0.5 : 0);
       for (const a of R.actors) if (a.kind === 'pandu_boss') a.h.visible = !S.has('hk.boss') && !bossIntro; else if (a.kind === 'pandu') a.h.visible = bossIntro || (S.has('hk.boss') && !S.has('hk.done'));
@@ -235,6 +264,23 @@ export const haijie = {
       S.toast('鐘停了。礦坑城的大門打開了');
     } },
     // ---- K14 礦坑城
+    // ---- 支線 kq3 礦坑深處
+    { label: '用 △ 點亮礦燈', when: S => nearLamp(S) >= 0, async run(S) {
+      const i = nearLamp(S);
+      await S.trace('fire', { msg: '對著礦燈畫 △' });
+      S.set(`kq3.l${i}`); S.toast(i + 1 < LAMPS ? `礦燈亮了（${i + 1}／${LAMPS}）` : '最後一盞也亮了。最裡面有東西在發光。');
+    } },
+    { label: '對裂縫畫 □', when: S => nearDeepGap(S) >= 0, async run(S) {
+      const k = nearDeepGap(S);
+      await S.line('', '（地面裂開一道縫，下面很深，隱約看得到水晶的光。）');
+      await S.trace('wall', { msg: '對著裂縫畫 □' });
+      S.set(`kq3.g${k}`);
+      await S.line('', '（一道岩牆立起來，往前一倒，搭在裂縫上。）');
+    } },
+    { label: '採晶石', when: S => nearCrystal(S), async run(S) {
+      await S.line('', '（一大叢琥珀色的晶石，在黑暗裡自己發著光。{你/妳}敲下最大的一顆。）');
+      S.set('kq3.got'); give(S, { item: 'bigcrystal', n: 1 }); S.toast('拿到了大晶石。帶回去給疲憊礦工');
+    } },
     { label: '對缺口畫 □', when: S => nearGap(S) && !S.has('hk.gap'), async run(S) {
       await S.line('', '（吊橋中間斷了一截，下面是看不到底的裂谷。）');
       await S.trace('wall', { msg: '對著缺口畫 □' });
@@ -481,6 +527,20 @@ export const haijie = {
       await S.line('想回家的工人', '謝謝你。這些是我存的，本來要當船費。你拿去。', 'hk_young');
       S.set('kq1.done'); give(S, { take: 'reply', money: 200 }); give(S, { item: 'mp_m', n: 1 }); S.toast('拿到了星砂 200、中星露 ×1');
     } },
+    // ---- 支線 kq3 礦坑深處：學會岩牆之後才能接
+    { id: 'KQ3a', talk: ['疲憊礦工'], needs: S => S.has('hk.wall') && !asleep(S) && !S.has('kq3.on'), async run(S) {
+      await S.line('疲憊礦工', '你會立牆？……那你說不定進得去。', 'hk_miner');
+      await S.line('疲憊礦工', '中層西邊有個礦坑深處。裡面的燈全熄了，地上還裂了兩道縫，沒人敢進去。', 'hk_miner');
+      await S.line('疲憊礦工', '最裡面有一種會自己發光的晶石。我挖了二十年，就想親手摸一次。……可是我的腰不行了。', 'hk_miner');
+      if (await S.ask('疲憊礦工', '可以幫我採一顆回來嗎？燈用火點得亮，裂縫就靠你的牆。', ['好，我去看看', '現在沒辦法'], 'hk_miner')) return;
+      S.set('kq3.on'); S.toast('支線「礦坑深處」：到中層西邊的礦坑深處採一顆大晶石');
+    } },
+    { id: 'KQ3b', talk: ['疲憊礦工'], needs: S => !asleep(S) && S.has('kq3.on') && !S.has('kq3.done') && bag(S, 'bigcrystal') > 0, async run(S) {
+      await S.line('', '（他用兩隻手捧著晶石，看了很久。晶石的光照在他臉上。）');
+      await S.line('疲憊礦工', '……比我想的還暖。二十年，值了。', 'hk_miner');
+      await S.line('疲憊礦工', '這支杖給你。杖頭那塊是我年輕時挖到的第一顆晶石，一直捨不得賣。', 'hk_miner');
+      S.set('kq3.done'); give(S, { take: 'bigcrystal' }); give(S, { gear: 'w_crystal' }); S.toast('拿到了杖「晶石杖」');
+    } },
     // ---- 支線 kq2 工會長的睡眠〔跨島〕：隔天早上之後才能接；安眠草長在天衡島的西雲上庭（story_tq.js 的 KQ2，天衡島要先解封）
     { id: 'KQ2a', talk: ['工會長'], needs: S => S.has('hk.done') && !S.has('kq2.on'), async run(S) {
       await S.line('工會長', '鐘停了。大家都睡得很好。……只有我睡不著。', 'hk_guild');
@@ -535,7 +595,8 @@ async function teach(S) {
   yanboBusy = false;
   S.toast('學會了 □ 岩牆（殘缺版）');
 }
-haijie.book = S => [   // kq3 礦坑深處還沒做（要先做室內模型）
+haijie.book = S => [
+  S.has('kq3.on') && { name: '礦坑深處', isle: '海羯島', done: S.has('kq3.done'), hint: S.has('kq3.done') ? '已完成' : S.has('kq3.got') ? '把大晶石帶回去給疲憊礦工' : `到中層西邊的礦坑深處：用 △ 點亮礦燈（${lit(S)}／${LAMPS}）、用 □ 搭橋，採最裡面的大晶石` },
   S.has('kq1.on') && { name: '寄往橫甲的信', isle: '海羯島', done: S.has('kq1.done'), hint: S.has('kq1.done') ? '已完成' : bag(S, 'reply') ? '把回信帶回港口，交給想回家的工人' : '把信交給橫甲島宿屋的月娘' },
   S.has('kq2.on') && { name: '工會長的睡眠', isle: '海羯島', done: S.has('kq2.done'), hint: S.has('kq2.done') ? '已完成' : bag(S, 'sleepgrass') >= 3 ? '把安眠草拿回去給工會長' : `到天衡島的西雲上庭採安眠草（${bag(S, 'sleepgrass')}／3）` },
 ].filter(Boolean);
