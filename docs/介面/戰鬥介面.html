@@ -1199,12 +1199,14 @@ function mobTick(dt) {
       }
     } else if (f.st === 'cone') {   // 火蜥蜴噴火：前方扇形，蓄力前半段還會轉向，後半段方向固定
       if (f.stT > 0.4) f.g.rotation.y = face;
-      if (f.stT <= 0) {
-        const F = FOE.far, ang = Math.abs(((face - f.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-        for (let i = 0; i < 26; i++) { const a = f.g.rotation.y + (Math.random() - 0.5) * 0.9, l = 1 + Math.random() * F.max; spark(b.clone().add(V(Math.sin(a) * l, 1, Math.cos(a) * l)), 0xff6a1a, 1.2, 0.5, V(0, 1.5, 0), 0.4); }
-        if (dist < F.max + 0.5 && ang < 0.6) hurtMe(foeDmg(1.2), `被${FOE.name}的火燒到了！`, 0.5);
-        f.g.remove(f.mark); f.mark = null; f.st = 'recover'; f.stT = 0.7;
-      }
+      if (f.stT <= 0) { f.g.remove(f.mark); f.mark = null; f.st = 'blow'; f.stT = 0.45; f.hit = false; }
+    } else if (f.st === 'blow') {   // 2026-12-15：火從嘴巴連續噴出去、飛到扇形尾端（以前是整片隨機冒火星，看起來像紅霧）
+      const F = FOE.far, ry = f.g.rotation.y, ang = Math.abs(((face - ry + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      const mouth = b.clone().add(V(Math.sin(ry) * (FOE.r + 0.2), 0.9, Math.cos(ry) * (FOE.r + 0.2)));
+      for (let i = 0; i < 4; i++) { const a = ry + (Math.random() - 0.5) * 0.7, v = 15 + Math.random() * 4;
+        spark(mouth, [0xffd060, 0xff7a1a, 0xe8401a, 0xc83010][i], 1 + Math.random() * 0.8, F.max / v, V(Math.sin(a) * v, 0.6, Math.cos(a) * v), 0.6, i < 2); }   // 後兩團一般混色：淺色草地上才看得到火
+      if (!f.hit && dist < F.max + 0.5 && ang < 0.6) { f.hit = true; hurtMe(foeDmg(1.2), `被${FOE.name}的火燒到了！`, 0.5); }
+      if (f.stT <= 0) { f.st = 'recover'; f.stT = 0.5; }
     } else if (f.st === 'cwind') {   // 燼甲蟲衝撞的蓄力：前方出現一條長長的記號
       if (f.stT > 0.35) f.g.rotation.y = face;
       if (f.stT <= 0) { f.g.remove(f.mark); f.mark = null; f.st = 'charge'; f.stT = 0.6; f.hit = false; }

@@ -3,17 +3,10 @@
 import { sfxVol } from './settings.js';
 
 // 一個聲音＝幾層同時播。每層：[檔名（多個＝每次隨機挑一個，連打才不會像機關槍）, 音量, 播放速度（>1 比較高比較短）, 延遲秒]
+// 2026-12-15：使用者覺得其他聲音都不搭，只留指定過的兩個。其他名字照樣可以叫 sfx()，只是不出聲
 const SOUNDS = {
-  tap: [[['hit_m1', 'hit_m2', 'hit_m3'], 0.35, 1.5]],                       // 法杖小星星打中：輕、高
-  star3: [[['hit_h2', 'hit_h3'], 0.55, 1.25], [['ding'], 0.25, 1.3, 0.03]],  // 第三下星爆
-  charge: [[['hit_h1', 'hit_h2', 'hit_h3'], 0.9, 0.85]],                     // 蓄力射擊打中：重、低
-  whoosh: [[['swing1', 'swing2', 'swing3'], 0.4, 0.8]],                      // 法術飛出去
-  fire_hit: [[['fire1', 'fire2', 'fire3'], 0.9, 1]],                         // 火球爆開
-  wind: [[['wind1', 'wind2', 'wind3'], 0.8, 1]],                             // 旋風捲一圈
   shield: [[['heal2'], 0.7, 1]],                                             // 護盾（2026-12-15 試聽後固定用 heal2）
-  hurt: [[['hit_m1', 'hit_m2', 'hit_m3'], 0.7, 0.75]],                       // 主角被打到：同一組撞擊聲放慢變悶
   dodge: [[['swing2'], 0.5, 1]],                                             // 完美閃避（2026-12-15 試聽後固定用 swing2）
-  perfect: [[['ding'], 0.5, 1, 0.05]],                                       // 畫得很準：多一聲叮
 };
 export const FILES = [...new Set(Object.values(SOUNDS).flat().flatMap(L => L[0]))];
 
