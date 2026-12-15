@@ -12,6 +12,7 @@ import * as save from './save.js';
 import { pickSlot } from './slots.js';
 import { phrases, typeIn, skipTyping } from './text.js';
 import { textCps, applyStick, VERSION } from './settings.js';
+import './sfx.js';   // 島上開一套聲音，戰鬥頁、背包頁（iframe）借用（見 sfx.js）
 
 // 開場要等的東西：每個模型都記下來，全部載完「開始走」才按得下去（不然會看到主角還是橘色膠囊）
 const pending = [], track = p => (pending.push(p), p);

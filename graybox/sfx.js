@@ -32,9 +32,14 @@ export function play(ctx, bufs, name, t0 = ctx.currentTime, vol = 1) {
 }
 
 let ctx, bufs = {};
+// 2026-12-15：戰鬥頁、背包頁是蓋在島上的 iframe，每場戰鬥都是新的一頁。以前每頁自己開一套聲音：iPhone 要等手指在那一頁放開才出聲、音檔那時才開始抓，
+// 每場開頭幾下沒聲音；丟掉的頁的聲音也不一定收得掉，打多場之後 iPhone 不再給開新的，整場沒聲音。
+// 現在：島上的遊戲頁（最上層）開一套就好，碰一下畫面就解鎖、先把音檔載好；iframe 裡的頁直接借用（同一個網站才借得到，單獨打開的頁自己開）
+const host = () => { try { const t = window.top; return t !== window && t.__sfx ? t.__sfx : null; } catch { return null; } };
 // 手機瀏覽器要等玩家碰過畫面才准出聲，這時才建立並開始抓音檔（不拖慢開場）。
 // 2026-12-15：原本只聽 pointerdown，手機上沒聲音：觸控的「按下」不算解鎖，要「放開」（pointerup／touchend）或 click 才算
 function unlock() {
+  const h = host(); if (h) return h.unlock();   // iframe 裡碰的也算：在同一個觸控事件裡叫上層接回來
   try {
     if (navigator.audioSession) navigator.audioSession.type = 'playback';   // iPhone：開著靜音鍵也出聲（遊戲音效，不是提示音）
     if (!ctx) { ctx = new AudioContext(); load(ctx).then(b => bufs = b); }
@@ -45,9 +50,11 @@ for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) a
 // 2026-12-15：跳去別的 app 再回來，手機會把聲音停掉。回到畫面就試著接回來；接不回來的（iPhone 要等手指碰一下）由上面那排和 sfx 自己補
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx) unlock(); });
 export function sfx(name, vol = 1) {
+  const h = host(); if (h) return h.sfx(name, vol);
   const k = sfxVol(); if (!ctx || k <= 0) return;
   if (ctx.state === 'running') play(ctx, bufs, name, ctx.currentTime, vol * k);
   else ctx.resume().then(() => play(ctx, bufs, name, ctx.currentTime, vol * k), () => {});   // 被停掉的時候：先接回來再播，這一聲不漏
 }
 export const NAMES = Object.keys(SOUNDS);
-export const sfxState = () => ({ ctx: ctx?.state ?? '還沒建立', loaded: Object.keys(bufs).length, total: FILES.length, vol: sfxVol() });   // 音效測試頁用
+export const sfxState = () => host()?.state() ?? ({ ctx: ctx?.state ?? '還沒建立', loaded: Object.keys(bufs).length, total: FILES.length, vol: sfxVol() });   // 音效測試頁用
+if (window.top === window) window.__sfx = { sfx, unlock, state: sfxState };   // 給 iframe 裡的頁借用
