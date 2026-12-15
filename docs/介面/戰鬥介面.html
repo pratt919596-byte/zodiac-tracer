@@ -622,8 +622,8 @@ function walk(dt) {
 // ---------- 狀態 ----------
 const S = {};
 function reset() {
-  for (const o of [...(S.jets ?? []), ...(S.rings ?? []), ...(S.orbs ?? [])]) scene.remove(o.m, o.mark); if (S.wallM) { scene.remove(S.wallM); S.wallM = null; }
-  Object.assign(S, { vx: 0, vz: 0, shells: [], hp: Math.round(BOSS.hp * 0.9), hpMax: BOSS.hp, mp: Math.round(BOSS.mp * 0.8), mpMax: BOSS.mp, boss: BOSS.maxHp, bossMax: BOSS.maxHp, jets: [], rings: [], orbs: [], wall: 0, slamCd: 6, shots: 0, smoked: false, phase: 1, open: false, combo: 0, comboT: 0, counter: 0, slow: 0, holding: false, holdT: 0, shake: 0, chargeDist: 0, backT: 0, heat: 0, st: 'chase', stT: 0, atkCd: 1.5, chargeCd: 4, burn: 0, inv: 0, clone: S.clone ?? false, me: 'self',
+  for (const o of [...(S.jets ?? []), ...(S.rings ?? []), ...(S.orbs ?? []), ...(S.fires ?? [])]) scene.remove(o.m, o.mark); if (S.wallM) { scene.remove(S.wallM); S.wallM = null; }
+  Object.assign(S, { vx: 0, vz: 0, shells: [], hp: Math.round(BOSS.hp * 0.9), hpMax: BOSS.hp, mp: Math.round(BOSS.mp * 0.8), mpMax: BOSS.mp, boss: BOSS.maxHp, bossMax: BOSS.maxHp, jets: [], rings: [], orbs: [], fires: [], last: false, chain: 0, wall: 0, slamCd: 6, shots: 0, smoked: false, phase: 1, open: false, combo: 0, comboT: 0, counter: 0, slow: 0, holding: false, holdT: 0, shake: 0, chargeDist: 0, backT: 0, heat: 0, st: 'chase', stT: 0, atkCd: 1.5, chargeCd: 4, burn: 0, inv: 0, clone: S.clone ?? false, me: 'self',
     cd: { atk: 0, dodge: 0, item: 0 }, gaze: 0, dash: 0, gazeMax: 5, final: false, shield: 0, over: false,
     items: [{ icon: 'hp_s', name: '小回復藥', n: 5, use: () => heal(BOSS.id !== 'chidou' ? 80 : 40) }, { icon: 'mp_s', name: '小星露', n: BOSS.id !== 'chidou' ? 5 : 3, use: () => { S.mp = Math.min(S.mpMax, S.mp + 30); pop('+30 MP', 'heal', me, 4.6); } }, ...BOSS.id === 'chidou' ? [{ icon: 'balm', name: '清涼膏', n: 2, use: () => { S.burn = 0; toast('燒傷解除了'); } }] : []] });
   if (HERO) Object.assign(S, { hp: HERO.hp, hpMax: HERO.maxHp, mp: HERO.mp, mpMax: HERO.maxMp, items: bagItems() });
@@ -835,7 +835,8 @@ function bossTick(dt) {
     if (dist > 5) { const v = 5.5 * fast * dt; b.x += dx / dist * v; b.z += dz / dist * v; if (S.anim !== 'run') { S.anim = 'run'; B.userData.play('run'); } }
     else if (S.anim !== 'idle') { S.anim = 'idle'; B.userData.play('idle'); }
     if (S.chargeCd <= 0 && dist > 7 && !S.stuck) {   // 貼著石柱時不衝（要繞出來才衝）
-      setSt('roar', 1.3, 'roar'); S.anim = ''; toast('「太慢了！太慢了！」', '赤鬥低頭，準備衝鋒', true); }
+      setSt('roar', 1.3, 'roar'); S.anim = ''; S.chain = S.phase === 3 ? 3 : 1;   // 最後一條血：連衝三次（2026-12-15）
+      if (S.chain > 1) toast('「全部燒光！」', '連環衝鋒：連衝三次，衝過的地方會燒起來', true); else toast('「太慢了！太慢了！」', '赤鬥低頭，準備衝鋒', true); }
     else if (dist < 6.5 && S.atkCd <= 0) { setSt('windup', 0.75 / fast, 'attack'); S.anim = ''; }
   } else if (S.st === 'windup') {
     if (S.stT <= 0) {   // 揮拳：前方 120°、7 公尺
@@ -849,12 +850,18 @@ function bossTick(dt) {
     if (S.stT <= 0) { S.chargeDir = V(dx / dist, 0, dz / dist); S.chargeDist = 0; setSt('charge', 1.3, 'charge'); }   // 2026-12-13：衝快一點（22→32 公尺／秒），時間短一點
   } else if (S.st === 'charge') {
     const v = 32 * dt; b.x += S.chargeDir.x * v; b.z += S.chargeDir.z * v; S.chargeDist += v;
+    if (S.chain > 1 || S.chainFire) { S.chainFire = true; const l = S.fires.at(-1); if (!l || Math.hypot(l.x - b.x, l.z - b.z) > 1.6) firePatch(b.x, b.z); }   // 連環衝鋒：衝過的路留一道火
     if (dist < BOSS.r + 1.2 && !S.chargeHit) { S.chargeHit = true; hurtMe(Math.round(24 * 0.35 * rnd()), '被衝鋒撞到了！'); }
     const pil = S.chargeDist > 3 && pillars.find(([x, z, R]) => Math.hypot(b.x - x, b.z - z) < R + 2.1 && (x - b.x) * S.chargeDir.x + (z - b.z) * S.chargeDir.z > 0);   // 衝了一段、柱子在前面才算撞上
-    if (pil) { setSt('stun', 4, 'stun'); burst(b.clone().add(V(0, 3, 0)), 0xffe38a, 26, 2, 12); S.shake = 0.4; toast('咚！撞上石柱，暈眩了！', '破綻：4 秒內傷害 ×1.5', true); S.chargeHit = false; }
-    else if (!roomy(b.x, b.z, 2) || S.stT <= 0) { setSt('recover', 0.8, 'idle'); S.chargeHit = false; }
+    if (pil) { setSt('stun', 4, 'stun'); burst(b.clone().add(V(0, 3, 0)), 0xffe38a, 26, 2, 12); S.shake = 0.4; toast('咚！撞上石柱，暈眩了！', '破綻：4 秒內傷害 ×1.5', true); S.chargeHit = false; S.chain = 0; S.chainFire = false; }
+    else if (!roomy(b.x, b.z, 2) || S.stT <= 0) { S.chargeHit = false; if (--S.chain > 0) { setSt('roar', 0.5, 'roar'); S.anim = ''; } else { setSt('recover', 0.8, 'idle'); S.chainFire = false; } }   // 連環衝鋒：停下來重新瞄準 0.5 秒再衝
   } else if (S.stT <= 0) { S.chargeCd = 5 / fast; S.atkCd = 1; setSt('chase'); S.anim = ''; }   // stun、recover 結束
   keepIn(b, 1.8);   // 赤鬥身體比較大，離牆、看台多留一點
+  for (let i = S.fires.length - 1; i >= 0; i--) {   // 衝鋒留下的火：3 秒後熄；主角走進去（翻滾中不算）就燒傷
+    const f = S.fires[i]; f.t -= dt; f.m.material.opacity = 0.75 * Math.min(1, f.t * 2); if (Math.random() < 0.25) spark(V(f.x + (Math.random() - 0.5) * 2, 0.3, f.z + (Math.random() - 0.5) * 2), 0xff7a2a, 0.7, 0.5, V(0, 3, 0), 0.4);
+    if (f.t <= 0) { scene.remove(f.m); S.fires.splice(i, 1); continue; }
+    if (S.inv <= 0 && !S.over && Math.hypot(p.x - f.x, p.z - f.z) < 1.6) { if (!(S.burn > 0)) toast('踩到火了！', '燒傷：每秒扣血，翻滾可以滅掉'); S.burn = 8; }
+  }
   S.stuck = false;
   if (S.st !== 'charge') for (const [x, z, R] of pillars) {   // 走路時繞過石柱：被擋住就沿著柱子往主角那邊繞
     const ex = b.x - x, ez = b.z - z, d = Math.hypot(ex, ez), m = R + 2;
@@ -865,6 +872,10 @@ function bossTick(dt) {
     }
   }
 }
+function firePatch(x, z) {   // 地上一塊火（赤鬥連環衝鋒，2026-12-15）
+  const m = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20), new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.12, z); scene.add(m); S.fires.push({ m, x, z, t: 3 });
+}
 // ---------- 衡音（2026-12-14）：飄著慢慢靠近，輪流擺「有罪」（一圈風刃往外推）和「無罪」（扇子橫掃前方）；出招後天秤歪一邊＝破綻 2.5 秒。
 // 每隔約 20 秒天秤失衡、蓄 5 秒大招：這時畫螺旋（旋風）把天秤轉回來，她暈眩 4.5 秒；沒轉回來就吃一記很痛的風壓（翻滾躲得掉、護盾擋一半）。
 // shortcut: 兩種姿態的攻擊只有這兩招、天秤歪哪一邊畫面上看不出來（只靠提示字）；數值沒模擬過，試玩後再調。
@@ -872,13 +883,20 @@ function hengyinTick(dt) {
   const b = boss.position, p = me.position, dx = p.x - b.x, dz = p.z - b.z, dist = Math.hypot(dx, dz) || 1e-6, face = Math.atan2(dx, dz);
   const fast = [1, 1, 1.2, 1.4][S.phase], go = n => { if (S.anim !== n) { S.anim = n; B.userData.play(n); } };
   S.stT -= dt; S.atkCd -= dt; S.chargeCd -= dt; S.open = S.st === 'stun' || S.st === 'tilt';
+  if (S.phase === 3) S.chargeCd = Math.min(S.chargeCd, 5);   // 最後一條血：天秤失衡的大招 5 秒一次（2026-12-15）
   if (S.st === 'chase') {
     boss.rotation.y = face;
     if (dist > 7) { const v = 3 * fast * dt; b.x += dx / dist * v; b.z += dz / dist * v; go('walk'); } else go('idle');
     if (S.chargeCd <= 0) { setSt('judge', 5, 'roar'); S.anim = ''; toast('「有罪？無罪？……決定不了！」', '天秤失衡了：畫 ๑ 把天秤轉回來', true); }
+    else if (S.atkCd <= 0 && S.phase === 3) { setSt('both', 1.1 / fast, 'guilty'); S.anim = ''; toast('「有罪！也無罪！」', '風刃圈和扇子一起來：翻滾穿過風刃，離開她的正面', true); }   // 最後一條血：同時判決
     else if (S.atkCd <= 0) { S.guilty = !S.guilty; setSt(S.guilty ? 'guilty' : 'innocent', (S.guilty ? 1.1 : 0.9) / fast, S.guilty ? 'guilty' : 'innocent'); S.anim = ''; toast(S.guilty ? '「有罪！」' : '「無罪……吧？」', S.guilty ? '一圈風刃：翻滾穿過去' : '扇子橫掃：離開她的正面', true); }
-  } else if (S.st === 'guilty') {
+  } else if (S.st === 'guilty' || S.st === 'both') {
     if (S.stT <= 0) {
+      if (S.st === 'both') {   // 同時判決：先扇子橫掃前方，同一下再放一圈風刃
+        const ang = Math.abs(((face - boss.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+        if (dist < 8 && ang < Math.PI * 0.39) hurtMe(Math.round(20 * K * rnd()), '被扇子的風掃到了！');
+        burst(b.clone().add(V(Math.sin(boss.rotation.y) * 3, 1.5, Math.cos(boss.rotation.y) * 3)), 0xbff5dd, 14, 2, 9);
+      }
       const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), new THREE.MeshBasicMaterial({ color: 0xbff5dd, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
       m.rotation.x = -Math.PI / 2; m.position.set(b.x, 0.3, b.z); scene.add(m);
       S.rings.push({ m, r: 2, hit: false }); S.shake = 0.2; setSt('tilt', 2.5, 'idle');
@@ -909,7 +927,7 @@ function hengyinTick(dt) {
 // ---------- 磐督（2026-12-15）：照固定的時間表出招，順序永遠一樣：揮鎚 → 丟石頭 → 推滾石 → 準時休息 3 秒（破綻）。
 // 滾石撞上 □ 岩牆會彈回去砸他（主要的傷害來源，暈 2.5 秒後接著休息）。HP 一半以下「加班」：每一招間隔縮短，休息還是 3 秒。
 // shortcut: 胸口鐘面的指針、牆上的大鐘還不會指現在是哪一招（只靠提示字和上面的狀態字）；兩把鎚子沒掛在手上；數值沒模擬過，試玩後再調。
-const PANDU = [['swing', 0.9, 'attack', '一點鐘：揮鎚', '離開他的正面'], ['throw', 1, 'cast', '兩點鐘：丟石頭', '紅圈是落點，走開'], ['roll', 1.5, 'roar', '三點鐘：推滾石', '畫 □ 立一道岩牆，把滾石彈回去！']];
+const PANDU = [['swing', 0.9, 'attack', '一點鐘：揮鎚', '離開他的正面'], ['throw', 1, 'cast', '兩點鐘：丟石頭', '紅圈是落點，走開'], ['roll', 1.5, 'roar', '三點鐘：推滾石', '畫 □ 立一道岩牆，把滾石彈回去！'], ['rain', 0.8, 'roar', '四點鐘：落石雨', '紅圈一個接一個冒出來，快走開！']];   // 落石雨只在最後一條血（2026-12-15）
 function panduTick(dt) {
   const b = boss.position, p = me.position, dx = p.x - b.x, dz = p.z - b.z, dist = Math.hypot(dx, dz) || 1e-6, face = Math.atan2(dx, dz);
   const fast = S.boss < S.bossMax / 2 ? 1.4 : 1, go = n => { if (S.anim !== n) { S.anim = n; B.userData.play(n); } };
@@ -921,8 +939,8 @@ function panduTick(dt) {
     boss.rotation.y = face;
     if (dist > 6) { const v = 3.2 * fast * dt; b.x += dx / dist * v; b.z += dz / dist * v; go('walk'); } else go('idle');
     if (S.stT <= 0) {
-      const k = (S.shots = (S.shots ?? 0) + 1) % 4;   // 1 揮鎚、2 丟石頭、3 推滾石、0 休息
-      if (!k) { setSt('rest', 3, 'idle'); S.anim = ''; toast('「十二點。準時休息。」', '3 秒破綻：傷害 ×1.5', true); }
+      const k = S.shots = (S.shots ?? 0) + 1;   // 1 揮鎚、2 丟石頭、3 推滾石、（最後一條血：4 落石雨）、再來休息
+      if (k > (S.phase === 3 ? 4 : 3)) { S.shots = 0; setSt('rest', 3, 'idle'); S.anim = ''; toast('「十二點。準時休息。」', '3 秒破綻：傷害 ×1.5', true); }
       else { const [st, t, anim, say, how] = PANDU[k - 1]; setSt(st, t / fast, anim); S.anim = ''; toast(say, how, true); }
     }
   } else if (S.st === 'swing') {
@@ -937,17 +955,24 @@ function panduTick(dt) {
       const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1.3), new THREE.MeshLambertMaterial({ color: 0x7a6a5a })), from = b.clone().add(V(0, 5 * BS, 0)), to = p.clone();
       m.position.copy(from); scene.add(m); S.jets.push({ m, from, to, t: 0, mark: landMark(to, 2.8) }); next();
     }
+  } else if (S.st === 'rain') {
+    if (S.stT <= 0) {   // 落石雨：10 顆從天上掉，紅圈每 0.06 秒冒一個（第一顆對準主角），冒出來 1.1 秒後砸下
+      for (let n = 0; n < 10; n++) { const a = Math.random() * 6.283, d = n ? 2.5 + Math.random() * 8 : 0, to = keepIn(V(p.x + Math.cos(a) * d, 0, p.z + Math.sin(a) * d), 1.5);
+        const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1.3), new THREE.MeshLambertMaterial({ color: 0x7a6a5a })); m.visible = false; scene.add(m); S.jets.push({ m, from: to.clone().add(V(0, 22, 0)), to, t: 0, wait: n * 0.06 }); }
+      S.shake = 0.2; next();
+    }
   } else if (S.st === 'roll') {
     boss.rotation.y = face;
     if (S.stT <= 0) {   // 推滾石：貼著地面直直滾向主角現在的方向
       const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1.7, 1), new THREE.MeshLambertMaterial({ color: 0x8a7458, flatShading: true }));
       m.position.set(b.x + dx / dist * 3.5, 1.7, b.z + dz / dist * 3.5); scene.add(m); S.jets.push({ m, roll: true, dir: V(dx / dist, 0, dz / dist), back: false, passed: false }); S.shake = 0.2; next();
     }
-  } else if (S.stT <= 0) { if (S.st === 'stun') { S.shots = 4; setSt('rest', 3, 'idle'); S.anim = ''; } else next(); }   // 暈完直接接休息（中間不走動，破綻才連得起來）；休息完回到時間表
+  } else if (S.stT <= 0) { if (S.st === 'stun') { S.shots = 0; setSt('rest', 3, 'idle'); S.anim = ''; } else next(); }   // 暈完直接接休息（中間不走動，破綻才連得起來）；休息完回到時間表
   keepIn(b, 2);
   for (let i = S.jets.length - 1; i >= 0; i--) {
     const j = S.jets[i], q = j.m.position, gone = () => { scene.remove(j.m, j.mark); S.jets.splice(i, 1); };
     if (!j.roll) {   // 丟出來的石頭：沿著弧線飛
+      if (j.wait > 0) { if ((j.wait -= dt) > 0) continue; j.mark = landMark(j.to, 2.8); j.m.visible = true; }   // 落石雨：輪到了才冒紅圈
       j.t += dt / 1.1; q.lerpVectors(j.from, j.to, Math.min(1, j.t)); q.y += Math.sin(Math.min(1, j.t) * Math.PI) * 5;
       if (j.t >= 1) { burst(j.to, COLOR.wall, 16, 1.8, 8); S.shake = 0.2; if (Math.hypot(p.x - j.to.x, p.z - j.to.z) < 2.8) hurtMe(S.inv > 0 ? 0 : Math.round(20 * K * rnd()), '被石頭砸到了！'); gone(); }
       continue;
@@ -982,7 +1007,7 @@ function shishouTick(dt) {
     boss.rotation.y = face;
     if (dist > 6) { const v = 3.2 * fast * dt; b.x += dx / dist * v; b.z += dz / dist * v; }
     if (S.phase >= 2 && S.slamCd <= 0) { setSt('slam', 1.1); toast('汐守用鉗子拍地……', '漲潮！翻滾穿過水浪，或用護盾擋', true); }
-    else if (S.chargeCd <= 0) { setSt('aim', 1.4 / fast); S.shots = S.phase === 3 ? 2 : 1; toast('「外面太危險了！」', `舉起大鉗子：畫 ○ 護盾把水砲彈回去${S.shots > 1 ? '（兩發！）' : ''}`, true); }
+    else if (S.chargeCd <= 0) { setSt('aim', 1.4 / fast); S.shots = S.phase === 3 ? 4 : 1; toast('「外面太危險了！」', `舉起大鉗子：畫 ○ 護盾把水砲彈回去${S.shots > 1 ? '（四發！）' : ''}`, true); }   // 最後一條血四發（2026-12-15）
     else if (dist < 6.5 && S.atkCd <= 0) setSt('windup', 0.85 / fast);
   } else if (S.st === 'windup') {
     if (S.stT <= 0) {   // 大鉗子夾：前方 120°、7 公尺
@@ -1002,7 +1027,8 @@ function shishouTick(dt) {
     if (S.stT <= 0) {
       const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), new THREE.MeshBasicMaterial({ color: 0x6fd0ff, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
       m.rotation.x = -Math.PI / 2; m.position.set(b.x, 0.3, b.z); scene.add(m);
-      S.rings.push({ m, r: 2.5, hit: false }); S.slamCd = 11 / fast; S.shake = 0.3; setSt('recover', 0.8);
+      S.rings.push({ m, r: 2.5, hit: false }); if (S.phase === 3) { const m2 = m.clone(); m2.material = m.material.clone(); scene.add(m2); S.rings.push({ m: m2, r: 2.5 - 9 * 0.8, hit: false }); }   // 大漲潮：第二圈晚 0.8 秒
+      S.slamCd = 11 / fast; S.shake = 0.3; setSt('recover', 0.8);
     }
   } else if (S.stT <= 0) { S.atkCd = 1; setSt('chase'); }   // stun、recover 結束
   keepIn(b, 1.8);
@@ -1025,7 +1051,7 @@ function shishouTick(dt) {
     spark(q, 0x6fc8ff, 1.2, 0.3, V(), 0.6);
   }
   for (let i = S.rings.length - 1; i >= 0; i--) {   // 漲潮：一圈水浪往外推
-    const w = S.rings[i]; w.r += 9 * dt; w.m.scale.setScalar(w.r); w.m.material.opacity = 0.6 * (1 - w.r / 22);
+    const w = S.rings[i]; w.r += 9 * dt; w.m.scale.setScalar(Math.max(0.01, w.r)); w.m.visible = w.r > 0; w.m.material.opacity = 0.6 * (1 - w.r / 22);
     const d = Math.hypot(p.x - w.m.position.x, p.z - w.m.position.z);
     if (!w.hit && Math.abs(d - w.r) < 0.9) { w.hit = true; if (S.inv > 0) hurtMe(0, ''); else if (S.shield > 0) toast('護盾擋住了水浪'); else hurtMe(Math.round(16 * K * rnd()), '被水浪沖到了！'); }
     if (w.r > 22) { scene.remove(w.m); S.rings.splice(i, 1); }
@@ -1297,7 +1323,8 @@ function tick(dt, draw = true) {   // draw=false：模擬用，不畫圖
   S.comboT -= dt; S.counter = Math.max(0, S.counter - dt); S.slow = Math.max(0, S.slow - dt); $('slowfx').style.opacity = S.slow > 0 ? 1 : 0;
   S.inv = Math.max(0, S.inv - dt); S.shield = Math.max(0, S.shield - dt); S.shaky = Math.max(0, (S.shaky ?? 0) - dt);
   if (S.burn > 0) { S.burn = Math.max(0, S.burn - dt); S.hp = Math.max(1, S.hp - S.hpMax * 0.01 * dt); }
-  const f = S.boss / S.bossMax * 100; S.phase = f > 60 ? 1 : f > 25 ? 2 : 3;   // 階段在這裡算（模擬時不畫圖也要更新）
+  const f = S.boss / S.bossMax * 100; S.phase = f > 60 ? 1 : f > 25 ? 2 : 3;
+  if (!MOB && S.phase === 3 && !S.last && S.boss > 0) { S.last = true; toast(`${BOSS.name}認真起來了！`, { chidou: '會連環衝鋒，留下的火會燒傷', shishou: '水砲四發、漲潮兩圈', hengyin: '有罪無罪一起來，天秤 5 秒就失衡', pandu: '時間表多了四點鐘：落石雨' }[BOSS.id] ?? '', true); }   // 最後一條血換招（2026-12-15）   // 階段在這裡算（模擬時不畫圖也要更新）
   bossTick(S.slow > 0 ? dt * 0.3 : dt); walk(dt); fx(dt); if (draw) { render(); renderer.render(scene, camera); }   // 完美閃避後 1 秒，赤鬥變成 0.3 倍速
 }
 
