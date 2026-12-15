@@ -345,6 +345,15 @@ export const hengjia = {
       await S.line('潮伯', '星術師？……你去問問鎮上的人吧。我現在……什麼都想不了。', 'chaobo');
       S.set('hj.chief');
     } },
+    // 海羯島支線 kq1「寄往橫甲的信」（2026-12-15，graybox/story_hk.js）：背包裡有信，月娘收下、寫回信。回信寫什麼看這時候潮水回來了沒（kq1.warm）
+    { id: 'KQ1', once: false, talk: ['月娘'], needs: S => (S.g.stats?.bag?.letter ?? 0) > 0, async run(S) {
+      await S.line('月娘', '信？……這個字，是我家那孩子的。', 'yueniang');
+      await S.line('', '（她把信貼在胸口，過了一會兒才拆開。看完，摺好，收進圍裙的口袋。）');
+      await S.line('月娘', '他說他很好，只是很忙。……每天晚上我看月亮，其實是在看海的那一邊。', 'yueniang');
+      const warm = S.has('hj.sealed'); if (warm) S.set('kq1.warm');
+      await S.line('月娘', warm ? '幫我帶一句話回去：潮水回來了，回來吃飯。' : '幫我帶一句話回去：潮水沒回來，你先別回來。……就說媽媽很好。', 'yueniang');
+      give(S, { item: 'reply', n: 1, take: 'letter' }); S.toast('拿到了月娘的回信');
+    } },
     { id: 'H04', after: true, talk: ['拾貝少女', '漁夫老鹹', '月娘'], needs: S => S.has('hj.chief') && !S.has('hj.heard') && !S.has('hj.kepo'), async run(S) {
       await S.line('', '（星術師？鎮上的人都說：去問住在海螺屋的殼婆。）');
       S.set('hj.heard');

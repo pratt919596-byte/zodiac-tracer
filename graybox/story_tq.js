@@ -47,6 +47,9 @@ function give(S, what) {
   S.g.saveStats();
 }
 // 第四段（2026-12-14）支線。tq1 叔叔的衣服：解封後東、西雲上庭各 2 件；tq2 風車少年：三座小風車各畫一次 ๑；tq3 東西派的和解：買成對的雲莓糕、兩派各送一盒
+// 海羯島支線 kq2「工會長的睡眠」（2026-12-15，graybox/story_hk.js）：天衡島解封後，西雲上庭長出 3 株安眠草
+const GRASS = [[105, 255], [152, 240], [200, 268]], hkFlag = f => { try { return JSON.parse(localStorage.getItem('story:海羯島') ?? '[]').includes(f); } catch { return false; } };
+const grassOn = S => S.has('tq.sealed') && hkFlag('kq2.on') && !hkFlag('kq2.done');
 const CLOTHES = [[138, 300, '上衣'], [176, 278, '左腳的襪子'], [762, 300, '褲子'], [724, 278, '右腳的襪子']];
 const MILLS = [[300, 705], [600, 705], [450, 960]];
 const count = (S, pre, n) => Array.from({ length: n }, (_, i) => S.has(`${pre}${i}`)).filter(Boolean).length;
@@ -224,6 +227,7 @@ export const tianheng = {
     }
     revive(S);
     for (const a of S.g.actors) if (a.kind === 'merchant') a.h.visible = !S.has('tq.sealed');   // 解封後流浪商人收攤走了（2026-12-14，跟橫甲島一樣）；推車在 天衡島.html 的 until
+    if (!S.g.room) GRASS.forEach((c, i) => showGlint(S, `kq2g${i}`, c, grassOn(S) && !S.has(`kq2.g${i}`), 0xb8f0a0));
     if (!S.g.room) CLOTHES.forEach((c, i) => showGlint(S, `tqc${i}`, c, S.has('tq1.on') && !S.has('tq1.done') && !S.has(`tq1.c${i}`), 0xfff2c0));
     const R = S.g.room;
     if (R?.data.gate) towerTick(S, R, dt);
@@ -301,6 +305,12 @@ export const tianheng = {
         await S.line('', '（風亂成一團，小風車全部彈回原本的樣子。天秤後面有東西被吵醒了！）');
         if (!await S.fight('守塔的怪', 'tq_guard', { mob: WAVES[0][0], with: WAVES[0][1], bg: 'tower' })) return towerOut(S);
       }
+    } },
+    { label: '採下來', when: S => !S.g.room && grassOn(S) && GRASS.some((c, i) => !S.has(`kq2.g${i}`) && S.dist(c) < 6), async run(S) {
+      const i = GRASS.findIndex((c, i) => !S.has(`kq2.g${i}`) && S.dist(c) < 6);
+      S.set(`kq2.g${i}`); give(S, { item: 'sleepgrass', n: 1 });
+      await S.line('', '（雲縫裡長著一株軟軟的草，聞起來像曬過的棉被。{你/妳}打了一個呵欠。）');
+      S.toast(`採到安眠草（${count(S, 'kq2.g', 3)}／3）`);
     } },
     { label: '撿起來', when: S => !S.g.room && S.has('tq1.on') && !S.has('tq1.done') && CLOTHES.some((c, i) => !S.has(`tq1.c${i}`) && S.dist(c) < 7), async run(S) {   // tq1（衣服掛在樹叢上，樹叢會擋路，範圍放大）
       const i = CLOTHES.findIndex((c, i) => !S.has(`tq1.c${i}`) && S.dist(c) < 7);

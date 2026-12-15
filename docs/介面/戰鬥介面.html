@@ -645,7 +645,7 @@ function render() {
   $('bbar').querySelector('i').style.background = MOB ? LAYER[2] : LAYER[S.phase - 1]; $('bbar').style.background = MOB ? '#0000' : LAYER[S.phase] ?? '#0000';   // 一般的怪：一條血（全部加起來）
   if (MOB) { const n = foes.filter(f => !f.dead).length, t = GANG ? `${FOE0.name}一夥 ×${n}` : `${FOE0.name}${NFOE > 1 ? ` ×${n}` : ''}`; if (bossName.textContent !== t) bossName.textContent = t; }
 
-  $('state').textContent = S.final ? '星座浮現' : S.open ? (BOSS.id === 'shishou' ? '殼打開了！' : S.st === 'rest' ? '準時休息：破綻！' : '破綻！暈眩中') : S.st === 'roll' ? '滾石！畫 □' : S.st === 'charge' || S.st === 'roar' ? '衝鋒！' : S.st === 'guard' ? '格擋中' : S.st === 'aim' ? '水砲！' : S.st === 'slam' ? '漲潮！' : ''; $('state').className = S.open || S.final ? 'open' : ''; $('state').hidden = !$('state').textContent;
+  $('state').textContent = S.final ? '星座浮現' : S.shaky > 0 ? `手抖 ${Math.ceil(S.shaky)}` : S.open ? (BOSS.id === 'shishou' ? '殼打開了！' : S.st === 'rest' ? '準時休息：破綻！' : '破綻！暈眩中') : S.st === 'roll' ? '滾石！畫 □' : S.st === 'charge' || S.st === 'roar' ? '衝鋒！' : S.st === 'guard' ? '格擋中' : S.st === 'aim' ? '水砲！' : S.st === 'slam' ? '漲潮！' : ''; $('state').className = S.open || S.final ? 'open' : ''; $('state').hidden = !$('state').textContent;
   $('status').innerHTML = (S.burn > 0 ? `<span class="st"><img class="ic" src="../../models/icons/st_burn.png" alt="">燒傷 ${Math.ceil(S.burn)}</span>` : '') + (S.shield > 0 ? `<span class="st"><img class="ic" src="../../models/icons/st_shield.png" alt="">護盾 ${Math.ceil(S.shield)}</span>` : '');
   $('face').classList.toggle('clone', S.me === 'clone'); $('swap').hidden = !S.clone;
   for (const k of ['atk', 'dodge']) $(k).querySelector('.cd').style.setProperty('--p', `${S.cd[k] / { atk: 0.4, dodge: 0.6 }[k] * 100}%`);
@@ -730,11 +730,14 @@ function enterGaze(final = false) {
   $('target').textContent = final ? BOSS.mark : '';
   const r = ink.getBoundingClientRect(); ink.width = r.width * devicePixelRatio; ink.height = r.height * devicePixelRatio; g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
 }
+// 提神飲料的手抖：每一點亂晃 ±34 像素。2026-12-15 用辨識器實測（符號畫 220 像素寬，各 200 次）：△、○ 的成功率約 45～55%，๑ 約 25～45%，□ 約 70～90%；畫大到 330 像素就回到九成以上
+const SHAKY = 34;
 function exitGaze() { app.classList.remove('gazing'); g.clearRect(0, 0, ink.width, ink.height); pts = []; }
 ink.addEventListener('pointerdown', e => { drawing = true; pts = [{ x: e.offsetX, y: e.offsetY }]; g.clearRect(0, 0, ink.width, ink.height); ink.setPointerCapture(e.pointerId); });
 ink.addEventListener('pointermove', e => {
   if (!drawing) return; const J = MOB ? Math.max(0, ...foes.filter(f => !f.dead && f.st !== 'dizzy').map(f => f.F.jitter ?? 0)) : 0;   // 風鈴妖在場：手會震，線抖幾像素
-  const p = { x: e.offsetX + (Math.random() - 0.5) * 2 * J, y: e.offsetY + (Math.random() - 0.5) * 2 * J }, q = pts.at(-1); pts.push(p);
+  const K2 = J + (S.shaky > 0 ? SHAKY : 0);   // 提神飲料：手抖 10 秒
+  const p = { x: e.offsetX + (Math.random() - 0.5) * 2 * K2, y: e.offsetY + (Math.random() - 0.5) * 2 * K2 }, q = pts.at(-1); pts.push(p);
   g.lineCap = 'round'; g.globalCompositeOperation = 'lighter';   // 外面一圈金色光暈、中間白色的芯，越畫越亮
   for (const [w, c, blur] of [[22, 'rgba(255,190,60,0.35)', 40], [11, 'rgba(255,230,140,0.8)', 24], [4, '#fff', 12]]) {
     g.strokeStyle = c; g.lineWidth = w; g.shadowColor = '#ffd24a'; g.shadowBlur = blur;
@@ -1232,11 +1235,11 @@ function winMobs() { if (S.over) return; S.over = true; exitGaze(); H?.userData.
 // 道具欄：遊戲裡用背包的快捷欄（最多 3 格），數量是背包裡的；用掉的打完寫回去
 // 能回 HP、MP 的道具都要列在這裡，才放得進戰鬥的快捷欄（2026-12-14 補中星露、母親做的便當；以後新的回復道具照加）
 const USE = { hp_s: () => heal(80), hp_m: () => heal(200), mp_s: () => { S.mp = Math.min(S.mpMax, S.mp + 30); pop('+30 MP', 'heal', me, 4.6); },
-  mp_m: () => { S.mp = Math.min(S.mpMax, S.mp + 100); pop('+100 MP', 'heal', me, 4.6); }, bento: () => { heal(S.hpMax); S.mp = S.mpMax; pop('MP 全滿', 'heal', me, 5.4); }, balm: () => { S.burn = 0; toast('燒傷解除了'); } };
-const ITEM_NAME = { hp_s: '小回復藥', hp_m: '回復藥', mp_s: '小星露', mp_m: '中星露', bento: '母親做的便當', balm: '清涼膏' };
+  mp_m: () => { S.mp = Math.min(S.mpMax, S.mp + 100); pop('+100 MP', 'heal', me, 4.6); }, drink: () => { S.mp = Math.min(S.mpMax, S.mp + 60); S.shaky = 10; pop('+60 MP', 'heal', me, 4.6); toast('手開始抖了……', '10 秒內描星的線會亂晃：畫大一點、慢一點', true); }, bento: () => { heal(S.hpMax); S.mp = S.mpMax; pop('MP 全滿', 'heal', me, 5.4); }, balm: () => { S.burn = 0; toast('燒傷解除了'); } };
+const ITEM_NAME = { drink: '提神飲料', hp_s: '小回復藥', hp_m: '回復藥', mp_s: '小星露', mp_m: '中星露', bento: '母親做的便當', balm: '清涼膏' };
 function bagItems() {
   const ks = [...new Set([...(HERO.quick ?? []).filter(Boolean), 'hp_s', 'mp_s'])].filter(k => USE[k]).slice(0, 3);
-  return ks.map(k => ({ icon: k === 'bento' ? 'q_bento' : k, key: k, name: ITEM_NAME[k], n: HERO.bag?.[k] ?? 0, use: USE[k] }));
+  return ks.map(k => ({ icon: k === 'bento' ? 'q_bento' : k === 'drink' ? 'mp_s' : k, key: k, name: ITEM_NAME[k], n: HERO.bag?.[k] ?? 0, use: USE[k] }));
 }
 const need = lv => Math.round(20 * lv ** 1.5);   // 升級要的經驗（系統設計 §2）
 console.assert(need(10) === 632, 'Lv10→11 約 630');
@@ -1287,7 +1290,7 @@ function tick(dt, draw = true) {   // draw=false：模擬用，不畫圖
     if (S.left <= 0) lose('時間到了！');
   }
   S.comboT -= dt; S.counter = Math.max(0, S.counter - dt); S.slow = Math.max(0, S.slow - dt); $('slowfx').style.opacity = S.slow > 0 ? 1 : 0;
-  S.inv = Math.max(0, S.inv - dt); S.shield = Math.max(0, S.shield - dt);
+  S.inv = Math.max(0, S.inv - dt); S.shield = Math.max(0, S.shield - dt); S.shaky = Math.max(0, (S.shaky ?? 0) - dt);
   if (S.burn > 0) { S.burn = Math.max(0, S.burn - dt); S.hp = Math.max(1, S.hp - S.hpMax * 0.01 * dt); }
   const f = S.boss / S.bossMax * 100; S.phase = f > 60 ? 1 : f > 25 ? 2 : 3;   // 階段在這裡算（模擬時不畫圖也要更新）
   bossTick(S.slow > 0 ? dt * 0.3 : dt); walk(dt); fx(dt); if (draw) { render(); renderer.render(scene, camera); }   // 完美閃避後 1 秒，赤鬥變成 0.3 倍速

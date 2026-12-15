@@ -12,11 +12,16 @@ const play = (h, n) => { try { h?.userData.play(n); } catch { /* 這個模型沒
 const inRoom = (S, m) => S.g.room?.model === m;
 const otherIsle = (isle, flag) => { try { return JSON.parse(localStorage.getItem(`story:${isle}`) ?? '[]').includes(flag); } catch { return false; } };
 const lose = async (S, at, text) => { await S.black(true); S.teleport(at); await S.black(false); S.toast(text); };
+const asleep = S => S.has('hk.bell') && !S.has('hk.done');   // C 階段：鐘停了，全島的人倒頭就睡（到隔天早上）
+const AWAKE = ['小鎬', '夜燈', '鐵砧', '流浪商人', '岩伯', '磐督'];   // 這幾位不睡：喝太多提神飲料、等客人、趴著還在敲、不是島上的人、聽不到鐘
+const bag = (S, k) => S.g.stats?.bag?.[k] ?? 0;
 const night = S => S.has('hk.night') && !S.has('hk.star');
 function give(S, what) {
   const st = S.g.stats;
   if (what.item) st.bag[what.item] = Math.min(9, (st.bag[what.item] ?? 0) + (what.n ?? 1));
   if (what.gear && !st.gear.includes(what.gear) && !(st.eq.acc ?? []).includes(what.gear)) st.gear.push(what.gear);
+  if (what.take) delete st.bag[what.take];
+  if (what.money) st.money = (st.money ?? 0) + what.money;
   S.g.saveStats();
 }
 
@@ -140,6 +145,8 @@ export const haijie = {
   setup(S) { quarrySetup(S); if (night(S)) S.g.sky.set('night'); },
   each(S, dt) {
     revive(S); bell(S, dt);
+    // 居民睡著（2026-12-15）：C 階段躺在地上。shortcut: 模型沒有「坐著睡」的動作，先把整個人放平；要坐著睡得回 Blender 加動作
+    for (const a of [...S.g.actors, ...(S.g.room?.actors ?? [])]) if (a.talk?.C && !AWAKE.includes(a.name)) { const z = asleep(S) ? -Math.PI / 2 : 0; if (a.h.rotation.x !== z) { a.h.rotation.x = z; a.h.children.forEach(c => c.position.z = z ? 0.35 : 0); } }   // 放平之後，模型自己的 z 是世界的上面：墊高一點才不會陷進地裡
     const R = S.g.room, P = S.g.player.position, k = S.g.CHAR / 2.4;
     if (carry !== null) stones[carry].position.set(P.x, P.y + 3.3 * k, P.z);
     if (R?.model === 'hk_clocktower_int') towerTick(S, R, dt);
@@ -458,6 +465,35 @@ export const haijie = {
       if (!S.skipping) await S.g.openSheet('../docs/介面/星圖手冊.html#play=k20', { noClose: true });   // K20：手冊自己翻開，海羯座亮起來
       S.set('hk.done');
     } },
+    // ---- 支線 kq1 寄往橫甲的信〔跨島〕：信交給橫甲島宿屋的月娘（story_hj.js 的 KQ1），回信帶回來
+    { id: 'KQ1a', talk: ['想回家的工人'], needs: S => !asleep(S) && !S.has('kq1.on'), async run(S) {
+      await S.line('想回家的工人', '你是坐船來的？……那你也可以坐船去橫甲島吧。', 'hk_young');
+      await S.line('想回家的工人', '我寫了一封信，寫了三個月，一直沒有時間寄。船每天都開，可是我每天都在上工。', 'hk_young');
+      if (await S.ask('想回家的工人', '可以幫我帶給我媽媽嗎？她在橫甲島開宿屋，叫月娘。', ['好，我幫你帶', '現在沒辦法'], 'hk_young')) return;
+      await S.line('', '（信封被汗水和石粉弄得皺皺的，上面的字寫得很用力。）');
+      S.set('kq1.on'); give(S, { item: 'letter', n: 1 }); S.toast('支線「寄往橫甲的信」：把信交給橫甲島宿屋的月娘');
+    } },
+    { id: 'KQ1b', talk: ['想回家的工人'], needs: S => !asleep(S) && S.has('kq1.on') && !S.has('kq1.done') && bag(S, 'reply') > 0, async run(S) {
+      const warm = otherIsle('橫甲島', 'kq1.warm');
+      await S.line('', '（他接過回信，手在抖。看了很久。）');
+      await S.line('', warm ? '（信上只有一行字：「潮水回來了，回來吃飯。」）' : '（信上只有一行字：「潮水沒回來，你先別回來。媽媽很好。」）');
+      await S.line('想回家的工人', warm ? '……她還是只寫一行。……我這個月做完就回去。' : '……她每次都說很好。……等潮水回來，我一定回去。', 'hk_young');
+      await S.line('想回家的工人', '謝謝你。這些是我存的，本來要當船費。你拿去。', 'hk_young');
+      S.set('kq1.done'); give(S, { take: 'reply', money: 200 }); give(S, { item: 'mp_m', n: 1 }); S.toast('拿到了星砂 200、中星露 ×1');
+    } },
+    // ---- 支線 kq2 工會長的睡眠〔跨島〕：隔天早上之後才能接；安眠草長在天衡島的西雲上庭（story_tq.js 的 KQ2，天衡島要先解封）
+    { id: 'KQ2a', talk: ['工會長'], needs: S => S.has('hk.done') && !S.has('kq2.on'), async run(S) {
+      await S.line('工會長', '鐘停了。大家都睡得很好。……只有我睡不著。', 'hk_guild');
+      await S.line('工會長', '站著睡了這麼多年，躺下來反而不會睡了。一閉眼就在等鐘響。', 'hk_guild');
+      await S.line('工會長', '聽說天衡島的西雲上庭長著一種安眠草。風回來之後才長得出來。可以幫我採 3 株嗎？', 'hk_guild');
+      S.set('kq2.on'); S.toast('支線「工會長的睡眠」：到天衡島的西雲上庭採 3 株安眠草');
+    } },
+    { id: 'KQ2b', talk: ['工會長'], needs: S => S.has('kq2.on') && !S.has('kq2.done') && bag(S, 'sleepgrass') >= 3, async run(S) {
+      await S.line('工會長', '這就是安眠草？聞起來像……曬過的棉被……', 'hk_guild');
+      await S.line('', '（他話還沒說完，就站著睡著了。這次鼻子沒有冒泡泡。）');
+      await S.line('', '（桌上放著三瓶中星露，壓著一張字條：「給幫忙的人。我睡醒再道謝。」）');
+      S.set('kq2.done'); give(S, { take: 'sleepgrass' }); give(S, { item: 'mp_m', n: 3 }); S.toast('拿到了中星露 ×3');
+    } },
     { id: 'FIELD', once: false, when: S => performance.now() > calmUntil && !!(S.foe = nearMob(S)), run: S => fieldFight(S, S.foe) },
   ],
 };
@@ -499,4 +535,7 @@ async function teach(S) {
   yanboBusy = false;
   S.toast('學會了 □ 岩牆（殘缺版）');
 }
-haijie.book = () => [];   // 支線還沒做
+haijie.book = S => [   // kq3 礦坑深處還沒做（要先做室內模型）
+  S.has('kq1.on') && { name: '寄往橫甲的信', isle: '海羯島', done: S.has('kq1.done'), hint: S.has('kq1.done') ? '已完成' : bag(S, 'reply') ? '把回信帶回港口，交給想回家的工人' : '把信交給橫甲島宿屋的月娘' },
+  S.has('kq2.on') && { name: '工會長的睡眠', isle: '海羯島', done: S.has('kq2.done'), hint: S.has('kq2.done') ? '已完成' : bag(S, 'sleepgrass') >= 3 ? '把安眠草拿回去給工會長' : `到天衡島的西雲上庭採安眠草（${bag(S, 'sleepgrass')}／3）` },
+].filter(Boolean);

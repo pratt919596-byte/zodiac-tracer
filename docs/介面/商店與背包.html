@@ -174,6 +174,12 @@ const ITEMS = {
   card_guanyu: { name: '魔關羽', fx: 'SSR 鑽石閃卡・收藏用。點兩下看卡片', icon: 'card_guanyu', story: true, card: { art: 'card_guanyu', atk: 8888888, def: 6666666 } },   // 兌換代碼 VIP888（graybox/codes.js），沒有其他功能
   bottle: { name: '孩子的漂流瓶', fx: '劇情道具：裡面捲著一張紙條。要交給等孩子回來的母親', icon: 'q_bottle', emoji: '🍾', story: true },
   mp_m: { name: '中星露', fx: 'MP +100', price: 120, icon: 'mp_m', use: s => (s.mp = Math.min(s.maxMp, s.mp + 100)) },   // 2026-12-14：照系統設計（以前是 +80、90 星砂）
+  // 海羯島（2026-12-15）：小鎬的提神飲料、三條支線的東西。shortcut: 圖示還沒畫（美術提示詞 19.17），先借現有的圖
+  drink: { name: '提神飲料', fx: 'MP +60。但接下來 10 秒手會抖，描星的線會亂晃', price: 49, icon: 'mp_s', use: s => (s.mp = Math.min(s.maxMp, s.mp + 60)) },
+  letter: { name: '寄往橫甲的信', fx: '劇情道具：年輕工人寫給家裡的信。要交給橫甲島宿屋的月娘', icon: 'q_tag', story: true },
+  reply: { name: '月娘的回信', fx: '劇情道具：月娘的回信。帶回海羯島港口，交給想回家的年輕工人', icon: 'q_tag', story: true },
+  sleepgrass: { name: '安眠草', fx: '劇情道具：天衡島西雲上庭的草，聞了會想睡。湊齊 3 株交給海羯島的工會長', icon: 'herb', story: true },
+  bigcrystal: { name: '大晶石', fx: '劇情道具：礦坑深處採到的晶石，在黑暗裡自己發光。要交給疲憊礦工', icon: 'q_shell', story: true },
   bento: { name: '母親做的便當', fx: 'HP、MP 全回復', icon: 'q_bento', story: true, use: s => { s.hp = s.maxHp; s.mp = s.maxMp; } },
   member: { name: '貝貝的會員卡', fx: '帶著它，橫甲島的道具店全部打 9 折', icon: 'q_member', story: true },   // 支線 hq1 的獎勵（graybox/story_hj.js）；圖示見美術提示詞 20 介面圖示
   // 橫甲島：撿來給殼婆看的貝殼（graybox/story_hj.js 的 SHELLS，2026-12-14）；給她看過就交出去。圖示各一張（美術提示詞 19.15）
@@ -205,7 +211,14 @@ const GEAR = {
   s_wind: { icon: 's_wind', kind: 'shoes', name: '風之鞋', emoji: '👟', st: { 速度: 10 }, note: '天衡島支線「風車少年」的獎勵・不能賣' },
   a_balance: { icon: 'a_balance', kind: 'acc', name: '平衡耳環', emoji: '⚖️', st: {}, extra: '攻擊 +4%、防禦 +4%', note: '天衡島支線「東西派的和解」的獎勵・不能賣' },
   a_twin: { icon: 'a_twin', kind: 'acc', name: '雙羽胸針', emoji: '🪶', st: {}, extra: '風屬性抗性 +30%', note: '天衡島雙頭鷹掉落・不能賣' },
-  a_lamp: { icon: 'a_lamp', kind: 'acc', name: '礦燈墜飾', st: {}, extra: '土屬性抗性 +30%', note: '海羯島礦車魔像掉落・不能賣' },   // 圖示還沒生
+  // 海羯島鐵砧工坊（2026-12-15，事件表第 6 節；數值照橫甲 → 天衡的級距再往上一級，價格比天衡島貴 15%）、支線獎勵。shortcut: 圖示和杖的模型還沒做，先借天衡島的
+  w_stone: { icon: 'w_twin', kind: 'weapon', name: '石紋杖', st: { 攻擊: 15, 魔攻: 22 }, price: 710 },
+  w_hammer: { icon: 'w_twin', kind: 'weapon', name: '鐵鎚杖', st: { 攻擊: 24, 魔攻: 14 }, price: 760 },   // 敲人比較痛：攻擊高、魔攻低
+  r_dust: { icon: 'r_cloud', kind: 'robe', name: '石粉袍', st: { HP: 50, 防禦: 15 }, price: 550 },
+  r_rock: { icon: 'r_cloud', kind: 'robe', name: '厚岩袍', st: { HP: 50, 防禦: 21, 速度: -5 }, price: 690 },
+  s_miner: { icon: 's_cloud', kind: 'shoes', name: '礦工靴', st: { 速度: 9 }, price: 315 },   // shortcut: 「不會被軌道火花燙到」還沒有這個機關，先不寫
+  w_crystal: { icon: 'w_gale', kind: 'weapon', name: '晶石杖', st: { 攻擊: 15, 魔攻: 22 }, extra: '土屬性傷害 +15%', note: '海羯島支線「礦坑深處」的獎勵・不能賣' },
+  a_lamp: { icon: 'a_lamp', kind: 'acc', name: '礦燈墜飾', st: {}, extra: '土屬性抗性 +30%', note: '海羯島礦車魔像掉落・不能賣' },
   a3: { icon: 'a_medal', kind: 'acc', name: '老兵勳章', emoji: '🎖️', st: {}, extra: '防禦 +5%', note: '焰角島支線獎勵・不能賣' },
   w3: { icon: 'w_ember', kind: 'weapon', name: '急火杖', emoji: '🪄', st: { 攻擊: 6, 魔攻: 10 }, extra: '施法時間變慢 10%', note: '焰角島支線獎勵・不能賣' },
 };
@@ -444,7 +457,7 @@ function dollLoop() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && doll.cv?.isConnected) dollLoop(); });
 const eqCell = (k, id, i) => `<div class="eq ${id ? 'on' : ''} ${sel === `slot:${k}:${i ?? ''}` ? 'sel' : ''}" data-slot="slot:${k}:${i ?? ''}"><small>${KIND[k]}${i != null ? i + 1 : ''}</small><b>${id ? `${icon(GEAR[id])} ${GEAR[id].name}` : '—'}</b></div>`;
-const gearFx = g => `${KIND[g.kind]}・${Object.entries(g.st).map(([k, v]) => `${k} +${v}`).join('、')}${g.extra ? `${Object.keys(g.st).length ? '、' : ''}${g.extra}` : ''}`;
+const gearFx = g => `${KIND[g.kind]}・${Object.entries(g.st).map(([k, v]) => `${k} ${v < 0 ? '−' : '+'}${Math.abs(v)}`).join('、')}${g.extra ? `${Object.keys(g.st).length ? '、' : ''}${g.extra}` : ''}`;
 const gearRow = id => { const g = GEAR[id]; return `<div class="row ${sel === id ? 'sel' : ''}" data-id="${id}"><div class="it">${icon(g)}</div><div class="nm">${g.name}<small>${gearFx(g)}</small></div></div>`; };
 const ware = (id, p) => {   // 貨架上的一格：圖、名字、效果、價格牌
   const it = ITEMS[id] ?? GEAR[id], have = S.bag[id];
@@ -660,6 +673,28 @@ if (GH.get('isle') === 'tq') {   // 天衡島（2026-12-14）：對稱屋一次�
     any: n => `${n}。秤過了。`,
     bought: ['拿好。左右手換著拿，才不會歪一邊。', '謝謝。'], sold: ['嗯……秤過了，半價。', '收下了。'],
     poor: '星砂不夠。差多少，我秤得出來。', no: '這個我沒賣過，不收。' };
+}
+if (GH.get('isle') === 'hk') {   // 海羯島（2026-12-15）：小鎬的道具店（提神飲料）、鐵砧工坊的五件裝備
+  const sealed = (() => { try { return JSON.parse(localStorage.getItem('story:海羯島') ?? '[]').includes('hk.sealed'); } catch { return false; } })();
+  // 這座島的怪會讓人減速（石粉）：解封前解藥只賣暖身茶；解封後進其他解藥、4 種增益藥、4 種粉
+  SHOP_ITEMS.splice(0, SHOP_ITEMS.length, 'hp_s', 'mp_s', 'drink', 'tea', 'return', ...(sealed ? ['herb', 'balm', 'mint', 'pot_atk', 'pot_def', 'pot_mag', 'pot_spd', 'powder_weak', 'powder_break', 'powder_poison', 'powder_slow'] : []));
+  GEAR_SHOP = ['w_stone', 'w_hammer', 'r_dust', 'r_rock', 's_miner'];
+  SHOP.item = { sign: '小鎬的道具店', face: 'hk_xiaogao', aw: '#e0a23a', who: '小鎬',
+    hi: sealed ? ['我在試一種新的……安眠飲料。賣不賣得掉不知道。', '新貨到了！提神飲料還是最多啦。', '昨天我睡了三個小時！……好可怕，世界安靜成這樣。'] : ['歡迎光臨！要不要來一瓶提神飲料？我今天才喝第五瓶而已。', '睡覺？那是什麼？喝一瓶就不用睡了啦。', '整面牆都是提神飲料喔。其他的東西在……角落。'],
+    sell: ['要賣東西？半價收！快快快，我手停不下來。', '賣回來的我擦一擦再擺上去。……手有點抖，會擦很久。'],
+    pick: { drink: '提神飲料！副作用？沒有副作用。我的手本來就會抖。', hp_s: '小回復藥。喝這個不會抖喔，好無聊。', mp_s: '小星露，回得比較少。要不要換提神飲料？兩倍喔！', tea: '暖身茶。被石粉弄得走不動的時候喝。', return: '返回藥！回宿屋……睡覺？睡覺是什麼？',
+      pot: '喝了會變強的藥！配提神飲料更強！……大概。', powder: '這個是丟出去的，別喝。我喝過。', cure: '解藥。便宜，不會抖。' },
+    any: n => `「${n}」嗎？好好好，要不要順便帶一瓶提神飲料？`,
+    bought: ['謝謝惠顧！喝了就上工！', '好眼光！我請你……啊，我只有提神飲料。'], sold: ['收下了收下了！', '謝謝～我擦一擦就擺上去。'],
+    poor: '星砂不夠耶……加班賺一點再來？', full: '你的包包滿了啦！喝掉幾瓶再來！', no: '這個我沒賣過，不知道值多少。' };
+  SHOP.gear = { sign: '鐵砧工坊', face: 'hk_anvil', aw: '#6f6a66', who: '鐵砧',
+    hi: sealed ? ['爐火熄了一個晚上。……重燒也沒那麼麻煩嘛。', '要買什麼？今天我可以停下來聽你說。'] : ['（鏘、鏘）要買什麼直接說，我手停不下來。', '（鏘）自己挑。挑好了叫我。', '（鏘）礦車那傢伙硬得很。穿件厚的再去。'],
+    sell: ['（鏘）舊的？半價。', '（鏘）身上穿著的，先脫下來。'],
+    pick: { w_stone: '石紋杖。山裡的石頭磨的，不花俏。', w_hammer: '鐵鎚杖。畫符號普通，拿來敲人比較痛。', r_dust: '石粉袍。髒了看不出來。', r_rock: '厚岩袍。擋得住，就是重，跑不快。', s_miner: '礦工靴。碎石路上不會滑。',
+      weapon: '（鏘）杖要耐敲。', robe: '（鏘）衣服要擋得住落石。', shoes: '（鏘）腳下穩，才站得住。' },
+    any: n => `${n}？（鏘）嗯。`,
+    bought: ['（鏘）拿去。', '（鏘）別弄壞了。壞了拿回來，我敲一敲。'], sold: ['（鏘）收了。', '（鏘）還能用。半價。'],
+    poor: '（鏘）星砂不夠。', no: '（鏘）我這裡沒賣過，不收。' };
 }
 { const isle = GH.get('isle'), sealed = n => { try { return JSON.parse(localStorage.getItem(`story:${n}`) ?? '[]').includes(`${isle}.sealed`); } catch { return false; } };
   if ((isle === 'tq' && sealed('天衡島')) || isle === 'gw') SHOP_ITEMS.push('home'); }   // 歸星石：天衡島解封之後、鉤尾島的道具店（2026-12-13）。shortcut: 那兩座島的店還沒接上 isle 代號，接上時用 tq、gw
