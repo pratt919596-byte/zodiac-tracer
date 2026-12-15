@@ -42,6 +42,14 @@ function around(from, to, extra = []) {
 console.assert(around([505, 951], [440, 880]).length > 1 && around([400, 960], [380, 980]).length === 1 && around([0, 0], [100, 0], [[50, 1, 5]]).length === 2, 'around');
 // 地圖上站著（或走來走去）的居民，當成要繞開的圓（半徑 4 格＝1.6 公尺）
 const people = (S, skip) => S.g.actors.filter(a => a.h !== skip && a.h.visible && !MOBS[a.kind]).map(a => [S.g.mx(a.h.position.x), S.g.my(a.h.position.z), 4]);
+async function turnTo(S, a, rate = 1) {   // 原地慢慢轉向主角（rate：每秒幾弧度），一邊轉一邊踏步（2026-12-15：地圖上碰到熔岩龜）
+  const p = S.g.player.position, h = a.h;
+  a.h.userData.play('walk');
+  for (let t = performance.now(), now; ; t = now) { await S.wait(16); now = performance.now();
+    const d = ((Math.atan2(p.x - h.position.x, p.z - h.position.z) - h.rotation.y) % 6.283 + 9.425) % 6.283 - 3.1416;
+    if (Math.abs(d) < 0.03) break; h.rotation.y += Math.sign(d) * Math.min(Math.abs(d), rate * (now - t) / 1000); }   // 照真的過了多久轉：手機慢、快都一樣
+  a.h.userData.play('idle');
+}
 async function walk(S, a, pts, speed) {
   const { wx, wz } = S.g, h = a.h.position;
   a.h.userData.play('walk');
@@ -486,6 +494,7 @@ export const yanjiao = {
     } },
     { id: 'Y08', once: false, when: S => S.has('yj.fire') && !S.has('yj.turtle') && S.dist(TURTLE) < 12, async run(S) {
       const a = S.actor('turtle');
+      if (a) await turnTo(S, a);   // 慢慢轉過來看主角，再打呵欠
       a?.h.userData.play('attack');
       await S.line('', '熔岩龜打了個大呵欠，殼上的裂縫亮了起來。');
       S.toast('中型怪：比一般的怪硬，注意牠的動作');
