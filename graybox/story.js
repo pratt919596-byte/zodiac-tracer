@@ -5,16 +5,16 @@
 import { trace } from './trace.js';
 import { boot, heroKind, cleanName } from './save.js';
 import { phrases, typeIn, skipTyping } from './text.js';
-import { textCps } from './settings.js';
+import { textCps, LOCAL } from './settings.js';
 import { incoming } from './warp.js';
 const params = new URLSearchParams(location.search);
 
 export function withStory(I, key, script) {
   const store = `story:${key}`;
   I.resume = boot(key, incoming()?.to === key);   // 存檔（save.js）：中斷記錄、正式記錄要在讀旗標之前換回來
-  if (params.has('reset')) localStorage.removeItem(store);
+  if (LOCAL && params.has('reset')) localStorage.removeItem(store);
   const flags = new Set(JSON.parse(localStorage.getItem(store) ?? '[]'));
-  for (const f of (params.get('flags') ?? '').split(',').filter(Boolean)) flags.add(f);   // 測試用：?flags=yj.fire,yj.b_south 直接跳到中間
+  for (const f of (LOCAL ? params.get('flags') ?? '' : '').split(',').filter(Boolean)) flags.add(f);   // 測試用：?flags=yj.fire,yj.b_south 直接跳到中間
   localStorage.setItem(store, JSON.stringify([...flags]));   // 傳送石（waystone.js）也讀得到
   I.flags = flags;
   let g = null, S = null, running = false, skipping = false, started = false;

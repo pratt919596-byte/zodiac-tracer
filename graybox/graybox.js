@@ -351,7 +351,7 @@ export function startGraybox(I) {
   async function addShape(o, m) {
     if (o.part) return;
     const d = await get(new URL(`../models/buildings/${o.model}.json`, import.meta.url)).then(r => r.json()).catch(() => null);
-    if (!d) return;
+    if (!d || d.none) return;   // none：這棟沒有牆和樓梯的資料，照地圖上的圓擋路（檔案放著只是不讓瀏覽器一直問不存在的檔）
     const c = Math.cos(m.rotation.y), sn = Math.sin(m.rotation.y), base = m.position.y;
     const W = (x, z) => [m.position.x + x * c + z * sn, m.position.z - x * sn + z * c];   // 模型座標 → 世界座標
     const seg = ([x1, z1, x2, z2, t = 0.3], extra) => { const [ax, az] = W(x1, z1), [bx, bz] = W(x2, z2); return { ax, az, bx, bz, r: t / 2, ...extra }; };

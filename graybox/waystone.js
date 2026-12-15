@@ -3,6 +3,7 @@
 // 哪些島亮著，看各島劇情的旗標（localStorage 的 story:島名，見 story.js）；網址加 ?all 全部打開（灰盒測試用）。
 // 解封的島：徽章和插圖更亮、更鮮豔，外圈一閃一閃發光，插圖上有一道光掃過（星座回到天上）；能去還沒解封：照原本的顏色、稍微淡一點（不能變灰，玩家會以為不能選）；還不能去：暗暗的圈，只有一個星點，不寫名字。
 // shortcut: 焰角島以外還沒有劇情，解封、打開的條件先寫死；那些島做劇情時，在 sealed、open 裡補上旗標。
+import { LOCAL } from './settings.js';
 const params = new URLSearchParams(location.search);
 const flagsOf = island => new Set(JSON.parse(localStorage.getItem(`story:${island}`) ?? '[]'));
 const ch1 = () => flagsOf('焰角島').has('yj.done');
@@ -29,7 +30,7 @@ const badge = icon => new URL(`../models/icons/zodiac_${icon}.png`, import.meta.
 
 export function openWaystone(here, { fade, onClose, onGo }) {   // onGo(島名)：傳送動畫（warp.js）；沒給就直接轉黑換頁
   const isles = ISLES.map(i => {
-    const open = params.has('all') || i.open(), sealed = !!i.sealed?.();
+    const open = (LOCAL && params.has('all')) || i.open(), sealed = !!i.sealed?.();
     return { ...i, open, sealed, hidden: i.hidden && !open };
   }).filter(i => !i.hidden);
   const N = isles.length, step = 360 / N;

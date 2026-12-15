@@ -3,6 +3,7 @@
 // - 記錄檔 star:slots：最多 5 個。在記錄點（宿屋住一晚）自己選一格存（主角＋所有島的劇情旗標＋在哪間宿屋醒來、時間）；star:slot＝這一輪是從哪一格讀的
 // - 2026-12-13 拿掉中斷記錄和「回到標題畫面」：關掉、重新整理就回到標題畫面，只能從記錄檔接著玩（沒記錄就是重玩）。
 //   只有遊戲自己要重新整理（換 3D 效果、體力耗盡）時，用 sessionStorage 帶著目前的狀態和位置過去（keep）
+import { LOCAL } from './settings.js';
 const params = new URLSearchParams(location.search);
 export const NEW_HERO = () => ({
   lv: 1, hp: 100, maxHp: 100, mp: 50, maxMp: 50, money: 50,   // Lv1：HP 100、MP 50（系統設計 §3）；序章宿屋一晚 20 星砂
@@ -71,7 +72,7 @@ export function keep(isle, at) { sessionStorage.setItem('star:new', 'keep'); ses
 
 // 開頁時（劇情讀旗標之前）呼叫：回傳要站的位置（{ x, z, ry } 世界座標，或 { room } 宿屋名字），沒有就是 null（站在傳送石）
 export function boot(isle, arriving) {
-  if (params.has('reset')) { wipe(); return null; }   // 測試用：整個從頭開始
+  if (LOCAL && params.has('reset')) { wipe(); return null; }   // 測試用：整個從頭開始
   const nw = sessionStorage.getItem('star:new');
   sessionStorage.removeItem('star:new');
   if (nw === 'ko') { freshStart = revived = true; const sv = slots()[curSlot()]; if (sv) { restore(sv); return sv.isle === isle ? sv.at : null; } return null; }   // shortcut: 記錄在別座島時應該換頁過去
