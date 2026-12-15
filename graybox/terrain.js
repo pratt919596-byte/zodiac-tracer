@@ -168,7 +168,11 @@ export function makeTerrain(I, k) {
   const S0 = shapes(rnd), flatMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const swayMat = Object.assign(flatMat.clone(), { userData: { sway: true } });   // 草、花、樹：look.js 讓它們跟著風搖（石頭不搖）
   // 大石頭擋路的半徑照模型量（2026-12-14）：以前固定 0.9 倍，石頭的角凸出去 1～2 公尺，主角可以從角穿過去。地面以上最凸的那一點算十成，取九成五
-  const rockR = (() => { const p = S0.rock.attributes.position; let r = 0; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.25) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i))); return r * 0.95; })();
+  // 2026-12-15：九成五還是會從角穿進去一點（大石頭的角凸 5%＝快 0.4 公尺），小石頭固定 0.6 倍更多。改成每顆照自己的大小、高矮量：露出地面的部分最凸那一點
+  // shortcut: 擋路是圓的，石頭凹進去的那一面主角會停在離石頭一點點的地方；要貼著走得照模型的形狀做碰撞
+  const reach = geo => { const p = geo.attributes.position, pts = Array.from({ length: p.count }, (_, i) => [p.getY(i), Math.hypot(p.getX(i), p.getZ(i))]);
+    return (s, sy, sink) => s * Math.max(0.3, ...pts.filter(([y]) => y * sy > sink + 0.05).map(([, r]) => r)); };   // sink：模型往地下埋了幾公尺
+  const rockReach = reach(S0.rock), ventReach = reach(S0.vent);
   const lists = { grass: [], flower: [], rock: [], bush: [], pine: [], burnt: [], vent: [] }, obstacles = [];
   const roadGap = { grass: roadHalf + 1, flower: roadHalf + 3, rock: roadHalf + 6, bush: roadHalf + 6, pine: roadHalf + 10, burnt: roadHalf + 10, vent: roadHalf + 12 };
   const clearings = I.clearings ?? [];   // [x, y, w, h]：村子這種地方不撒草堆、石頭、高草（花可以），免得擋在店門口
@@ -181,10 +185,11 @@ export function makeTerrain(I, k) {
       const big = kind === 'rock' && rnd() < (zbig ?? 0.04) && roadD(x, y) > 30, s = { grass: 0.8 + rnd() * 0.6, flower: 0.8 + rnd() * 0.5, rock: big ? 3 + rnd() * 2 : 0.6 + rnd() * 1.2,
         bush: 1.2 + rnd() * 0.8, pine: 0.8 + rnd() * 0.45, burnt: 0.8 + rnd() * 0.45, vent: 1 + rnd() * 0.4 }[kind];
       const X = wx(x), Z = wz(y), col = new THREE.Color(tint ?? 0xffffff).multiplyScalar(0.85 + rnd() * 0.3);
-      lists[kind].push({ X, Z, Y: heightAt(x, y) - (kind === 'rock' ? s * 0.25 : 0), s, sy: kind === 'rock' && big ? s * (0.8 + rnd() * 0.8) : s, rot: rnd() * 6.28, col });
+      const o = { X, Z, Y: heightAt(x, y) - (kind === 'rock' ? s * 0.25 : 0), s, sy: kind === 'rock' && big ? s * (0.8 + rnd() * 0.8) : s, rot: rnd() * 6.28, col };
+      lists[kind].push(o);
       if (['pine', 'burnt'].includes(kind)) obstacles.push({ x: X, z: Z, r: (kind === 'burnt' ? 0.75 : 0.55) * s + 0.1 });   // 只擋樹幹的根部（樹葉在頭頂上）；以前一律 1.4 公尺，看起來夠寬的樹縫走不過去
-      if (big) obstacles.push({ x: X, z: Z, r: s * rockR });
-      else if (kind === 'rock') obstacles.push({ x: X, z: Z, r: s * 0.6 });   // 石頭不管大小都擋路（2026-12-15：原本小的可以直接穿過去，看起來像沒做碰撞）
+      if (kind === 'rock') obstacles.push({ x: X, z: Z, r: rockReach(s, o.sy, s * 0.25) });   // 石頭不管大小都擋路（2026-12-15：原本小的可以直接穿過去，看起來像沒做碰撞）
+      if (kind === 'vent') obstacles.push({ x: X, z: Z, r: ventReach(s, s, 0) });   // 冒火的石堆（2026-12-15：以前沒擋，走得上去）
       if (kind === 'bush') obstacles.push({ x: X, z: Z, r: s * 0.9 });   // 草堆（樹叢）
       got++;
     }
@@ -201,7 +206,7 @@ export function makeTerrain(I, k) {
     scatter(f.kind ?? 'pine', f.count, () => { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * (f.wobble !== undefined ? 0.92 * wobR(f.wobble, a) : 1); return [cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]; });
   }
   // 指定位置的大石頭（I.terrain.boulders：[x, y, 大小]，地圖座標）：劇情用的，朔繞到大石頭後面不見（2026-12-13）
-  for (const [x, y, s] of I.terrain.boulders ?? []) { const X = wx(x), Z = wz(y); lists.rock.push({ X, Z, Y: heightAt(x, y) - s * 0.25, s, sy: s * 1.15, rot: 0.6, big: true, col: new THREE.Color(0x9a8a7a) }); obstacles.push({ x: X, z: Z, r: s * rockR }); }
+  for (const [x, y, s] of I.terrain.boulders ?? []) { const X = wx(x), Z = wz(y); lists.rock.push({ X, Z, Y: heightAt(x, y) - s * 0.25, s, sy: s * 1.15, rot: 0.6, big: true, col: new THREE.Color(0x9a8a7a) }); obstacles.push({ x: X, z: Z, r: rockReach(s, s * 1.15, s * 0.25) }); }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
   const setAt = (im, i, o, k = 1) => im.setMatrixAt(i, m4.compose(v.set(o.X, o.Y, o.Z), q.setFromAxisAngle(up, o.rot), sc.set(o.s * k, (o.sy ?? o.s) * k, o.s * k)));
   const tall = [];   // 松樹、枯樹：擋在鏡頭和主角中間的先藏起來（update）

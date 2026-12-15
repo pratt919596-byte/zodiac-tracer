@@ -221,7 +221,7 @@ const FOES = {
   lizard: { name: '火蜥蜴', hp: 110, speed: 3.2, r: 1.3, reach: 4.2, wind: 0.85, dmg: 9, burn: 0.4, exp: 3, gold: 3, go: 'run', far: { kind: 'cone', cd: 4.5, min: 3.5, max: 8 } },
   beetle: { name: '燼甲蟲', hp: 110, speed: 2.6, r: 1.3, reach: 4, wind: 0.8, dmg: 8, lunge: true, phys: 0.75, exp: 3, gold: 3, go: 'run', far: { kind: 'charge', cd: 5, min: 6, max: 16 } },
   bat: { name: '炭火蝙蝠', hp: 65, speed: 6, r: 1, reach: 3.6, wind: 0.45, dmg: 6, lunge: true, fly: 1.6, exp: 2, gold: 3, go: 'run', far: { kind: 'lob', cd: 3.5, min: 4, n: 2, r: 1.8, k: 0.6, burn: 0.2 } },
-  turtle: { name: '熔岩龜', hp: 960, speed: 2.4, spit: 5, r: 7, reach: 10, wind: 1, dmg: 14, ring: 8, phys: 0.5, exp: 20, gold: 30, top: 12, aim: 2, mid: true, go: 'walk', tip: ['熔岩龜', '殼很硬，攻擊只剩一半：用描星畫 △ 火球。牠會從遠處吐熔岩，看地上的圈翻滾閃開'] },
+  turtle: { name: '熔岩龜', hp: 960, speed: 2.4, spit: 5, spitN: [6, 7], ringAll: true, r: 7, reach: 10, wind: 1, dmg: 14, ring: 8, phys: 0.5, exp: 20, gold: 30, top: 12, aim: 2, mid: true, go: 'walk', tip: ['熔岩龜', '殼很硬，攻擊只剩一半：用描星畫 △ 火球。牠會從遠處吐熔岩，看地上的圈翻滾閃開'] },
   // 橫甲島（第一章第 1 座島，2026-12-14）：照焰角島對應的怪，HP、傷害 ×1.3（你說要比焰角島強 1.2～1.4 倍）；經驗、星砂照系統設計 §5 第一章（小型 4、8，中型 ×10）
   // isle：哪座島的怪（先備好時只載那座島的模型）；ink：大海星噴墨（黑色、不會燒傷）
   slime_blue: { isle: 'hj', name: '藍史萊姆', hp: 78, speed: 2.8, r: 1.1, reach: 3.4, wind: 0.8, dmg: 5, lunge: true, exp: 4, gold: 8, go: 'run', far: { kind: 'hop', cd: 5.5, min: 4, max: 10 } },
@@ -1142,7 +1142,7 @@ function mobTick(dt) {
       if ((FOE.spit || FOE.toss) && (f.farCd = (f.farCd ?? 3) - dt) <= 0 && dist > 7) { f.st = 'far'; f.stT = 0.9; act(f, 'attack'); if (!S.farTip) { S.farTip = true; toast(FOE.ink ? `${FOE.name}要噴墨了！` : FOE.spit ? '熔岩龜要吐熔岩了！' : '石像抓起一塊大石頭……', '看地上的圈，翻滾閃開', true); } }
       else if (FOE.far && !TRIAL && (f.farCd = (f.farCd ?? 0.8 + Math.random() * 1.5) - dt) <= 0 && dist >= FOE.far.min && dist <= (FOE.far.max ?? 99)) farStart(f, face);
       else if (FOE.pull && (f.pullCd = (f.pullCd ?? 4) - dt) <= 0 && dist > 5) { f.st = 'pull'; f.stT = 2; act(f, FOE.go); toast(`${FOE.name}把風往裡面捲……`, '被吸過去了！往外跑', true); }
-      else if (FOE.ring && f.ringCd <= 0 && dist < (FOE.ringR ?? 16) - 2) { f.st = 'slam'; f.stT = FOE.slamT ?? 1.2; act(f, FOE.slamAnim ?? 'attack'); toast(`${FOE.name}舉起來了……`, '要砸地了！翻滾穿過震波', true); }
+      else if (FOE.ring && f.ringCd <= 0 && dist < (FOE.ringAll ? 99 : FOE.ringR ?? 16) - 2) { f.st = 'slam'; f.stT = FOE.slamT ?? 1.2; act(f, FOE.slamAnim ?? 'attack'); toast(`${FOE.name}舉起來了……`, '要砸地了！翻滾穿過震波', true); }
       else if (dist < FOE.reach && f.atkCd <= 0) { f.st = 'windup'; f.stT = FOE.wind; act(f, 'attack');
         if (FOE.two) { const to = V(p.x + S.vx, 0, p.z + S.vz); keepIn(to, 1); lob(b.clone().add(V(0, 4, 0)), to, 1, 2.2, 0.8, 0, 0xffffff); } }   // 兩顆頭各打各的：這顆啄，另一顆同時吐一顆風彈
     } else if (f.st === 'windup') {
@@ -1187,7 +1187,8 @@ function mobTick(dt) {
       f.g.rotation.y = face;
       if (f.stT <= 0) {
         const T = FOE.spit ? 1.1 : 1.3, lead = V(p.x + S.vx * T, 0, p.z + S.vz * T), from = b.clone().add(V(Math.sin(face) * FOE.r, FOE.spit ? 3 : 9, Math.cos(face) * FOE.r));
-        const spots = FOE.spit ? [lead, V(p.x, 0, p.z), lead.clone().add(V(-dz / dist * 3.5, 0, dx / dist * 3.5))] : [lead];   // 熔岩龜三團：算進走的方向、現在站的地方、旁邊
+        const n = FOE.spitN ? FOE.spitN[0] + (Math.random() * (FOE.spitN[1] - FOE.spitN[0] + 1) | 0) : 3, a0 = Math.random() * 6.283;   // spitN：一次吐幾團（熔岩龜 6～7，2026-12-15）
+        const spots = FOE.spit ? [lead, V(p.x, 0, p.z), lead.clone().add(V(-dz / dist * 3.5, 0, dx / dist * 3.5)), ...Array.from({ length: n - 3 }, (_, k) => { const a = a0 + k / (n - 3) * 6.283, d = 4.5 + Math.random() * 3.5; return V(p.x + Math.cos(a) * d, 0, p.z + Math.sin(a) * d); })] : [lead];   // 熔岩龜三團：算進走的方向、現在站的地方、旁邊
         for (const to of spots) { keepIn(to, 1); lob(from, to, T, FOE.spit ? 2.2 : 3.4, FOE.spit ? 0.9 : 1.4, FOE.spit && !FOE.ink ? 0.6 : 0, FOE.ink); }
         f.farCd = (FOE.spit ?? FOE.toss) + Math.random() * 2; f.st = 'recover'; f.stT = 0.6;
       }
@@ -1200,7 +1201,7 @@ function mobTick(dt) {
       if (f.stT <= 0) {
         const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
         m.rotation.x = -Math.PI / 2; m.position.set(b.x, 0.3, b.z); scene.add(m);
-        S.rings.push({ F: FOE, m, r: 2, hit: false, max: FOE.ringR ?? 16 }); f.ringCd = FOE.ring; S.shake = 0.3; f.st = 'recover'; f.stT = 0.9;   // ringR：震波推到多遠（沒寫 16 公尺；鐵鉗巨蟹多三成）。2026-12-14 修：後面三句以前被這行註解吃掉，怪砸完地就卡住不動、每一格都再放一圈震波，碰到就連扣到死
+        S.rings.push({ F: FOE, m, r: 2, hit: false, max: FOE.ringAll ? floorR + Math.hypot(b.x, b.z) + 1 : FOE.ringR ?? 16 }); f.ringCd = FOE.ring; S.shake = 0.3; f.st = 'recover'; f.stT = 0.9;   // ringAll：推到場地最遠的牆（熔岩龜，2026-12-15）。ringR：震波推到多遠（沒寫 16 公尺；鐵鉗巨蟹多三成）。2026-12-14 修：後面三句以前被這行註解吃掉，怪砸完地就卡住不動、每一格都再放一圈震波，碰到就連扣到死
       }
     } else if (f.st !== 'chase' && f.stT <= 0) f.st = 'chase';   // hurt、recover 結束
     keepIn(b, FOE.r * 0.5);   // 不出場地、不穿過訓練場的塔
