@@ -21,6 +21,14 @@ function toon(src) {
     const g = o.geometry, m = o.material;
     o.material = new THREE.MeshToonMaterial({ map: m.map, color: m.map || g.attributes.color ? 0xffffff : m.color,
       vertexColors: !!g.attributes.color, gradientMap: ramp, side: m.side });
+    // 反光（2026-12-15 試做）：頂點色的 alpha < 1 的地方（建模時標的金屬）加一道亮點；alpha＝1－反光強度。材質不透明，alpha 不會讓東西變透明
+    const ca = g.attributes.color;
+    if (ca?.itemSize === 4 && ca.array.some((v, i) => i % 4 === 3 && v < (ca.normalized ? 0.99 * (ca.array instanceof Uint16Array ? 65535 : 255) : 0.99))) {
+      o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>',
+        `outgoingLight += (1.0 - vColor.a) * smoothstep(0.45, 0.6, pow(max(dot(normalize(normal), normalize(normalize(vViewPosition) + vec3(0.3, 0.8, 0.5))), 0.0), 24.0)) * vec3(0.5, 0.47, 0.4);
+        #include <opaque_fragment>`); };
+      o.material.customProgramCacheKey = () => 'gloss';
+    }
     const glow = o.name.match(/_glow(\d*)$/);   // 物件名稱結尾 _glow（或 _glow3＝0.3 倍）：用自己的頂點色發光、不畫描邊（傳送石的星座線）
     if (glow && g.attributes.color) {
       const c = g.attributes.color;
@@ -39,7 +47,7 @@ function toon(src) {
   return root;
 }
 
-const VER = { hj_moon_cave: 4, hj_moon_cave_f2: 2, hj_moon_cave_f3: 2, hj_moon_cave_f4: 2, hj_castle_maze: 2, hk_props: 2, tq_tower_int: 2 };   // 重做過的模型加版本號：手機會把 glb 留一小時，舊模型配新的 json（擋路資料）會對不上
+const VER = { hj_moon_cave: 4, hj_moon_cave_f2: 2, hj_moon_cave_f3: 2, hj_moon_cave_f4: 2, hj_castle_maze: 2, hk_props: 2, tq_tower_int: 2, yj_int_inn_2f: 2 };   // 重做過的模型加版本號：手機會把 glb 留一小時，舊模型配新的 json（擋路資料）會對不上
 export async function loadProp(name) {
   const url = new URL(`./buildings/${name}.glb${VER[name] ? `?v=${VER[name]}` : ''}`, import.meta.url).href;
   cache[name] ??= loader.loadAsync(url).catch(() => loader.loadAsync(url)).catch(() => loader.loadAsync(url)).then(toon)   // 手機網路斷一下就再抓一次

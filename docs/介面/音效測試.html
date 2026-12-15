@@ -35,7 +35,7 @@
 </div>
 <script type="module">
 import { sfx, sfxState, NAMES, FILES } from '../../graybox/sfx.js';
-const LABEL = { tap: '法杖普攻打中', star3: '第三下星爆', charge: '蓄力射擊打中', whoosh: '法術飛出去', fire_hit: '火球爆開', wind: '旋風', shield: '護盾', hurt: '主角受傷', dodge: '完美閃避', perfect: '畫得很準（叮）' };
+const LABEL = { tap: '攻擊打中', star3: '第三下星爆', charge: '蓄力射擊打中', whoosh: '法術飛出去', fire_hit: '火球爆開', wind: '旋風', shield: '護盾', hurt: '主角受傷', dodge: '完美閃避', perfect: '畫得很準（叮）' };
 const $ = id => document.getElementById(id), btn = (to, text, f, cls = '') => { const b = document.createElement('button'); b.textContent = text; b.className = cls; b.onclick = f; to.append(b); };
 for (const n of NAMES) btn($('game'), LABEL[n] ?? n, () => sfx(n));
 let msg = '';

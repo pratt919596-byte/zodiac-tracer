@@ -158,7 +158,7 @@
   <div id="items" class="A"></div>
   <button class="act" id="swap" aria-label="換人" hidden><img class="ic" src="../../models/icons/btn_swap.png" alt=""></button>
   <button class="act" id="magic" aria-label="描星施法"><img class="ic" src="../../models/icons/btn_star.png" alt=""><small>描星</small><i class="cd"></i></button>
-  <button class="act" id="atk" aria-label="法杖普攻"><img class="ic" src="../../models/icons/btn_staff.png" alt=""><small>法杖</small><i class="cd"></i></button>
+  <button class="act" id="atk" aria-label="攻擊"><img class="ic" src="../../models/icons/btn_staff.png" alt=""><small>攻擊</small><i class="cd"></i></button>
   <button class="act" id="dodge" aria-label="閃避"><img class="ic" src="../../models/icons/btn_dodge.png" alt=""><small>閃避</small><i class="cd"></i></button>
   <div id="toast"></div>
 
@@ -168,7 +168,7 @@
     <b>魔王</b>
     <div class="seg" data-k="boss"><button data-v="chidou">赤鬥（序章）</button><button data-v="shishou">汐守（第一章）</button><button data-v="hengyin">衡音（第一章）</button><button data-v="pandu">磐督（第一章）</button></div>
     <ul id="bossTips" hidden>
-      <li><b>汐守</b>：背著大蟹殼，殼關著的時候普攻只剩 5%、法術 10%，<b>△ 火球打在殼上只會冒煙</b>（水剋火）。</li>
+      <li><b>汐守</b>：背著大蟹殼，殼關著的時候攻擊只剩 5%、法術 10%，<b>△ 火球打在殼上只會冒煙</b>（水剋火）。</li>
       <li><b>水砲</b>：她舉起大鉗子（「外面太危險了！」）約 1.4 秒後射出。身上有 <b>○ 護盾</b>就會彈回去打她的臉：暈眩 5 秒、<b>殼打開</b>（暈完之後隔 10 秒才會再射），這時全部 ×1.5（火球打腹部還是被水剋，×0.5）。學會 □ 岩牆的話，用岩牆擋更痛（土剋水）、暈得更久。</li>
       <li>水砲被翻滾閃掉，會在地上留一顆<b>水珠</b>（踩到 +5 MP）；彈回去打中她也會掉 2 顆。所以魔力不夠時，可以先閃幾發撿水珠再畫護盾。</li>
       <li><b>第二階段</b>（60%）：鉗子拍地「漲潮」，一圈水浪往外推：翻滾穿過去，或用護盾擋。<b>第三階段</b>（25%）：水砲一次兩發、暈眩縮短到 4 秒。</li>
@@ -181,9 +181,9 @@
     <b>其他</b>
     <div class="seg" data-k="misc"><button data-v="clone">分身在場（出現 ⇄）</button><button data-v="low">魔王只剩 5%（試最後一擊）</button></div>
     <ul>
-      <li><b>法杖</b>：點一下射一顆星星，連點是三段連擊（第三下是大星爆）；<b>按住 0.6 秒</b>（按鈕發光）再放開是蓄力射擊。會自動面向赤鬥。</li>
+      <li><b>攻擊</b>：點一下射一顆星星，連點是三段連擊（第三下是大星爆）；<b>按住 0.6 秒</b>（按鈕發光）再放開是蓄力射擊。會自動面向赤鬥。</li>
       <li><b>完美閃避</b>：赤鬥打到你的那一刻剛好在翻滾，時間會變慢 1 秒，3 秒內下一發連擊 ×3（反擊）。</li>
-      <li><b>傷害</b>：每一下有 ±10% 的隨機。法術最強（普攻的 15～20 倍）；蓄力射擊是普攻的 5～8 倍。赤鬥被連打 4 下左右會舉手格擋（身上一圈火焰護盾，約 2 秒）：這時普攻、連擊、星爆只剩 20%，法術剩 50%（灰色的數字），擋完會馬上揮拳；撞柱暈眩時全部 ×1.5（黃色）。</li>
+      <li><b>傷害</b>：每一下有 ±10% 的隨機。法術最強（攻擊的 15～20 倍）；蓄力射擊是攻擊的 5～8 倍。赤鬥被連打 4 下左右會舉手格擋（身上一圈火焰護盾，約 2 秒）：這時攻擊、連擊、星爆只剩 20%，法術剩 50%（灰色的數字），擋完會馬上揮拳；撞柱暈眩時全部 ×1.5（黃色）。</li>
       <li><b>搖桿</b>：主角真的會走（每秒 9 公尺），可以繞著赤鬥跑。</li>
       <li><b>💨 閃避</b>：往搖桿方向翻滾，0.3 秒無敵、冷卻 0.6 秒。翻滾也會滅掉燒傷。</li>
       <li><b>赤鬥</b>：會追著你跑，靠近就揮拳（前方約 7 公尺，地上沒有提示，看他蓄力、角上的火變旺就要閃）。大吼「太慢了！」之後會低頭直線衝鋒：閃開讓他撞上石柱，他就會暈眩 4 秒（頭上轉星星），這就是他的破綻。</li>
@@ -221,7 +221,7 @@ const FOES = {
   lizard: { name: '火蜥蜴', hp: 110, speed: 3.2, r: 1.3, reach: 4.2, wind: 0.85, dmg: 9, burn: 0.4, exp: 3, gold: 3, go: 'run', far: { kind: 'cone', cd: 4.5, min: 3.5, max: 8 } },
   beetle: { name: '燼甲蟲', hp: 110, speed: 2.6, r: 1.3, reach: 4, wind: 0.8, dmg: 8, lunge: true, phys: 0.75, exp: 3, gold: 3, go: 'run', far: { kind: 'charge', cd: 5, min: 6, max: 16 } },
   bat: { name: '炭火蝙蝠', hp: 65, speed: 6, r: 1, reach: 3.6, wind: 0.45, dmg: 6, lunge: true, fly: 1.6, exp: 2, gold: 3, go: 'run', far: { kind: 'lob', cd: 3.5, min: 4, n: 2, r: 1.8, k: 0.6, burn: 0.2 } },
-  turtle: { name: '熔岩龜', hp: 960, speed: 2.4, spit: 5, r: 7, reach: 10, wind: 1, dmg: 14, ring: 8, phys: 0.5, exp: 20, gold: 30, top: 12, aim: 2, mid: true, go: 'walk', tip: ['熔岩龜', '殼很硬，普攻只剩一半：用描星畫 △ 火球。牠會從遠處吐熔岩，看地上的圈翻滾閃開'] },
+  turtle: { name: '熔岩龜', hp: 960, speed: 2.4, spit: 5, r: 7, reach: 10, wind: 1, dmg: 14, ring: 8, phys: 0.5, exp: 20, gold: 30, top: 12, aim: 2, mid: true, go: 'walk', tip: ['熔岩龜', '殼很硬，攻擊只剩一半：用描星畫 △ 火球。牠會從遠處吐熔岩，看地上的圈翻滾閃開'] },
   // 橫甲島（第一章第 1 座島，2026-12-14）：照焰角島對應的怪，HP、傷害 ×1.3（你說要比焰角島強 1.2～1.4 倍）；經驗、星砂照系統設計 §5 第一章（小型 4、8，中型 ×10）
   // isle：哪座島的怪（先備好時只載那座島的模型）；ink：大海星噴墨（黑色、不會燒傷）
   slime_blue: { isle: 'hj', name: '藍史萊姆', hp: 78, speed: 2.8, r: 1.1, reach: 3.4, wind: 0.8, dmg: 5, lunge: true, exp: 4, gold: 8, go: 'run', far: { kind: 'hop', cd: 5.5, min: 4, max: 10 } },
@@ -246,7 +246,7 @@ const FOES = {
   tq_judge: { isle: 'tq', set: 'tower', el: 'wind', blot: 4, miss: 1.5, name: '判羽', hp: 260, speed: 6.5, r: 1, reach: 3.6, wind: 0.4, dmg: 14, lunge: true, fly: 0.9, exp: 6, gold: 12, go: 'walk', far: { kind: 'lob', cd: 2.6, min: 4, n: 3, r: 1.8, k: 0.6, burn: 0, ink: 0x6a3fb0 } },
   tq_bell: { isle: 'tq', set: 'tower', el: 'wind', para: 1.5, jitter: 7, dizzy: 3, name: '秤鈴', hp: 240, speed: 4.2, r: 1, reach: 3.6, wind: 0.4, dmg: 13, lunge: true, fly: 0.8, exp: 6, gold: 12, go: 'walk', far: { kind: 'lob', anim: 'toss', cd: 2.8, min: 4, n: 2, r: 1.8, k: 0.6, burn: 0, ink: 0xd8dde6 } },
   tq_guard: { isle: 'tq', set: 'tower', el: 'wind', front: 0.5, stuck: 1.5, heavy: true, ring: 7, ringR: 6, push: 3, slamAnim: 'slam', slamT: 0.6, name: '砝碼衛兵', hp: 300, speed: 3, r: 1.2, reach: 3.8, wind: 0.5, dmg: 15, lunge: true, exp: 6, gold: 12, go: 'walk', far: { kind: 'charge', cd: 3, min: 6, max: 16 } },
-  whirl: { isle: 'tq', el: 'wind', pull: 9, name: '旋風精靈', hp: 1400, speed: 3.4, spit: 5, ink: 0xbfe8d8, r: 3, reach: 6.5, wind: 1, dmg: 20, ring: 8, phys: 0.5, exp: 45, gold: 90, top: 9, aim: 1.2, mid: true, go: 'walk', tip: ['旋風精靈', '身體一直在轉，普攻只剩一半：用 △ 火球打。牠會把你吸過去再甩出風圈：被吸的時候往外跑，風圈來了就翻滾'] },
+  whirl: { isle: 'tq', el: 'wind', pull: 9, name: '旋風精靈', hp: 1400, speed: 3.4, spit: 5, ink: 0xbfe8d8, r: 3, reach: 6.5, wind: 1, dmg: 20, ring: 8, phys: 0.5, exp: 45, gold: 90, top: 9, aim: 1.2, mid: true, go: 'walk', tip: ['旋風精靈', '身體一直在轉，攻擊只剩一半：用 △ 火球打。牠會把你吸過去再甩出風圈：被吸的時候往外跑，風圈來了就翻滾'] },
   eagle: { isle: 'tq', el: 'wind', two: true, push: 9, name: '雙頭鷹', hp: 1350, speed: 3, r: 3.5, reach: 7.5, wind: 1.2, dmg: 23, ring: 9, ringR: 18, exp: 45, gold: 90, top: 9, aim: 2, mid: true, go: 'walk', tip: ['雙頭鷹', '兩顆頭各打各的：一顆啄、一顆吐風彈。拍翅膀吹出的風會把你推出去，別站在場地邊緣：翻滾穿過去'] },
   // 海羯島（2026-12-14 第一版：數值照天衡島的小怪往上一點，招式先借現有的；岩牆還沒有專門的互動）
   slime_brown: { isle: 'hk', el: 'earth', name: '褐史萊姆', hp: 95, speed: 2.8, r: 1.1, reach: 3.4, wind: 0.8, dmg: 6, lunge: true, exp: 4, gold: 8, go: 'run', far: { kind: 'hop', cd: 5.5, min: 4, max: 10 } },
@@ -254,10 +254,10 @@ const FOES = {
   hk_rockimp: { isle: 'hk', el: 'earth', name: '石頭人仔', hp: 170, speed: 2.2, r: 1.1, reach: 3.6, wind: 0.7, dmg: 11, phys: 0.75, exp: 4, gold: 8, go: 'walk', far: { kind: 'lob', cd: 3.5, min: 4.5, n: 1, r: 2.2, k: 0.9, burn: 0 } },
   hk_mole: { isle: 'hk', el: 'earth', name: '礦坑鼴鼠', hp: 140, speed: 4.2, r: 1.1, reach: 3.6, wind: 0.7, dmg: 10, lunge: true, exp: 4, gold: 8, go: 'walk', far: { kind: 'hop', cd: 5, min: 4, max: 10 } },
   hk_goat: { isle: 'hk', el: 'earth', name: '鐵頭山羊', hp: 170, speed: 3.4, r: 1.3, reach: 4, wind: 0.8, dmg: 12, lunge: true, phys: 0.75, exp: 4, gold: 8, go: 'walk', far: { kind: 'charge', cd: 4.5, min: 6, max: 16 } },
-  hk_crystal: { isle: 'hk', el: 'earth', name: '晶石巨蜥', hp: 1400, speed: 2.6, spit: 5, ink: 0xb9a8ff, r: 4, reach: 7, wind: 1, dmg: 20, ring: 9, phys: 0.5, exp: 45, gold: 90, top: 8, aim: 1.2, mid: true, go: 'walk', tip: ['晶石巨蜥', '岩石鱗片很硬，普攻只剩一半：用法術打。背上的水晶亮起來就是要射了，往旁邊翻滾；尾巴掃過來的圈也用翻滾躲'] },
-  hk_minecart: { isle: 'hk', el: 'earth', name: '礦車魔像', hp: 1450, speed: 3.4, r: 3.5, reach: 7.5, wind: 1.2, dmg: 23, ring: 9, ringR: 20, phys: 0.5, exp: 45, gold: 90, top: 10, aim: 2, mid: true, go: 'walk', tip: ['礦車魔像', '鐵做的車身很硬，普攻只剩一半：用法術打。舉起鐵軌手臂就是要砸了，往旁邊翻滾'] },
+  hk_crystal: { isle: 'hk', el: 'earth', name: '晶石巨蜥', hp: 1400, speed: 2.6, spit: 5, ink: 0xb9a8ff, r: 4, reach: 7, wind: 1, dmg: 20, ring: 9, phys: 0.5, exp: 45, gold: 90, top: 8, aim: 1.2, mid: true, go: 'walk', tip: ['晶石巨蜥', '岩石鱗片很硬，攻擊只剩一半：用法術打。背上的水晶亮起來就是要射了，往旁邊翻滾；尾巴掃過來的圈也用翻滾躲'] },
+  hk_minecart: { isle: 'hk', el: 'earth', name: '礦車魔像', hp: 1450, speed: 3.4, r: 3.5, reach: 7.5, wind: 1.2, dmg: 23, ring: 9, ringR: 20, phys: 0.5, exp: 45, gold: 90, top: 10, aim: 2, mid: true, go: 'walk', tip: ['礦車魔像', '鐵做的車身很硬，攻擊只剩一半：用法術打。舉起鐵軌手臂就是要砸了，往旁邊翻滾'] },
   starfish: { isle: 'hj', name: '大海星', hp: 1250, speed: 2.6, spit: 5, ink: 0x2a2140, r: 4, reach: 7, wind: 1, dmg: 18, ring: 9, exp: 40, gold: 80, top: 8, aim: 1.2, mid: true, go: 'walk', tip: ['大海星', '會從遠處噴墨：看地上的圈翻滾閃開，或畫 ○ 護盾擋住。轉起來砸地時翻滾穿過震波'] },
-  crab: { isle: 'hj', name: '鐵鉗巨蟹', hp: 1150, speed: 3, r: 3.5, reach: 7.5, wind: 1.2, dmg: 21, ring: 9, ringR: 20.8, phys: 0.5, exp: 40, gold: 80, top: 10, aim: 2, mid: true, go: 'walk', tip: ['鐵鉗巨蟹', '殼很硬，普攻只剩一半：用法術打。舉起鉗子就是要夾了，往旁邊翻滾'] },
+  crab: { isle: 'hj', name: '鐵鉗巨蟹', hp: 1150, speed: 3, r: 3.5, reach: 7.5, wind: 1.2, dmg: 21, ring: 9, ringR: 20.8, phys: 0.5, exp: 40, gold: 80, top: 10, aim: 2, mid: true, go: 'walk', tip: ['鐵鉗巨蟹', '殼很硬，攻擊只剩一半：用法術打。舉起鉗子就是要夾了，往旁邊翻滾'] },
   statue: { name: '烽火石像', hp: 880, speed: 3, toss: 6, r: 3.5, reach: 7.5, wind: 1.3, dmg: 16, ring: 9, exp: 20, gold: 30, top: 12, aim: 2.2, mid: true, go: 'walk', tip: ['烽火石像', '舉起手就是要砸下來了：往旁邊翻滾。離太遠會丟石頭過來'] },
 };
 // 先備好（2026-12-13）：遊戲在島上先在背景開這頁（?warm），three.js、主角和怪的模型檔先載進記憶體（THREE.Cache），停在這裡等；
@@ -289,7 +289,7 @@ const FLAGS = new Set(INGAME ? Object.keys(localStorage).filter(k => k.startsWit
 const knows = name => !INGAME || FLAGS.has(LEARN[name]);
 const LV = HERO?.lv ?? 5, DEF = HERO?.base?.防禦 ?? 10;
 const BOSS = MOB ? { id: 'mob', lv: LV, name: FOE.name, star: '', sym: null, mark: '', el: 'fire', D: 10, hp: 140, mp: 65, maxHp: TRIAL ? TRIAL_HP * NFOE : WITH.length ? FOE.hp + WITH.reduce((t, k) => t + FOES[k].hp, 0) : FOE.hp * NFOE, size: FOE.aim ?? 0.6, r: FOE.r,
-    goal: TIME ? `${TIME} 秒內打倒 ${NFOE} 隻${FOE.name}` : GANG ? `打倒 ${NFOE} 隻怪` : `打倒${FOE.name}`, tip: FOE.tip ?? [GANG ? `${FOE.name}帶著同伴出現了！` : `${FOE.name}${NFOE > 1 ? ` ×${NFOE}` : ''}出現了！`, '點法杖攻擊，看到牠蓄力就翻滾閃開'] }
+    goal: TIME ? `${TIME} 秒內打倒 ${NFOE} 隻${FOE.name}` : GANG ? `打倒 ${NFOE} 隻怪` : `打倒${FOE.name}`, tip: FOE.tip ?? [GANG ? `${FOE.name}帶著同伴出現了！` : `${FOE.name}${NFOE > 1 ? ` ×${NFOE}` : ''}出現了！`, '按「攻擊」打牠，看到牠蓄力就翻滾閃開'] }
   : Q.get('boss') === 'shishou'
   ? { id: 'shishou', lv: 12, name: '汐守', star: '橫甲座', sym: 'shield', mark: '○', el: 'water', D: 18, hp: 200, mp: 90, maxHp: 11200, size: 1.5, r: 3.6, goal: '打倒汐守，解開橫甲座的封印', tip: ['汐守會舉起大鉗子射水砲', '畫 ○ 護盾把水砲彈回去！'] }
   : Q.get('boss') === 'hengyin'   // 2026-12-14 天衡島：血量照第一章（11,200），打法還沒模擬過
@@ -802,7 +802,7 @@ function finalFail() { exitGaze(); S.final = false; S.st = 'chase'; B?.userData.
 // ---------- 赤鬥：追著你跑、靠近就揮拳（前方 7 公尺、沒有地上的提示）、低頭衝鋒；衝鋒撞上石柱就暈眩＝破綻 ----------
 function setSt(st, t = 0, anim) { S.st = st; S.stT = t; if (anim) B?.userData.play(anim); }
 function hurtMe(n, why, burn = BOSS.id === 'chidou' ? 0.5 : 0) {
-  if (S.inv > 0) { S.slow = 1; S.counter = 3; sfx('dodge'); toast('完美閃避！', '時間變慢，下一發普攻 ×3', true); return; }   // 翻滾的 0.3 秒無敵剛好躲過＝完美閃避
+  if (S.inv > 0) { S.slow = 1; S.counter = 3; sfx('dodge'); toast('完美閃避！', '時間變慢，下一發攻擊 ×3', true); return; }   // 翻滾的 0.3 秒無敵剛好躲過＝完美閃避
   if (S.shield > 0) return toast('護盾擋住了');
   if (WIND_RES && (MOB ? FOE.el : BOSS.el) === 'wind') n = Math.round(n * 0.7);
   if ((HERO?.eq?.acc ?? []).includes('a_lamp') && (MOB ? FOE.el : BOSS.el) === 'earth') n = Math.round(n * 0.7);   // 礦燈墜飾：土屬性抗性 +30%（海羯島礦車魔像掉的）
@@ -821,7 +821,7 @@ function bossTick(dt) {
   const b = boss.position, p = me.position, dx = p.x - b.x, dz = p.z - b.z, dist = Math.hypot(dx, dz), face = Math.atan2(dx, dz);
   const fast = [1, 1, 1.25, 1.5][S.phase];   // 第二、三階段變快
   S.stT -= dt; S.atkCd -= dt; S.chargeCd -= dt; S.open = S.st === 'stun';
-  if ((S.st === 'chase' || S.st === 'recover') && S.heat >= 4) { S.heat = 0; S.backT = 0; setSt('guard', 1.8, 'idle'); S.anim = ''; toast('赤鬥擋住了！', '格擋中，普攻只剩 20%', true); }
+  if ((S.st === 'chase' || S.st === 'recover') && S.heat >= 4) { S.heat = 0; S.backT = 0; setSt('guard', 1.8, 'idle'); S.anim = ''; toast('赤鬥擋住了！', '格擋中，攻擊只剩 20%', true); }
   S.heat = Math.max(0, S.heat - dt * 1.2);   // 約 3 秒內被打 4 下才會格擋
   if (S.st === 'guard') {   // 格擋：站著不動、面向主角；結束後馬上揮拳反打
     boss.rotation.y = face;
@@ -1087,7 +1087,7 @@ function landMark(at, r = 2.6) { const m = new THREE.Mesh(new THREE.CircleGeomet
 function hitFoe(n, big) {   // 打中的是現在瞄準的那隻（最近的）
   const f = S.tgt; if (!f || f.dead) return;
   const FOE = f.F;
-  if (FOE.front && !big && mobPhys(f) < 1 && !S.frontTip) { S.frontTip = true; toast('盾牌擋住了！', `${FOE.name}正面的普攻只剩一半：等牠撞完卡住再打，或用法術`, true); }
+  if (FOE.front && !big && mobPhys(f) < 1 && !S.frontTip) { S.frontTip = true; toast('盾牌擋住了！', `${FOE.name}正面的攻擊只剩一半：等牠撞完卡住再打，或用法術`, true); }
   if (f.shield) { n *= 0.2; if (!S.guardTip) { S.guardTip = true; toast('擋住了！', '防禦中的史萊姆只吃兩成傷害，等牠放下再打'); } }
   f.hp = Math.max(0, f.hp - n); S.boss = foes.reduce((t, x) => t + x.hp, 0);
   pop(String(Math.round(n)), big ? 'big' : '', f.g, (FOE.top ?? 3) + (FOE.fly ?? 0));
