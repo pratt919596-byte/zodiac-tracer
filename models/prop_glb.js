@@ -13,12 +13,27 @@ const loader = new GLTFLoader(), cache = {};
 const propOutline = outlineMat.clone();
 propOutline.uniforms.thickness.value = 0.06;
 
+// models/src/squeeze.py 壓過的模型（primitive 的 extras.q）：還原成一般的格式，後面的程式和沒壓過的一樣用
+function unpack(g) {
+  const q = g.userData.q, n = g.attributes.position.count, { position: p, normal: m, color: c } = g.attributes;
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Uint16Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 3; k++) { P[i * 3 + k] = p.getComponent(i, k) * q.s + q.c[k]; if (m) N[i * 3 + k] = m.getComponent(i, k); }
+    if (c) for (let k = 0; k < 4; k++) { const v = c.getComponent(i, k); C[i * 4 + k] = Math.round((k < 3 ? v * v : v) * 65535); }   // 顏色是開根號存的
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  if (m) g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  if (c) g.setAttribute('color', new THREE.BufferAttribute(C, 4, true));
+  g.computeBoundingBox(); g.computeBoundingSphere();
+}
+
 function toon(src) {
   const root = src.scene;
   const meshes = [];
   root.traverse(o => { if (o.isMesh) meshes.push(o); });
   for (const o of meshes) {
     const g = o.geometry, m = o.material;
+    if (g.userData.q) { unpack(g); delete g.userData.q; }
     o.material = new THREE.MeshToonMaterial({ map: m.map, color: m.map || g.attributes.color ? 0xffffff : m.color,
       vertexColors: !!g.attributes.color, gradientMap: ramp, side: m.side });
     // 反光（2026-12-15 試做）：頂點色的 alpha < 1 的地方（建模時標的金屬）加一道亮點；alpha＝1－反光強度。材質不透明，alpha 不會讓東西變透明
@@ -47,7 +62,7 @@ function toon(src) {
   return root;
 }
 
-const VER = { hj_moon_cave: 4, hj_moon_cave_f2: 2, hj_moon_cave_f3: 2, hj_moon_cave_f4: 2, hj_castle_maze: 2, hk_props: 2, tq_tower_int: 2, yj_int_inn_2f: 2 };   // 重做過的模型加版本號：手機會把 glb 留一小時，舊模型配新的 json（擋路資料）會對不上
+const VER = { hj_moon_cave: 4, hj_moon_cave_f2: 2, hj_moon_cave_f3: 2, hj_moon_cave_f4: 2, hj_castle_maze: 2, hk_props: 2, tq_tower_int: 2, yj_arena: 2, yj_beacon: 2, yj_chief_house: 2, yj_drawbridge: 2, yj_house_a: 2, yj_house_b: 2, yj_inn: 2, yj_int_chief_house: 2, yj_int_house: 2, yj_int_inn: 2, yj_int_inn_2f: 3, yj_int_item_shop: 2, yj_int_smithy: 2, yj_item_shop: 2, yj_props: 2, yj_smithy: 2, yj_stone_bridge: 2, yj_training: 2, yj_wake_beach: 2 };   // 重做過的模型加版本號：手機會把 glb 留一小時，舊模型配新的 json（擋路資料）會對不上
 export async function loadProp(name) {
   const url = new URL(`./buildings/${name}.glb${VER[name] ? `?v=${VER[name]}` : ''}`, import.meta.url).href;
   cache[name] ??= loader.loadAsync(url).catch(() => loader.loadAsync(url)).catch(() => loader.loadAsync(url)).then(toon)   // 手機網路斷一下就再抓一次
