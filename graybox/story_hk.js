@@ -1,6 +1,7 @@
 // 海羯島（第一章）的劇情事件，照 docs/劇情_海羯島_事件與觸發.md（v2）。座標是地圖像素（docs/地圖/海羯島.html）；室內是公尺。
-// 2026-12-14 第一段：主線 K01～K20 整條走得通。野外的小怪、兩隻中型怪真的能打；磐督還沒有戰鬥畫面（只能跳過）。
-// 還沒做（下一段）：兩間店的貨和提神飲料、三條支線、磐督的戰鬥畫面、居民睡著的動作、礦坑城專門的怪。
+// 2026-12-14 第一段：主線 K01～K20 整條走得通。野外的小怪、兩隻中型怪真的能打。
+// 2026-12-15 第二段：磐督接上戰鬥畫面（照時間表出招、岩牆彈滾石、準時休息 3 秒）。
+// 還沒做：兩間店的貨和提神飲料、三條支線、解封動畫、居民睡著的動作、礦坑城專門的怪。
 import { heroKind } from './save.js';
 import { pack } from './story.js';
 import { shakeOn } from './settings.js';
@@ -377,7 +378,7 @@ export const haijie = {
         await S.line('', '（岩石一層一層爬上他的身體。懷錶嵌進胸口，變成一面大鐘面。）');
       }
       bossIntro = false;
-      if (!await S.fight('磐督', 'pandu_boss', null)) return mineOut(S);   // shortcut: 磐督還沒有戰鬥畫面，只能跳過；做好之後把這裡換成 'pandu'
+      if (!await S.fight('磐督', 'pandu_boss', 'pandu')) return mineOut(S);   // 2026-12-15 接上戰鬥畫面（戰鬥介面.html 的 panduTick）
       S.set('hk.boss');
       if (boss) boss.h.visible = false; if (man) man.h.visible = true;
       window.graybox.I.cine = { pos: new V(4, 3.6, 5), look: new V(0, 1.8, -2) };

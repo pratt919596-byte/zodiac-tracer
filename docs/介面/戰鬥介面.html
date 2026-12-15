@@ -166,7 +166,7 @@
     <h2>戰鬥介面示意</h2>
     <p style="margin:0 0 8px" id="intro">直向手機、序章的赤鬥戰。按鈕都可以按，數值是示意用。</p>
     <b>魔王</b>
-    <div class="seg" data-k="boss"><button data-v="chidou">赤鬥（序章）</button><button data-v="shishou">汐守（第一章）</button><button data-v="hengyin">衡音（第一章）</button></div>
+    <div class="seg" data-k="boss"><button data-v="chidou">赤鬥（序章）</button><button data-v="shishou">汐守（第一章）</button><button data-v="hengyin">衡音（第一章）</button><button data-v="pandu">磐督（第一章）</button></div>
     <ul id="bossTips" hidden>
       <li><b>汐守</b>：背著大蟹殼，殼關著的時候普攻只剩 5%、法術 10%，<b>△ 火球打在殼上只會冒煙</b>（水剋火）。</li>
       <li><b>水砲</b>：她舉起大鉗子（「外面太危險了！」）約 1.4 秒後射出。身上有 <b>○ 護盾</b>就會彈回去打她的臉：暈眩 5 秒、<b>殼打開</b>（暈完之後隔 10 秒才會再射），這時全部 ×1.5（火球打腹部還是被水剋，×0.5）。學會 □ 岩牆的話，用岩牆擋更痛（土剋水）、暈得更久。</li>
@@ -294,6 +294,8 @@ const BOSS = MOB ? { id: 'mob', lv: LV, name: FOE.name, star: '', sym: null, mar
   ? { id: 'shishou', lv: 12, name: '汐守', star: '橫甲座', sym: 'shield', mark: '○', el: 'water', D: 18, hp: 200, mp: 90, maxHp: 11200, size: 1.5, r: 3.6, goal: '打倒汐守，解開橫甲座的封印', tip: ['汐守會舉起大鉗子射水砲', '畫 ○ 護盾把水砲彈回去！'] }
   : Q.get('boss') === 'hengyin'   // 2026-12-14 天衡島：血量照第一章（11,200），打法還沒模擬過
   ? { id: 'hengyin', lv: 13, name: '衡音', star: '天衡座', sym: 'wind', mark: '๑', el: 'wind', D: 18, hp: 200, mp: 90, maxHp: 11200, size: 1.4, r: 2.4, goal: '打倒衡音，解開天衡座的封印', tip: ['衡音出招後天秤會歪一邊：趁機用 △ 火球', '她喊「決定不了」時，畫螺旋把天秤轉回來！'] }
+  : Q.get('boss') === 'pandu'   // 2026-12-15 海羯島：血量照第一章（11,200），打法還沒模擬過
+  ? { id: 'pandu', lv: 14, name: '磐督', star: '海羯座', sym: 'wall', mark: '□', el: 'earth', D: 18, hp: 200, mp: 90, maxHp: 11200, size: 1.5, r: 3, goal: '打倒磐督，解開海羯座的封印', tip: ['磐督照時間表出招：揮鎚、丟石頭、推滾石', '推滾石時畫 □ 岩牆彈回去；他休息的 3 秒是破綻'] }
   : { id: 'chidou', lv: 5, exp: 40, name: '赤鬥', star: '焰角座', sym: 'fire', mark: '△', el: 'fire', D: 10, hp: 140, mp: 65, maxHp: 10000, size: 1.4, r: 2.2, goal: '打倒赤鬥，解開焰角座的封印', tip: ['赤鬥會低頭衝鋒', '閃開，讓他撞上石柱！'] };
 // 元素相剋（設計文件 §4）：水剋火、火剋風、風剋土、土剋水
 const EL_OF = { fire: 'fire', sun: 'fire', arrow: 'fire', ice: 'water', wind: 'wind', thunder: 'wind', wall: 'earth', quake: 'earth', vine: 'earth' }, BEATS = { water: 'fire', fire: 'wind', wind: 'earth', earth: 'water' };
@@ -454,6 +456,10 @@ else if (!MOB && Q.get('boss') === 'hengyin') loadProp('tq_tower_top').then(m =>
   scene.add(m); pillars = []; floorR = 10.8; app.style.backgroundImage = 'none';
   scene.background = new THREE.Color(0xbfe3f2); scene.fog = new THREE.Fog(0xbfe3f2, 60, 140);
 });
+else if (!MOB && Q.get('boss') === 'pandu') loadProp('hk_mine_boss').then(m => {   // 磐督在礦坑城的魔王廳打：跟島上走進去的是同一個模型，長方形的地板
+  scene.add(m); pillars = []; RECT = [13, 8.5]; app.style.backgroundImage = 'none';   // shortcut: 牆邊的家具沒有擋路，只把人留在中間的空地；試玩覺得會穿進家具再照 json 的 blocks 補
+  scene.background = new THREE.Color(0x2a2420); scene.fog = new THREE.Fog(0x2a2420, 45, 95);
+});
 else if (!MOB) Promise.all([loadProp('yj_arena'), fetch('../../models/buildings/yj_arena.json').then(r => r.json())]).then(([m, d]) => {
   scene.add(m); pillars = d.pillars; floorR = d.floorR - 1.5; standR = Math.min(...d.walls.filter(w => w[1] > 0.5 || w[3] > 0.5).map(w => Math.hypot(w[0], w[1])));
   for (const n of ['gate_L', 'gate_R']) { const g = m.getObjectByName(n); if (g) g.rotation.y = d.gateOpen[n]; }
@@ -541,6 +547,7 @@ function setHero(kind) { loadHero(kind).then(h => { if (H) me.remove(H); H = h; 
   const L = HERO?.look; if (L && Object.keys(L).length) { h.userData.setStaff?.(L.staff); h.userData.setRobe?.(L.robe); h.userData.setShoes?.(L.shoes); } }); }   // 2026-12-14：照存檔穿的法杖、法袍、鞋子（以前進戰鬥都變回初始裝備）
 setHero(Q.get('hero') ?? 'boy');
 if (BOSS.id === 'shishou') loadHero('shishou_armor').then(h => { B = h; h.scale.setScalar(CHAR * BS); boss.add(h); aura.color.set(0x3aa0ff); shishouAnim(h); });
+else if (BOSS.id === 'pandu') loadHero('pandu_boss').then(h => { B = h; h.scale.setScalar(CHAR * BS); boss.add(h); aura.color.set(0xd9a066); });
 else if (BOSS.id === 'hengyin') loadHero('hengyin_boss').then(h => { B = h; h.scale.setScalar(CHAR * BS); boss.add(h); aura.color.set(0x9fe0c0); });
 else if (!MOB) loadHero('chidou').then(h => { B = h; h.scale.setScalar(CHAR * BS); boss.add(h); hornsOn(h); });
 // 角上的火跟著頭的骨頭（2026-12-14：以前固定在身體上方，暈眩時頭在晃、火停在原地）：剛載好時把兩個角的位置換成頭骨頭的座標，之後每一幀照頭現在的位置算回來
@@ -614,7 +621,7 @@ function walk(dt) {
 // ---------- 狀態 ----------
 const S = {};
 function reset() {
-  for (const o of [...(S.jets ?? []), ...(S.rings ?? []), ...(S.orbs ?? [])]) scene.remove(o.m);
+  for (const o of [...(S.jets ?? []), ...(S.rings ?? []), ...(S.orbs ?? [])]) scene.remove(o.m, o.mark); if (S.wallM) { scene.remove(S.wallM); S.wallM = null; }
   Object.assign(S, { vx: 0, vz: 0, shells: [], hp: Math.round(BOSS.hp * 0.9), hpMax: BOSS.hp, mp: Math.round(BOSS.mp * 0.8), mpMax: BOSS.mp, boss: BOSS.maxHp, bossMax: BOSS.maxHp, jets: [], rings: [], orbs: [], wall: 0, slamCd: 6, shots: 0, smoked: false, phase: 1, open: false, combo: 0, comboT: 0, counter: 0, slow: 0, holding: false, holdT: 0, shake: 0, chargeDist: 0, backT: 0, heat: 0, st: 'chase', stT: 0, atkCd: 1.5, chargeCd: 4, burn: 0, inv: 0, clone: S.clone ?? false, me: 'self',
     cd: { atk: 0, dodge: 0, item: 0 }, gaze: 0, dash: 0, gazeMax: 5, final: false, shield: 0, over: false,
     items: [{ icon: 'hp_s', name: '小回復藥', n: 5, use: () => heal(BOSS.id !== 'chidou' ? 80 : 40) }, { icon: 'mp_s', name: '小星露', n: BOSS.id !== 'chidou' ? 5 : 3, use: () => { S.mp = Math.min(S.mpMax, S.mp + 30); pop('+30 MP', 'heal', me, 4.6); } }, ...BOSS.id === 'chidou' ? [{ icon: 'balm', name: '清涼膏', n: 2, use: () => { S.burn = 0; toast('燒傷解除了'); } }] : []] });
@@ -638,7 +645,7 @@ function render() {
   $('bbar').querySelector('i').style.background = MOB ? LAYER[2] : LAYER[S.phase - 1]; $('bbar').style.background = MOB ? '#0000' : LAYER[S.phase] ?? '#0000';   // 一般的怪：一條血（全部加起來）
   if (MOB) { const n = foes.filter(f => !f.dead).length, t = GANG ? `${FOE0.name}一夥 ×${n}` : `${FOE0.name}${NFOE > 1 ? ` ×${n}` : ''}`; if (bossName.textContent !== t) bossName.textContent = t; }
 
-  $('state').textContent = S.final ? '星座浮現' : S.open ? (BOSS.id === 'shishou' ? '殼打開了！' : '破綻！暈眩中') : S.st === 'charge' || S.st === 'roar' ? '衝鋒！' : S.st === 'guard' ? '格擋中' : S.st === 'aim' ? '水砲！' : S.st === 'slam' ? '漲潮！' : ''; $('state').className = S.open || S.final ? 'open' : ''; $('state').hidden = !$('state').textContent;
+  $('state').textContent = S.final ? '星座浮現' : S.open ? (BOSS.id === 'shishou' ? '殼打開了！' : S.st === 'rest' ? '準時休息：破綻！' : '破綻！暈眩中') : S.st === 'roll' ? '滾石！畫 □' : S.st === 'charge' || S.st === 'roar' ? '衝鋒！' : S.st === 'guard' ? '格擋中' : S.st === 'aim' ? '水砲！' : S.st === 'slam' ? '漲潮！' : ''; $('state').className = S.open || S.final ? 'open' : ''; $('state').hidden = !$('state').textContent;
   $('status').innerHTML = (S.burn > 0 ? `<span class="st"><img class="ic" src="../../models/icons/st_burn.png" alt="">燒傷 ${Math.ceil(S.burn)}</span>` : '') + (S.shield > 0 ? `<span class="st"><img class="ic" src="../../models/icons/st_shield.png" alt="">護盾 ${Math.ceil(S.shield)}</span>` : '');
   $('face').classList.toggle('clone', S.me === 'clone'); $('swap').hidden = !S.clone;
   for (const k of ['atk', 'dodge']) $(k).querySelector('.cd').style.setProperty('--p', `${S.cd[k] / { atk: 0.4, dodge: 0.6 }[k] * 100}%`);
@@ -757,6 +764,11 @@ function cast(name, score) {   // 畫對了：扣魔力、放法術
   toast(`${perfect ? '完美！' : ''}${info.spell}`, `${info.shape}・準度 ${Math.floor(r.score * 100)}%${perfect ? '・威力 +30%' : ''}`);
   if (r.name === 'shield') { S.shield = 6; shieldFx(); burst(me.position.clone().add(V(0, 2, 0)), 0x8fd8ff, 14, 1.4, 5); }
   else if (r.name === 'wall' && BOSS.id === 'shishou') { S.wall = 4; burst(me.position.clone().add(V(Math.sin(me.rotation.y) * 2, 1.5, Math.cos(me.rotation.y) * 2)), 0xd9a066, 18, 1.8, 6); }   // 汐守戰：岩牆立在面前，水砲撞上會彈回去（土剋水）
+  else if (r.name === 'wall' && BOSS.id === 'pandu') {   // 磐督戰：面前立一道岩牆 5 秒，滾石撞上會彈回去
+    if (S.wallM) scene.remove(S.wallM);
+    S.wall = 5; S.wallM = new THREE.Mesh(new THREE.BoxGeometry(perfect ? 6 : 4.8, 3.4, 1), new THREE.MeshLambertMaterial({ color: 0xb08a5a }));
+    S.wallM.position.set(me.position.x + Math.sin(me.rotation.y) * 2.4, 1.7, me.position.z + Math.cos(me.rotation.y) * 2.4); S.wallM.rotation.y = me.rotation.y; scene.add(S.wallM);
+    burst(S.wallM.position, COLOR.wall, 18, 1.8, 6); sfx('charge'); }
   else if (r.name === 'wind' && BOSS.id === 'hengyin' && S.st === 'judge') {   // 衡音戰：天秤失衡時畫螺旋，把天秤轉回來 → 她暈眩（破綻）
     setSt('stun', 4.5, 'stun'); S.chargeCd = 20; S.shake = 0.3; burst(boss.position.clone().add(V(0, 5 * BS, 0)), 0xbff5dd, 26, 2, 12); swirl(hitAt(), COLOR.wind, perfect); toast('天秤轉回來了！', '衡音暈眩：破綻，傷害 ×1.5', true); }
   else if (r.name === 'heal') { heal(30); S.burn = 0; for (let i = 0; i < 24; i++) spark(me.position.clone().add(V((Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3)), 0x7dff8a, 0.8, 1, V(0, 3, 0), 0.5); }
@@ -802,6 +814,7 @@ function bossTick(dt) {
   if (S.final || S.over || !B) return;
   if (BOSS.id === 'shishou') return shishouTick(dt);
   if (BOSS.id === 'hengyin') return hengyinTick(dt);
+  if (BOSS.id === 'pandu') return panduTick(dt);
   const b = boss.position, p = me.position, dx = p.x - b.x, dz = p.z - b.z, dist = Math.hypot(dx, dz), face = Math.atan2(dx, dz);
   const fast = [1, 1, 1.25, 1.5][S.phase];   // 第二、三階段變快
   S.stT -= dt; S.atkCd -= dt; S.chargeCd -= dt; S.open = S.st === 'stun';
@@ -888,6 +901,71 @@ function hengyinTick(dt) {
     if (!w.hit && Math.abs(d - w.r) < 0.9) { w.hit = true; if (S.inv > 0) hurtMe(0, ''); else if (S.shield > 0) toast('護盾擋住了風刃'); else hurtMe(Math.round(16 * K * rnd()), '被風刃割到了！'); }
     if (w.r > 22) { scene.remove(w.m); S.rings.splice(i, 1); }
   }
+}
+// ---------- 磐督（2026-12-15）：照固定的時間表出招，順序永遠一樣：揮鎚 → 丟石頭 → 推滾石 → 準時休息 3 秒（破綻）。
+// 滾石撞上 □ 岩牆會彈回去砸他（主要的傷害來源，暈 2.5 秒後接著休息）。HP 一半以下「加班」：每一招間隔縮短，休息還是 3 秒。
+// shortcut: 胸口鐘面的指針、牆上的大鐘還不會指現在是哪一招（只靠提示字和上面的狀態字）；兩把鎚子沒掛在手上；數值沒模擬過，試玩後再調。
+const PANDU = [['swing', 0.9, 'attack', '一點鐘：揮鎚', '離開他的正面'], ['throw', 1, 'cast', '兩點鐘：丟石頭', '紅圈是落點，走開'], ['roll', 1.5, 'roar', '三點鐘：推滾石', '畫 □ 立一道岩牆，把滾石彈回去！']];
+function panduTick(dt) {
+  const b = boss.position, p = me.position, dx = p.x - b.x, dz = p.z - b.z, dist = Math.hypot(dx, dz) || 1e-6, face = Math.atan2(dx, dz);
+  const fast = S.boss < S.bossMax / 2 ? 1.4 : 1, go = n => { if (S.anim !== n) { S.anim = n; B.userData.play(n); } };
+  if (fast > 1 && !S.overtime) { S.overtime = true; toast('「加班！」', '時間表變快了，休息還是 3 秒', true); }
+  S.stT -= dt; S.wall = Math.max(0, S.wall - dt); S.open = S.st === 'rest' || S.st === 'stun';
+  if (S.wallM && S.wall <= 0) { burst(S.wallM.position, COLOR.wall, 10, 1.4, 5); scene.remove(S.wallM); S.wallM = null; }
+  const next = () => { setSt('chase', 2.3 / fast); S.anim = ''; };
+  if (S.st === 'chase') {   // 兩招之間：慢慢走向主角；時間到就照表出下一招，三招出完就休息
+    boss.rotation.y = face;
+    if (dist > 6) { const v = 3.2 * fast * dt; b.x += dx / dist * v; b.z += dz / dist * v; go('walk'); } else go('idle');
+    if (S.stT <= 0) {
+      const k = (S.shots = (S.shots ?? 0) + 1) % 4;   // 1 揮鎚、2 丟石頭、3 推滾石、0 休息
+      if (!k) { setSt('rest', 3, 'idle'); S.anim = ''; toast('「十二點。準時休息。」', '3 秒破綻：傷害 ×1.5', true); }
+      else { const [st, t, anim, say, how] = PANDU[k - 1]; setSt(st, t / fast, anim); S.anim = ''; toast(say, how, true); }
+    }
+  } else if (S.st === 'swing') {
+    if (S.stT <= 0) {   // 揮鎚：前方 130°、7.5 公尺
+      const ang = Math.abs(((face - boss.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      if (dist < 7.5 && ang < Math.PI * 0.36) hurtMe(Math.round(22 * K * rnd()), '被鎚子打中了！');
+      burst(b.clone().add(V(Math.sin(boss.rotation.y) * 3.5, 1, Math.cos(boss.rotation.y) * 3.5)), COLOR.wall, 16, 2, 9); S.shake = 0.25; next();
+    }
+  } else if (S.st === 'throw') {
+    boss.rotation.y = face;
+    if (S.stT <= 0) {   // 丟石頭：飛 1.1 秒，落在主角現在站的地方（紅圈）
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1.3), new THREE.MeshLambertMaterial({ color: 0x7a6a5a })), from = b.clone().add(V(0, 5 * BS, 0)), to = p.clone();
+      m.position.copy(from); scene.add(m); S.jets.push({ m, from, to, t: 0, mark: landMark(to, 2.8) }); next();
+    }
+  } else if (S.st === 'roll') {
+    boss.rotation.y = face;
+    if (S.stT <= 0) {   // 推滾石：貼著地面直直滾向主角現在的方向
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1.7, 1), new THREE.MeshLambertMaterial({ color: 0x8a7458, flatShading: true }));
+      m.position.set(b.x + dx / dist * 3.5, 1.7, b.z + dz / dist * 3.5); scene.add(m); S.jets.push({ m, roll: true, dir: V(dx / dist, 0, dz / dist), back: false, passed: false }); S.shake = 0.2; next();
+    }
+  } else if (S.stT <= 0) { if (S.st === 'stun') { S.shots = 4; setSt('rest', 3, 'idle'); S.anim = ''; } else next(); }   // 暈完直接接休息（中間不走動，破綻才連得起來）；休息完回到時間表
+  keepIn(b, 2);
+  for (let i = S.jets.length - 1; i >= 0; i--) {
+    const j = S.jets[i], q = j.m.position, gone = () => { scene.remove(j.m, j.mark); S.jets.splice(i, 1); };
+    if (!j.roll) {   // 丟出來的石頭：沿著弧線飛
+      j.t += dt / 1.1; q.lerpVectors(j.from, j.to, Math.min(1, j.t)); q.y += Math.sin(Math.min(1, j.t) * Math.PI) * 5;
+      if (j.t >= 1) { burst(j.to, COLOR.wall, 16, 1.8, 8); S.shake = 0.2; if (Math.hypot(p.x - j.to.x, p.z - j.to.z) < 2.8) hurtMe(S.inv > 0 ? 0 : Math.round(20 * K * rnd()), '被石頭砸到了！'); gone(); }
+      continue;
+    }
+    j.m.rotation.x += dt * 6;
+    if (j.back) {   // 彈回去：直直滾向磐督
+      const d = Math.hypot(b.x - q.x, b.z - q.z) || 1e-6; q.x += (b.x - q.x) / d * 20 * dt; q.z += (b.z - q.z) / d * 20 * dt;
+      if (d < BOSS.r + 1) { gone(); panduHit(); }
+      continue;
+    }
+    q.addScaledVector(j.dir, 13 * dt);
+    if (S.wallM && Math.hypot(q.x - S.wallM.position.x, q.z - S.wallM.position.z) < 3) {   // 撞上岩牆：牆碎掉，滾石彈回去
+      j.back = true; burst(q, COLOR.wall, 22, 2, 10); S.shake = 0.3; sfx('charge'); scene.remove(S.wallM); S.wallM = null; S.wall = 0; toast('岩牆把滾石彈回去了！', '', true);
+    } else if (!j.passed && Math.hypot(q.x - p.x, q.z - p.z) < 2.3) { j.passed = true; hurtMe(S.inv > 0 ? 0 : Math.round(30 * K * rnd()), '被滾石撞到了！'); }
+    else if (Math.abs(q.x) > (RECT?.[0] ?? floorR) + 2 || Math.abs(q.z) > (RECT?.[1] ?? floorR) + 2) { burst(q, COLOR.wall, 14, 1.6, 7); gone(); }
+  }
+}
+function panduHit() {   // 自己的滾石砸回身上：暈 2.5 秒，醒來接著照表走（下一格是休息）
+  if (S.final || S.over) return;
+  setSt('stun', 2.5, 'stun'); S.anim = ''; S.open = true; S.shots = 3; S.shake = 0.45; burst(boss.position.clone().add(V(0, 3.4 * BS, 0)), COLOR.wall, 28, 2.2, 12);
+  impact(hitAt(), COLOR.wall, FX.charge); toast('轟！滾石砸回他身上！', '暈眩＋休息：連續 5.5 秒破綻', true);
+  hitBoss(25 * ATK * 8 * rnd(), true);   // 威力約蓄力的 8 倍（主要的傷害來源；汐守的水砲是 4 倍）
 }
 // ---------- 汐守：慢慢逼近、近身用大鉗子夾；舉起鉗子射水砲（○ 護盾／□ 岩牆彈回去＝暈眩、殼打開）；第二階段起拍地漲潮 ----------
 const K = BOSS.D / 10 * 0.35;   // 魔王傷害：跟赤鬥一樣 ×0.35，再照章節放大
