@@ -200,7 +200,7 @@
 <script type="module">
 import * as THREE from '../../lib/three.module.js';
 import { loadHero } from '../../models/hero_glb.js?v=13';
-import { loadProp } from '../../models/prop_glb.js';
+import { loadProp, propUrl } from '../../models/prop_glb.js';
 import { makeRecognizer } from '../../gesture.js';
 import { SYMBOLS, INFO } from '../../symbols.js';
 import { shakeOn, applyStick } from '../../graybox/settings.js';
@@ -269,7 +269,7 @@ const Q = await (async () => {
   const got = new Promise(r => addEventListener('message', e => { if (e.origin === location.origin && e.data?.fight) r(e.data.fight); }));
   parent.postMessage({ warm: 'ready' }, location.origin);
   const file = new THREE.FileLoader().setResponseType('arraybuffer'), M = new URL('../../models/', location.href);
-  for (const u of [`hero_${q.get('hero') ?? 'boy'}.glb?v=4`, 'staffs.glb', ...Object.keys(FOES).filter(k => (FOES[k].isle ?? 'yj') === (q.get('isle') || 'yj')).map(k => `${k}.glb`), 'chidou.glb', 'buildings/yj_training.glb', q.get('isle') === 'hj' ? 'buildings/hj_castle_int.glb' : 'buildings/yj_arena.glb'])
+  for (const u of [`hero_${q.get('hero') ?? 'boy'}.glb?v=4`, 'staffs.glb', ...Object.keys(FOES).filter(k => (FOES[k].isle ?? 'yj') === (q.get('isle') || 'yj')).map(k => `${k}.glb`), 'chidou.glb', propUrl('yj_training'), propUrl(q.get('isle') === 'hj' ? 'hj_castle_int' : 'yj_arena')])
     file.loadAsync(new URL(u, M).href).catch(() => {});   // 載不到的沒關係，開打時會再抓
   return new URLSearchParams(await got);
 })(), T0 = performance.now();   // T0：這場開始的時間（備好的頁早就開了）
