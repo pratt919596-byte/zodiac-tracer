@@ -1,6 +1,6 @@
 // 設定頁（docs/介面/設定.html）存在 localStorage star:settings 的東西：每次用的時候現讀，改了設定不用重新載入
 // 版本號：開發時是 dev；python deploy.py 部署時換成「月日-時分」。畫面角落和回報內容（設定.html）都用這個
-export const VERSION = '1215-1015';
+export const VERSION = '1215-1139';
 // 測試用的網址參數（?reset 清存檔、?flags= 跳關、?all 傳送石全開）只有在自己電腦上才有效；線上版一律不理（2026-12-15：連結被亂傳時，點到的人存檔會不見）
 export const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 export const setting = (k, def) => { try { return JSON.parse(localStorage.getItem('star:settings'))?.[k] ?? def; } catch { return def; } };

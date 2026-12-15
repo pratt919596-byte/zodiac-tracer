@@ -4,7 +4,7 @@
 // 2026-12-15 第三段：兩間店、提神飲料、三條支線（kq1 寄信、kq2 安眠草、kq3 礦坑深處）、鐘停後居民躺著睡。
 // 還沒做：解封動畫、礦坑城專門的怪（都要先有圖和模型）。
 import { heroKind } from './save.js';
-import { pack } from './story.js';
+import { playVideo, pack } from './story.js';
 import { shakeOn } from './settings.js';
 
 const STONE = [450, 1035], PLAZA = [450, 815], BOARD = [470, 797], QUARRY = [700, 855], LIZARD = [313, 712], TOWER = [450, 548], CART = [450, 440], LOOKOUT = [270, 235], PIER = [450, 1066];
@@ -455,7 +455,7 @@ export const haijie = {
       await S.black(true);
       S.g.sky.set('night');
       S.set('hk.sealed', 'hk.night');
-      // shortcut: 海羯島的解封動畫還沒做（其他島是 playVideo unseal_*.mp4），做好再加回來
+      await playVideo(S, '../models/art/unseal_haijie.mp4');   // 解封動畫：共用的前半（光升空）＋海羯座亮起來、鐘停了全島睡著（美術提示詞 23.3、23.6b）
       await S.g.go(null);
       await S.black(false);
       await S.line('', '海羯座在夜空裡亮了起來。');
