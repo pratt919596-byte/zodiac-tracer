@@ -13,7 +13,7 @@ const BEACONS = [   // 火盆在模型中心，頂上平台高 10.25（yj_beacon
 const onTop = (S, b) => S.dist(b.at) < 3.4 && S.g.player.position.y > S.g.G(...b.at) + 8;   // 站在頂上平台（火盆四周）
 const BRAZIER = [450, 930];   // 廣場正中間的大火盆（焰角島.html 的 blocks 有一塊擋路）；解封那一刻才燒起來
 const VILLAGE_FIRES = [[450, 917], [439, 937], [461, 937]];
-const FESTIVAL = [422, 922];   // 小焰的祭典火堆：廣場西北角自己一個火坑（支線完成才點；以前火飄在路人身上、底下沒有火坑）   // 大火盆四周排成 △ 的三個小火坑，每點一座烽火台亮一個
+const FESTIVAL = [422, 922];   // 小焰的祭典火堆：廣場西北角自己一個火坑（支線完成才點；以前火飄在路人身上、底下沒有火坑）   // 大火盆四周排成 △ 的三個小火坑：也是支線完成才點
 const GUARD = [644, 401], STATUE_REST = [690, 392];   // 石像擋在東烽火台的樓梯口（樓梯從門口右邊開始往上繞）；打完退到旁邊
 const lit = S => BEACONS.filter(b => S.has(b.flag)).length;
 
@@ -104,7 +104,7 @@ function burn(f, t, i) {
   }
   const g = f.userData.glow; g.material.opacity = 0.45 + 0.12 * Math.sin(t * 11 + i) + 0.08 * Math.sin(t * 23 + i * 3);
 }
-function firePits(S) {   // 廣場的三個小火坑：一圈石頭圍著炭，烽火台點一座、這裡亮一個
+function firePits(S) {   // 廣場的三個小火坑：一圈石頭圍著炭，小焰的火種支線完成才點（跟祭典火坑一起）
   const { THREE, scene, wx, wz, G } = S.g;
   const stone = new THREE.MeshToonMaterial({ color: 0x8a5a4a }), coal = new THREE.MeshToonMaterial({ color: 0x2a2420 });
   const rock = new THREE.DodecahedronGeometry(0.22), bed = new THREE.CylinderGeometry(0.42, 0.48, 0.12, 10);
@@ -232,7 +232,7 @@ function showLamps(S) {   // 亮的：燈泡變亮黃、外面一團光；暗的
   lamps?.forEach((l, k) => { const on = k < lit(S); l.bulb.material.color.set(on ? 0xffe27a : 0x3a3028); l.glow.visible = on; });
 }
 function lightBeacon(S, b, i) {
-  fires[b.flag] ??= [flame(S, b.at, 10.25, 1.8), flame(S, VILLAGE_FIRES[i], 0.2, 0.6)];
+  fires[b.flag] ??= flame(S, b.at, 10.25, 1.8);   // 2026-12-15：廣場的三個小火坑不跟著點，要等小焰的火種支線（each 裡看 sq1.done）
 }
 function triangle(S, grow = false) {   // 三座烽火台之間的火線，在地圖上畫出 △；grow：一條一條燒過去（Y12 的演出，約 3.6 秒），不然直接畫好（讀檔）
   if (fires.tri) return Promise.resolve();
@@ -870,7 +870,7 @@ yanjiao.each = (S, dt) => {
   baseEach(S, dt);
   if (!S.has('yj.trial') && !S.g.room) shy(S, dt);
   showMarks(S); medalGlint(S); revive(S);
-  if (S.has('sq1.done') && !festival) festival = flame(S, FESTIVAL, 0.2, 0.6);   // 跟三個小火坑一樣大小
+  if (S.has('sq1.done') && !festival) festival = [FESTIVAL, ...VILLAGE_FIRES].map(at => flame(S, at, 0.2, 0.6));   // 祭典火坑和大火盆四周的三個小火坑一起點（2026-12-15：以前三個小火坑跟著烽火台點、解封就全亮）
   if (challenge.t0) {
     if ((S.tick = (S.tick ?? 0) + dt) > 0.5) { S.tick = 0; S.goal(); }
     if (!left()) { challenge.t0 = 0; endPack(S); S.toast(`時間到！${challenge.n}／${CH_N}。再跟炎老說話可以重來`); S.goal(); }
