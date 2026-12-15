@@ -1113,10 +1113,13 @@ function mobTick(dt) {
   S.tgt = best; if (best) boss.position.copy(best.g.position);   // boss 只當瞄準點：普攻、法術飛向最近的那隻
   for (const f of foes) {
     FOE = f.F;
-    f.h?.userData.update(dt);
+    // 中型怪剩 30% 血以下：攻擊速度 175%（出招間隔、蓄力、收招、動作都變快；被打暈、卡住的時間不變，破綻照樣有）。2026-12-15
+    const rage = FOE.mid && !TRIAL && !f.dead && f.hp <= FOE.hp * 0.3, kt = rage && !['hurt', 'dizzy', 'stuck'].includes(f.st) ? 1.75 : 1;
+    if (rage && !f.rage) { f.rage = true; toast(`${FOE.name}發怒了！`, '攻擊變快了，看準了再翻滾', true); }
+    f.h?.userData.update(dt * (f.st === 'chase' ? 1 : kt));   // 走路的動作不加快，腳才不會滑
     if (f.dead || !f.h || S.over) continue;
     const b = f.g.position, dx = p.x - b.x, dz = p.z - b.z, dist = Math.hypot(dx, dz) || 0.01, face = Math.atan2(dx, dz);
-    f.stT -= dt; f.atkCd -= dt; f.ringCd -= dt; f.guardCd -= dt;
+    f.stT -= dt * kt; f.atkCd -= dt * kt; f.ringCd -= dt * kt; f.guardCd -= dt * kt;
     if (FOE.fly && FOE.miss) f.h.position.y += ((f.st === 'stuck' ? 0 : FOE.fly) - f.h.position.y) * Math.min(1, dt * 12);   // 判羽卡住：筆尖插到地上
     if (TRIAL && f.st === 'chase' && rank(f) >= 2) {   // 考驗：離主角第 3 近以後的在外圈繞，等前面的打完
       f.g.rotation.y = face; const want = 7.5, rad = (dist - want) * 1.5, tan = 2.2, v = dt;
@@ -1139,9 +1142,9 @@ function mobTick(dt) {
     } else if (f.st === 'chase') {
       f.g.rotation.y = face;
       if (dist > FOE.reach * 0.75) { const v = FOE.speed * dt; b.x += dx / dist * v; b.z += dz / dist * v; act(f, FOE.go); } else act(f, 'idle');
-      if ((FOE.spit || FOE.toss) && (f.farCd = (f.farCd ?? 3) - dt) <= 0 && dist > 7) { f.st = 'far'; f.stT = 0.9; act(f, 'attack'); if (!S.farTip) { S.farTip = true; toast(FOE.ink ? `${FOE.name}要噴墨了！` : FOE.spit ? '熔岩龜要吐熔岩了！' : '石像抓起一塊大石頭……', '看地上的圈，翻滾閃開', true); } }
-      else if (FOE.far && !TRIAL && (f.farCd = (f.farCd ?? 0.8 + Math.random() * 1.5) - dt) <= 0 && dist >= FOE.far.min && dist <= (FOE.far.max ?? 99)) farStart(f, face);
-      else if (FOE.pull && (f.pullCd = (f.pullCd ?? 4) - dt) <= 0 && dist > 5) { f.st = 'pull'; f.stT = 2; act(f, FOE.go); toast(`${FOE.name}把風往裡面捲……`, '被吸過去了！往外跑', true); }
+      if ((FOE.spit || FOE.toss) && (f.farCd = (f.farCd ?? 3) - dt * kt) <= 0 && dist > 7) { f.st = 'far'; f.stT = 0.9; act(f, 'attack'); if (!S.farTip) { S.farTip = true; toast(FOE.ink ? `${FOE.name}要噴墨了！` : FOE.spit ? '熔岩龜要吐熔岩了！' : '石像抓起一塊大石頭……', '看地上的圈，翻滾閃開', true); } }
+      else if (FOE.far && !TRIAL && (f.farCd = (f.farCd ?? 0.8 + Math.random() * 1.5) - dt * kt) <= 0 && dist >= FOE.far.min && dist <= (FOE.far.max ?? 99)) farStart(f, face);
+      else if (FOE.pull && (f.pullCd = (f.pullCd ?? 4) - dt * kt) <= 0 && dist > 5) { f.st = 'pull'; f.stT = 2; act(f, FOE.go); toast(`${FOE.name}把風往裡面捲……`, '被吸過去了！往外跑', true); }
       else if (FOE.ring && f.ringCd <= 0 && dist < (FOE.ringAll ? 99 : FOE.ringR ?? 16) - 2) { f.st = 'slam'; f.stT = FOE.slamT ?? 1.2; act(f, FOE.slamAnim ?? 'attack'); toast(`${FOE.name}舉起來了……`, '要砸地了！翻滾穿過震波', true); }
       else if (dist < FOE.reach && f.atkCd <= 0) { f.st = 'windup'; f.stT = FOE.wind; act(f, 'attack');
         if (FOE.two) { const to = V(p.x + S.vx, 0, p.z + S.vz); keepIn(to, 1); lob(b.clone().add(V(0, 4, 0)), to, 1, 2.2, 0.8, 0, 0xffffff); } }   // 兩顆頭各打各的：這顆啄，另一顆同時吐一顆風彈
