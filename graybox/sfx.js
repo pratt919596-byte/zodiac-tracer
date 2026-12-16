@@ -34,7 +34,7 @@ const host = () => { try { const t = window.top; return t !== window && t.__sfx 
 function unlock() {
   const h = host(); if (h) return h.unlock();   // iframe 裡碰的也算：在同一個觸控事件裡叫上層接回來
   try {
-    if (navigator.audioSession) navigator.audioSession.type = 'playback';   // iPhone：開著靜音鍵也出聲（遊戲音效，不是提示音）
+    if (navigator.audioSession) navigator.audioSession.type = 'ambient';   // iPhone：跟著靜音鍵，開了靜音就不出聲（2026-12-16 使用者要求；以前是 playback）
     if (!ctx) { ctx = new AudioContext(); load(ctx).then(b => bufs = b); }
     if (ctx.state !== 'running') ctx.resume();
   } catch { /* 沒有聲音裝置：安靜就好 */ }

@@ -99,6 +99,12 @@ const shape = (g, o) => {
   else g.fill(new Path2D(o.path));
 };
 
+// 熔岩流動（2026-12-16）：岩殼和發亮的裂縫用不同速度移動（graybox.js 的 lavaLook 各給一份貼圖）。河往下游流；池子（userData.pool）慢慢打轉
+function lavaFlow(m, t) {
+  if (m.userData.pool) { m.map.offset.set(0.12 * Math.sin(t * 0.07), 0.12 * Math.cos(t * 0.06)); m.emissiveMap.offset.set(0.2 * Math.sin(t * 0.05 + 1), 0.2 * Math.cos(t * 0.08)); return; }
+  m.map.offset.set(0.03 * Math.sin(t * 0.2), -t * 0.06); m.emissiveMap.offset.set(0.02 * Math.sin(t * 0.3), -t * 0.1);
+}
+
 export function makeTerrain(I, k) {
   const { S, wx, wz, mx, my, outline, roads, walls, inPoly, sample, scene } = k;
   const onLand = mask(g => {
@@ -265,7 +271,7 @@ export function makeTerrain(I, k) {
   }
   function update(dt, time, cam, me) {
     if (cam && me) hideTrees(cam, me);
-    for (const m of lavaMats) { m.emissiveIntensity = m.map ? 0.75 + 0.2 * Math.sin(time * 1.7) : 0.55 + 0.25 * Math.sin(time * 1.7); if (m.map) m.map.offset.set(0.03 * Math.sin(time * 0.2), -time * 0.025); }   // 有貼圖的（熔岩）慢慢往下游流
+    for (const m of lavaMats) { m.emissiveIntensity = m.map ? 0.75 + 0.2 * Math.sin(time * 1.7) : 0.55 + 0.25 * Math.sin(time * 1.7); if (m.map) lavaFlow(m, time); }   // 有貼圖的（熔岩）：流動
     glowMat.color.setHSL(0.06, 1, 0.5 + 0.1 * Math.sin(time * 2.3));
     if (!embers.length) return;
     const P = embers.geo.attributes.position.array;

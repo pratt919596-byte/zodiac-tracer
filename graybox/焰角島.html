@@ -48,6 +48,7 @@ startGraybox(withStory({
     { ellipse: [450, 935, 58, 58], color: 0xeadbb3, hill: 0 },    // 村莊
     { rect: [215, 870, 70, 56], color: 0xd8b98a, hill: 0 },       // 訓練場
     { ellipse: [292, 432, 62, 38], color: 0xc9875a, hill: 1.5, grass: 0xb08a4a, big: 0.35, props: { rock: 40 } },   // 熔岩龜後面的石堆（2026-12-13）：哥布林、蝙蝠躲在裡面
+    { ellipse: [150, 470, 58 * 1.15, 36 * 1.15], wobble: 4, color: 0x4a2e24, dip: 0 },   // 熔岩池的窪地（2026-12-16）：壓到 0 公尺、邊緣燒焦的深色斜坡，熔岩面（blocks 的熔岩池 y: 0.3）放在裡面
   ],
   forests: [{ ellipse: [185, 610, 125, 150], wobble: 2, count: 90, kind: 'burnt' }],   // wobble：邊界不規則，跟炭木林那一區同一個形狀（地圖 SVG 也是）
   bigGrass: [[437, 666, 3]],   // 大路西邊藏了星露的那一叢：放大成大草堆
@@ -69,7 +70,7 @@ startGraybox(withStory({
   blocks: [
     { path: 'M110 360 C100 210 190 110 330 130 C255 165 215 230 225 345 Z', h: 28, color: 0x5b2b22, pad: 1.5 }, // 西角峰；pad 1.5 像素＝0.6 公尺：尖端比主角的身體還細，以前繞過尖端時身體會從岩石裡穿過去（2026-12-14）
     { path: 'M790 360 C800 210 710 110 570 130 C645 165 685 230 675 345 Z', h: 28, color: 0x5b2b22, pad: 1.5 }, // 東角峰（跟西角峰左右對稱，一樣加 pad）
-    { ellipse: [150, 470, 58, 36], color: 0xff7a2a, lava: true },          // 熔岩池（平的，但不能走）
+    { ellipse: [150, 470, 58, 36], color: 0xff7a2a, lava: true, wobble: 4, y: 0.3 },   // 熔岩池（不能走）；2026-12-16：放在下面 zones 的窪地裡（y＝熔岩面幾公尺高，窪地底 0 公尺），邊緣不規則（wobble）
     { ellipse: [450, 930, 4.5, 4.5], color: 0xeadbb3 },          // 廣場的大火盆（模型在 story_yj.js；這塊只擋路，顏色跟村莊地面一樣）
     ...[[450, 917], [439, 937], [461, 937], [422, 922]].map(([x, y]) => ({ ellipse: [x, y, 2.2, 2.2], color: 0xeadbb3 })),   // 大火盆旁邊三個小火坑、小焰的祭典火坑（story_yj.js 的 VILLAGE_FIRES、FESTIVAL；2026-12-14：以前可以站上去、穿過去）
     { ellipse: [450, 430, 62, 62], h: 8, color: 0x6b3a2e, model: 'yj_arena', opensAt: ['yj.gate'], note: '三座烽火台都點亮了，角鬥場的大門打開了' },   // 角鬥場（朝南；三座烽火台都點亮＝劇情旗標 yj.gate，見 story_yj.js）

@@ -47,7 +47,7 @@ async function turnTo(S, a, rate = 1) {   // 原地慢慢轉向主角（rate：�
   a.h.userData.play('walk');
   for (let t = performance.now(), now; ; t = now) { await S.wait(16); now = performance.now();
     const d = ((Math.atan2(p.x - h.position.x, p.z - h.position.z) - h.rotation.y) % 6.283 + 9.425) % 6.283 - 3.1416;
-    if (Math.abs(d) < 0.03) break; h.rotation.y += Math.sign(d) * Math.min(Math.abs(d), rate * (now - t) / 1000); }   // 照真的過了多久轉：手機慢、快都一樣
+    if (Math.abs(d) < 0.03 || S.skipping) { if (S.skipping) h.rotation.y += d; break; } h.rotation.y += Math.sign(d) * Math.min(Math.abs(d), rate * (now - t) / 1000); }   // 照真的過了多久轉：手機慢、快都一樣
   a.h.userData.play('idle');
 }
 async function walk(S, a, pts, speed) {
@@ -56,6 +56,7 @@ async function walk(S, a, pts, speed) {
   for (const [px, py] of pts) {
     const tx = wx(px), tz = wz(py);
     a.h.rotation.y = Math.atan2(tx - h.x, tz - h.z);
+    if (S.skipping) { h.x = tx; h.z = tz; h.y = S.g.deckAt(h.x, h.z, h.y) ?? S.g.G(px, py); continue; }   // 跳過：直接到（2026-12-16：以前一步步走完，跳過像沒反應）
     for (let d = Math.hypot(tx - h.x, tz - h.z); d > 0.05; d = Math.hypot(tx - h.x, tz - h.z)) {
       const st = Math.min(d, speed * 0.03);
       h.x += (tx - h.x) / d * st; h.z += (tz - h.z) / d * st;
@@ -148,7 +149,7 @@ async function fireball(S, to, toY) {
   const balls = [0, 1, 2, 3, 4, 5].map(k => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: k ? 0xff7a2a : 0xffe08a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); sp.scale.setScalar(k ? 1.3 - k * 0.18 : 1.6); scene.add(sp); return sp; });
   const D = a.distanceTo(b), T = Math.min(900, 350 + 80 * D), arc = Math.min(3, 0.5 + D * 0.3);   // 站在火盆旁邊：短短一小段弧線
   const t0 = performance.now(), at = u => a.clone().lerp(b, u).setY(a.y + (b.y - a.y) * u + arc * Math.sin(Math.PI * u));
-  for (let u = 0; u < 1; u = (performance.now() - t0) / T) { balls.forEach((sp, k) => sp.position.copy(at(Math.max(0, u - k * 0.035)))); await S.wait(16); }
+  for (let u = 0; u < 1 && !S.skipping; u = (performance.now() - t0) / T) { balls.forEach((sp, k) => sp.position.copy(at(Math.max(0, u - k * 0.035)))); await S.wait(16); }
   balls.forEach(sp => scene.remove(sp));
 }
 // 附身的赤鬥（角鬥場裡、打倒前）：跟戰鬥畫面一樣，身體暗一點透著紅、身上一團紅光、兩隻角上燒著火；打倒後拿掉
@@ -190,7 +191,7 @@ function statueEyes(S, a, on) {
   if (!on) { for (const e of a.eyes) e.removeFromParent(); a.eyes = null; return; }
   flameTex ??= flameTexture(THREE);
   const head = a.h.getObjectByName('head') ?? a.h, s = [EYE.get('x'), EYE.get('y'), EYE.get('z'), EYE.get('r')];
-  a.eyes = [-1, 1].map(side => { const e = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: 0xff3a10, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false })); e.position.set(side * s[0], s[1], s[2]); e.scale.setScalar(s[3]); head.add(e); return e; });
+  a.eyes = [-1, 1].map(side => { const e = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: 0xff3a10, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); e.position.set(side * s[0], s[1], s[2] + 0.1); e.scale.setScalar(s[3]); head.add(e); return e; });   // 2026-12-16：要做深度測試（以前不做，石像背對鏡頭時紅光還是畫在頭的前面，看起來像沒跟著轉），往前移一點才不會被臉擋住一半
   const light = new THREE.PointLight(0xff4010, 3, 10); light.position.set(0, s[1], s[2] + 0.5); head.add(light); a.eyes.push(light);
 }
 const EYE = new Map([['x', 0.16], ['y', 0.5], ['z', 0.6], ['r', 0.24]]);   // 眼睛在 head 骨頭座標裡的位置和光點大小

@@ -1,8 +1,9 @@
 // 灰盒試走：把平面草圖（SVG 座標）搭成可以走的 3D 方塊島，量走路時間。
 // 每座島只要提供一份資料（見 焰角島.html），座標直接抄地圖上的數字。
 import * as THREE from '../lib/three.module.js';
-import { loadHero as loadHero0 } from '../models/hero_glb.js?v=13';   // ?v=11：頭部法線往球面靠，臉上不再一塊一塊（2026-12-14）。?v=9：側臉加鼻子、顴骨（2026-12-14）。?v=8：沒穿法袍／鞋子換成短袖短褲光腳。?v=7：主角眨眼、閉嘴（表情圖集 2×4），避開手機快取裡的舊版
+import { loadHero as loadHero0 } from '../models/hero_glb.js?v=14';   // ?v=14：熔岩龜、蜥蜴眨眼改換臉上的閉眼格（2026-12-16）。?v=11：頭部法線往球面靠，臉上不再一塊一塊（2026-12-14）。?v=9：側臉加鼻子、顴骨（2026-12-14）。?v=8：沒穿法袍／鞋子換成短袖短褲光腳。?v=7：主角眨眼、閉嘴（表情圖集 2×4），避開手機快取裡的舊版
 import { makeTerrain } from './terrain.js';
+import { wobR, wobD } from './wobble.js';   // 熔岩池不規則的邊（畫的形狀和擋路一樣）
 import { loadProp as loadProp0 } from '../models/prop_glb.js';
 import { openWaystone } from './waystone.js';
 import { starMap, warpFx, incoming, setIncoming, islandTitle, sleep, smooth } from './warp.js';
@@ -72,7 +73,7 @@ export function startGraybox(I) {
   const walls = (I.walls ?? []).map(w => ({ ...w, pts: sample(w.d, 3) }));
   const roads = I.roads.map(d => sample(d, 5));
   const hitBlock = (x, y, story) => blocks.some(b => (!story || (b.after || b.until) && b.below === undefined) && (!b.after || I.flags?.has(b.after)) && !(b.until && I.flags?.has(b.until)) && (b.below === undefined || G(x, y) < b.below) &&   // after：劇情旗標成立之後才擋；until：成立之後就不擋（大海星讓路、瀑布撐開）；below：地面比這個高度低的地方才擋（橫甲湖：只擋泡在水裡的地方，岸邊照地形走）。這三種都不畫方塊
-    (b.ellipse ? inEllipse(x, y, b.ellipse) : b.rect ? inRect(x, y, b.rect) : inPoly(x, y, b.poly) || (b.pad && lineDist(x, y, b.poly) < b.pad)));   // pad：外圍多擋幾像素（只看主角中心點，尖端比身體細的話身體會穿過去）
+    (b.ellipse ? (b.wobble !== undefined ? wobD(b.ellipse, b.wobble, x, y) < 1.05 : inEllipse(x, y, b.ellipse)) : b.rect ? inRect(x, y, b.rect) : inPoly(x, y, b.poly) || (b.pad && lineDist(x, y, b.poly) < b.pad)));   // pad：外圍多擋幾像素（只看主角中心點，尖端比身體細的話身體會穿過去）
   const gates = (I.gates ?? []).map(g => ({ ...g, open: false })); // 吊橋：走到指定標記後才放下
   // deck：[寬, 長]（地圖像素），橋面照 turn 轉過去的長方形；斜放的橋用它，才不會連旁邊的熔岩都算橋
   const onDeck = (x, y, b) => { const t = (b.turn ?? 0) * Math.PI / 180, dx = x - b.rect[0] - b.rect[2] / 2, dy = y - b.rect[1] - b.rect[3] / 2;
@@ -146,7 +147,8 @@ export function startGraybox(I) {
     return lavaTex;
   }
   const LAVA_TILE = 7;   // 一張熔岩貼圖蓋幾公尺
-  const lavaLook = () => ({ color: 0xffffff, map: lavaMap(), emissive: 0xffffff, emissiveMap: lavaMap(), emissiveIntensity: 0.4 });
+  // 2026-12-16：岩殼（map）和發亮的裂縫（emissiveMap）各用一份貼圖、在 terrain.js 用不同速度移動，看起來像底下的岩漿在流（以前同一張一起滑，幾乎看不出在動）
+  const lavaLook = () => { const [a, b] = [lavaMap().clone(), lavaMap().clone()]; a.needsUpdate = b.needsUpdate = true; return { color: 0xffffff, map: a, emissive: 0xffffff, emissiveMap: b, emissiveIntensity: 0.4 }; };
   // hug（2026-12-14）：兩邊各自貼著地面（道路、小河：以前整條照中線的高度平平地鋪，路邊在斜坡上會插進地裡、切成鋸齒）
   function ribbon(pts, width, color, y, extra, wob, hug) { // 沿折線鋪一條帶子（道路、熔岩河），有地形時貼著地面；wob(公尺) → [左, 右] 寬度倍數（熔岩的黑邊粗細不一）
     const v = [], uv = [], w = width * S / 2, K = hug ? 4 : 1;   // hug：橫向切 4 段、沿路每 2.5 像素一排，每個點都貼地
@@ -252,7 +254,7 @@ export function startGraybox(I) {
   // 熔岩的黑邊（2026-12-13）：熔岩河兩岸、熔岩池一圈冷掉的黑色硬殼，寬度忽粗忽細，看起來才像一條流動的河，不是貼在地上的一片
   const crust = (pts, width, seed) => ribbon(pts, width, 0x2a1a14, 0.06, { polygonOffsetFactor: -1 }, a => [1.2 + 0.22 * Math.sin(a * 0.55 + seed) + 0.12 * Math.sin(a * 1.7 + seed * 3), 1.2 + 0.22 * Math.sin(a * 0.43 + seed * 2) + 0.12 * Math.sin(a * 1.9 + seed)]);
   walls.forEach((w, i) => { if (w.lava) crust(w.pts, w.width, i * 1.7); });
-  blocks.forEach((b, i) => { if (b.lava && b.ellipse) { const [cx, cy, rx, ry] = b.ellipse, ring = Array.from({ length: 73 }, (_, k) => [cx + Math.cos(k / 72 * 6.2832) * rx, cy + Math.sin(k / 72 * 6.2832) * ry]); crust(ring, 9, i + 0.3); } });   // 一圈，一半壓在熔岩下面
+  blocks.forEach((b, i) => { if (b.lava && b.ellipse && b.y === undefined) { const [cx, cy, rx, ry] = b.ellipse, r = a => b.wobble !== undefined ? wobR(b.wobble, a) : 1, ring = Array.from({ length: 73 }, (_, k) => { const a = k / 72 * 6.2832; return [cx + Math.cos(a) * rx * r(a), cy + Math.sin(a) * ry * r(a)]; }); crust(ring, 9, i + 0.3); } });   // 一圈，一半壓在熔岩下面
   // 有 h 的牆（橫甲島西崖的斷崖、瀑布前的岩壁，2026-12-14）：堆成一道矮石牆。以前只是地上一條深色的帶子，看起來像路卻走不過去。橋、坡道經過的地方留缺口
   for (const w of walls) if (w.h) {
     const v = [], idx = [], hw = w.width * S / 2, P = w.pts, cut = P.map(([x, y]) => bridges.some(b => inRect(x, y, b.rect ?? b)) || gates.some(g => g.rect && inRect(x, y, g.rect)));
@@ -450,6 +452,12 @@ export function startGraybox(I) {
     if (b.after || b.until) continue;
     const h = b.h || 0.15, extra = b.lava ? lavaLook() : b.h ? {} : { emissive: b.color, emissiveIntensity: 0.5 };
     let geo;
+    if (b.lava && b.ellipse && b.y !== undefined && ground) {   // 熔岩池（2026-12-16）：平平一片放在窪地（焰角島.html 的 dip 區域）裡、比岸低，邊緣不規則，岸邊的斜坡自然蓋住它的邊（以前是放在斜坡上的一塊圓柱，看起來像大圓盤）
+      const [cx, cy, rx, ry] = b.ellipse, k = 1.25, pts = Array.from({ length: 72 }, (_, i) => { const a = i / 72 * 6.2832, r = k * (b.wobble !== undefined ? wobR(b.wobble, a) : 1); return [cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]; });
+      geo = new THREE.ShapeGeometry(shapeOf(pts)).rotateX(-Math.PI / 2);
+      const u = geo.attributes.uv, P = geo.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, P.getX(i) / LAVA_TILE, P.getZ(i) / LAVA_TILE);
+      const pool = flat(geo, 0xffffff, b.y, extra); pool.material.userData.pool = true; ground.lavaMats.push(pool.material); continue;
+    }
     if (b.ellipse) { const [cx, cy, rx, ry] = b.ellipse; geo = new THREE.CylinderGeometry(1, 1, h, 40).scale(rx * S, 1, ry * S).translate(wx(cx), h / 2, wz(cy));
       if (b.lava) { const u = geo.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * rx * S * 2 / LAVA_TILE, u.getY(i) * ry * S * 2 / LAVA_TILE); } }
     else if (b.rect) { const [x, y, w, hh] = b.rect; geo = new THREE.BoxGeometry(w * S, h, hh * S).translate(wx(x + w / 2), h / 2, wz(y + hh / 2)); }
@@ -1296,7 +1304,8 @@ export function startGraybox(I) {
     if (room) for (const a of room.actors) wander(a, dt);
     for (const a of room ? [] : actors) {
       let step = dt;
-      if (a.hop) { a.ph = ((a.ph ?? 0) + dt / 0.9) % 1; step = a.ph > 0.25 ? dt * 1.4 : 0; }   // hop（史萊姆）：先壓扁蓄力，跳起來的時候才往前
+      if (a.hop) { a.per ??= 0.8 + Math.random() * 0.25; a.ph = ((a.ph ?? Math.random()) + dt / a.per) % 1;   // 每隻起跳時間、節奏都不一樣（2026-12-16：以前一起跳，像在跳舞）
+      step = a.ph > 0.25 ? dt * 1.4 : 0; }   // hop（史萊姆）：先壓扁蓄力，跳起來的時候才往前
       if (a.sneak && !a.talking) sneak(a, dt);
       else if (a.q && !a.talking) { // 在 at 和 to 之間來回走，速度用模型原本的步速（speed，公尺／秒，沒寫是 1.5），跟著角色放大
         const len = a.p.distanceTo(a.q), t2 = a.t + step * (a.speed ?? 1.5) * CHAR / len, k = t2 % 2, f = k < 1 ? k : 2 - k;

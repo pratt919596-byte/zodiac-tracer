@@ -348,6 +348,7 @@ export async function loadHero(kind = 'boy', { hue } = {}) {
       // 其他角色在 Blender 物件上設自訂屬性 faces（動作 → 第幾格）、face_grid（[欄, 列]），匯出時開 export_extras
       if (o.userData.faces) { faces = o.userData.faces; grid = o.userData.face_grid || grid; }
     }
+    if (/Lid$/.test(o.material.name)) { o.visible = false; continue; }   // 熔岩龜、蜥蜴的眼皮片不畫了，眨眼改成臉換「閉眼」那格（2026-12-16：眼皮片是另一塊面，邊上一塊一塊的方塊很明顯）
     if (o.material.name === 'M_HeroFlat') { o.material = new THREE.MeshBasicMaterial({ map }); continue; } // 眼睛、眉毛、嘴：不打光、不描邊
     if (o.material.name === 'M_Glass') { o.material = new THREE.MeshToonMaterial({ map, gradientMap: ramp, transparent: true, opacity: 0.72 }); o.renderOrder = 1; continue; } // 風鈴妖的玻璃鈴身：半透明、不描邊
     const jelly = o.material.name === 'M_Jelly';   // 褐史萊姆的琥珀果凍：半透明（看得到裡面的小石子），照樣描邊
@@ -364,7 +365,8 @@ export async function loadHero(kind = 'boy', { hue } = {}) {
   const clips = Object.fromEntries(gltf.animations.map(c => [c.name, mixer.clipAction(c)]));
   for (const n in ONCE) if (clips[n]) { clips[n].setLoop(THREE.LoopOnce); clips[n].clampWhenFinished = true; }
   for (const n in HOLD) if (clips[n]) { clips[n].setLoop(THREE.LoopOnce); clips[n].clampWhenFinished = true; }
-  let current = null, action = null, actionT = 0;
+  let current = null, action = null, actionT = 0, shut = false;
+  const lid = root.getObjectByName('lid')?.isBone ? root.getObjectByName('lid') : null;
   const mood = { t: 1 + Math.random() * 3, smile: 0 };   // t：離下次眨眼幾秒；smile：還要笑幾秒
   const setFace = i => { if (faceMap) { const [c, r] = grid; faceMap.offset.set((i % c) / c, Math.floor(i / c) / r); } };
   const to = (name, fade = 0.12) => {
@@ -547,6 +549,7 @@ export async function loadHero(kind = 'boy', { hue } = {}) {
       glyph.visible = action === 'cast' && actionT > 0.2 && actionT < 1.1 && !OWN_SIGN.includes(kind) && !root.userData.plain;   // plain：法杖的蓄力星爆也用 cast 的動作，但不是法術，不畫 △（戰鬥介面.html，2026-12-14）
       for (const [o, n] of gated) o.visible = action === n && actionT < (RELEASE[n] ?? Infinity);
       mixer.update(dt);
+      if (lid) { const s = lid.scale.x > 10; if (s !== shut) { shut = s; setFace(s ? faces.hide ?? 4 : faces[current?.getClip().name] || 0); } }   // 眼皮骨頭放大＝眨眼中（動作裡烤好的）
       // 空手（法杖寄放在別人那裡，2026-12-14）：待機、跑步時右手本來是舉著握杖的，改成照左手鏡射、自然垂下
       if (emptyHand && lower && (!action || action === 'idle' || action === 'run' || action === 'talk')) lower();
     },

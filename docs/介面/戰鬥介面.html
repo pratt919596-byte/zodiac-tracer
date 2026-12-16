@@ -199,7 +199,7 @@
 
 <script type="module">
 import * as THREE from '../../lib/three.module.js';
-import { loadHero } from '../../models/hero_glb.js?v=13';
+import { loadHero } from '../../models/hero_glb.js?v=14';
 import { loadProp, propUrl } from '../../models/prop_glb.js';
 import { makeRecognizer } from '../../gesture.js';
 import { SYMBOLS, INFO } from '../../symbols.js';
@@ -258,7 +258,7 @@ const FOES = {
   hk_minecart: { isle: 'hk', el: 'earth', name: '礦車魔像', hp: 1450, speed: 3.4, r: 3.5, reach: 7.5, wind: 1.2, dmg: 23, ring: 9, ringR: 20, phys: 0.5, exp: 45, gold: 90, top: 10, aim: 2, mid: true, go: 'walk', tip: ['礦車魔像', '鐵做的車身很硬，攻擊只剩一半：用法術打。舉起鐵軌手臂就是要砸了，往旁邊翻滾'] },
   starfish: { isle: 'hj', name: '大海星', hp: 1250, speed: 2.6, spit: 5, ink: 0x2a2140, r: 4, reach: 7, wind: 1, dmg: 18, ring: 9, exp: 40, gold: 80, top: 8, aim: 1.2, mid: true, go: 'walk', tip: ['大海星', '會從遠處噴墨：看地上的圈翻滾閃開，或畫 ○ 護盾擋住。轉起來砸地時翻滾穿過震波'] },
   crab: { isle: 'hj', name: '鐵鉗巨蟹', hp: 1150, speed: 3, r: 3.5, reach: 7.5, wind: 1.2, dmg: 21, ring: 9, ringR: 20.8, phys: 0.5, exp: 40, gold: 80, top: 10, aim: 2, mid: true, go: 'walk', tip: ['鐵鉗巨蟹', '殼很硬，攻擊只剩一半：用法術打。舉起鉗子就是要夾了，往旁邊翻滾'] },
-  statue: { name: '烽火石像', hp: 880, speed: 3, toss: 6, r: 3.5, reach: 7.5, wind: 1.3, dmg: 16, ring: 9, exp: 20, gold: 30, top: 12, aim: 2.2, mid: true, go: 'walk', tip: ['烽火石像', '舉起手就是要砸下來了：往旁邊翻滾。離太遠會丟石頭過來'] },
+  statue: { name: '烽火石像', hp: 880, speed: 3, toss: 6, tossN: [5, 8], tossT: 1, ringAll: true, ring2: true, r: 3.5, reach: 7.5, wind: 1.3, dmg: 16, ring: 9, exp: 20, gold: 30, top: 12, aim: 2.2, mid: true, go: 'walk', tip: ['烽火石像', '舉起手就是要砸下來了：往旁邊翻滾。離太遠會丟石頭過來'] },
 };
 // 先備好（2026-12-13）：遊戲在島上先在背景開這頁（?warm），three.js、主角和怪的模型檔先載進記憶體（THREE.Cache），停在這裡等；
 // 碰到怪時遊戲才把這場的參數傳過來（{ fight: 'mob=slime&n=2&…' }），從這行往下才開始（開 3D、擺場地）。沒有 ?warm 就照網址
@@ -322,7 +322,7 @@ function keepIn(v, pad = 0) {   // 拉回場地裡
   if (RECT) { v.x = Math.max(-RECT[0] + pad, Math.min(RECT[0] - pad, v.x)); v.z = Math.max(-RECT[1] + pad, Math.min(RECT[1] - pad, v.z)); return v; }
   const r = Math.hypot(v.x, v.z), R = floorR - pad; if (r > R) { v.x *= R / r; v.z *= R / r; }
   if (standR && v.z > -pad) {   // 2026-12-13：看台那半圈只到矮牆（以前整圈都到外牆，主角和赤鬥會走進階梯看台裡）。看台兩端貼著 z = 0 的隔牆：離哪邊近就推到哪邊
-    const Rs = standR - 1.5 - pad, rs = Math.hypot(v.x, v.z);
+    const Rs = standR - 1 - pad, rs = Math.hypot(v.x, v.z);   // 2026-12-16：1.5 → 1（石柱改細、往中間移之後，柱子後面主角、赤鬥都過得去）
     if (rs > Rs) { if (v.z + pad < rs - Rs) v.z = -pad; else { v.x *= Rs / rs; v.z *= Rs / rs; } }
   }
   return v;
@@ -703,7 +703,7 @@ atkBtn.addEventListener('pointerup', release); atkBtn.addEventListener('pointerc
 tap('dodge', () => {
   if (S.cd.dodge > 0 || S.over || S.para > 0) return;   // 麻痺中不能翻滾
   S.cd.dodge = 0.6; S.inv = 0.3; S.dash = 0.25; S.pose = -9; H?.userData.play('dodge');
-  if (Math.hypot(stick2.x, stick2.y) > 0.15) me.rotation.y = Math.atan2(stick2.x, stick2.y);   // 往搖桿的方向翻滾
+  if (Math.hypot(stick2.x, stick2.y) > 0.15) { const c = Math.cos(camYaw), sn = Math.sin(camYaw); me.rotation.y = Math.atan2(stick2.x * c + stick2.y * sn, -stick2.x * sn + stick2.y * c); }   // 往搖桿的方向翻滾（照鏡頭轉，跟走路一樣；2026-12-16 修：以前沒算鏡頭，鏡頭轉過就滾錯方向）
   if (S.burn > 0) { S.burn = 0; toast('翻滾！', '燒傷滅掉了'); }
 });
 tap('magic', () => S.over ? 0 : app.classList.contains('gazing') ? exitGaze() : enterGaze());
@@ -859,7 +859,7 @@ function bossTick(dt) {
   } else if (S.stT <= 0) { S.chargeCd = 5 / fast; S.atkCd = 1; setSt('chase'); S.anim = ''; }   // stun、recover 結束
   keepIn(b, 1.8);   // 赤鬥身體比較大，離牆、看台多留一點
   for (let i = S.fires.length - 1; i >= 0; i--) {   // 衝鋒留下的火：3 秒後熄；主角走進去（翻滾中不算）就燒傷
-    const f = S.fires[i]; f.t -= dt; f.m.material.opacity = 0.75 * Math.min(1, f.t * 2); if (Math.random() < 0.25) spark(V(f.x + (Math.random() - 0.5) * 2, 0.3, f.z + (Math.random() - 0.5) * 2), 0xff7a2a, 0.7, 0.5, V(0, 3, 0), 0.4);
+    const f = S.fires[i]; f.t -= dt; f.m.material.opacity = (0.75 + 0.2 * Math.sin(f.t * 23 + f.x)) * Math.min(1, f.t * 2); f.m.material.map.offset.y -= dt * 0.35; if (Math.random() < 0.25) spark(V(f.x + (Math.random() - 0.5) * 2, 0.3, f.z + (Math.random() - 0.5) * 2), 0xff7a2a, 0.7, 0.5, V(0, 3, 0), 0.4);
     if (f.t <= 0) { scene.remove(f.m); S.fires.splice(i, 1); continue; }
     if (S.inv <= 0 && !S.over && Math.hypot(p.x - f.x, p.z - f.z) < 1.6) { if (!(S.burn > 0)) toast('踩到火了！', '燒傷：每秒扣血，翻滾可以滅掉'); S.burn = 8; }
   }
@@ -873,9 +873,24 @@ function bossTick(dt) {
     }
   }
 }
-function firePatch(x, z) {   // 地上一塊火（赤鬥連環衝鋒，2026-12-15）
-  const m = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20), new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
-  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.12, z); scene.add(m); S.fires.push({ m, x, z, t: 3 });
+// 地上一道火（赤鬥連環衝鋒，2026-12-15）。2026-12-16：不用圓形紅光當底，改成順著衝鋒方向的幾條紅色光痕、邊上一圈橘黃的毛邊，貼圖慢慢往前捲＋閃爍＝還在燒
+let fireTrailTex = null;
+function fireStreakTex() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d');
+  const dab = (cx, cy, r, col, a) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); };
+  for (const [sx, w] of [[44, 1], [64, 1.3], [86, 0.8]]) {   // 毛邊不碰到貼圖左右邊，接起來才不會一塊一塊方的   // 三條光痕：外圈黃、中間橘的毛邊（點點亂撒），中心紅色
+    for (let y = 18; y < 238; y += 3) { const t = Math.sin((y - 18) / 220 * Math.PI), jx = sx + Math.sin(y * 0.07 + sx) * 4;
+      dab(jx + (Math.random() - 0.5) * 16 * w, y + (Math.random() - 0.5) * 10, 10 * w * t + 2, '255,220,90', 0.4);
+      dab(jx + (Math.random() - 0.5) * 14 * w, y, 10 * w * t + 2, '255,140,30', 0.6);
+      dab(jx, y, 6 * w * t + 1, '240,36,14', 1); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; return t;
+}
+function firePatch(x, z) {
+  fireTrailTex ??= fireStreakTex();
+  const map = fireTrailTex.clone(); map.needsUpdate = true; map.offset.y = Math.random();
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.6), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.9, depthWrite: false }));
+  m.rotation.set(-Math.PI / 2, 0, Math.atan2(S.chargeDir?.x ?? 0, S.chargeDir?.z ?? 1) + (Math.random() - 0.5) * 0.3, 'YXZ'); m.position.set(x, 0.12, z); scene.add(m); S.fires.push({ m, x, z, t: 3 });
 }
 // ---------- 衡音（2026-12-14）：飄著慢慢靠近，輪流擺「有罪」（一圈風刃往外推）和「無罪」（扇子橫掃前方）；出招後天秤歪一邊＝破綻 2.5 秒。
 // 每隔約 20 秒天秤失衡、蓄 5 秒大招：這時畫螺旋（旋風）把天秤轉回來，她暈眩 4.5 秒；沒轉回來就吃一記很痛的風壓（翻滾躲得掉、護盾擋一半）。
@@ -1218,10 +1233,12 @@ function mobTick(dt) {
     } else if (f.st === 'far') {
       f.g.rotation.y = face;
       if (f.stT <= 0) {
-        const T = FOE.spit ? 1.1 : 1.3, lead = V(p.x + S.vx * T, 0, p.z + S.vz * T), from = b.clone().add(V(Math.sin(face) * FOE.r, FOE.spit ? 3 : 9, Math.cos(face) * FOE.r));
+        const low = f.hp <= FOE.hp * 0.25, T = FOE.spit ? 1.1 : FOE.tossT ?? 1.3, lead = V(p.x + S.vx * T, 0, p.z + S.vz * T), from = b.clone().add(V(Math.sin(face) * FOE.r, FOE.spit ? 3 : 9, Math.cos(face) * FOE.r));
         const n = FOE.spitN ? FOE.spitN[0] + (Math.random() * (FOE.spitN[1] - FOE.spitN[0] + 1) | 0) : 3, a0 = Math.random() * 6.283;   // spitN：一次吐幾團（熔岩龜 6～7，2026-12-15）
-        const spots = FOE.spit ? [lead, V(p.x, 0, p.z), lead.clone().add(V(-dz / dist * 3.5, 0, dx / dist * 3.5)), ...Array.from({ length: n - 3 }, (_, k) => { const a = a0 + k / (n - 3) * 6.283, d = 4.5 + Math.random() * 3.5; return V(p.x + Math.cos(a) * d, 0, p.z + Math.sin(a) * d); })] : [lead];   // 熔岩龜三團：算進走的方向、現在站的地方、旁邊
-        for (const to of spots) { keepIn(to, 1); lob(from, to, T, FOE.spit ? 2.2 : 3.4, FOE.spit ? 0.9 : 1.4, FOE.spit && !FOE.ink ? 0.6 : 0, FOE.ink); }
+        // tossN：石像一次丟幾顆（2026-12-16：5 顆，血剩 1/4 以下 8 顆）。算進走的方向、現在站的地方、旁邊各一顆，其他平均排一圈、中間留縫；太近的併成一顆（不然站著不動會連砸兩下）
+        const tN = FOE.tossN?.[low ? 1 : 0], ring = (m, d0, d1) => Array.from({ length: m }, (_, k) => { const a = a0 + k / m * 6.283, d = d0 + Math.random() * (d1 - d0); return V(p.x + Math.cos(a) * d, 0, p.z + Math.sin(a) * d); });
+        const spots = tN ? [lead, V(p.x, 0, p.z), lead.clone().add(V(-dz / dist * 4, 0, dx / dist * 4)), ...ring(tN - 3, 6, 9.5)].filter((v, i, A) => A.findIndex(u => u.distanceTo(v) < 2.5) === i) : FOE.spit ? [lead, V(p.x, 0, p.z), lead.clone().add(V(-dz / dist * 3.5, 0, dx / dist * 3.5)), ...Array.from({ length: n - 3 }, (_, k) => { const a = a0 + k / (n - 3) * 6.283, d = 4.5 + Math.random() * 3.5; return V(p.x + Math.cos(a) * d, 0, p.z + Math.sin(a) * d); })] : [lead];   // 熔岩龜三團：算進走的方向、現在站的地方、旁邊
+        for (const to of spots) { keepIn(to, 1); lob(from, to, T, FOE.spit ? 2.2 : tN ? 2.8 : 3.4, FOE.spit ? 0.9 : 1.4, FOE.spit && !FOE.ink ? 0.6 : 0, FOE.ink); }
         f.farCd = (FOE.spit ?? FOE.toss) + Math.random() * 2; f.st = 'recover'; f.stT = 0.6;
       }
     } else if (f.st === 'pull') {   // 把主角吸過來（翻滾中吸不動），吸完馬上砸地
@@ -1233,7 +1250,9 @@ function mobTick(dt) {
       if (f.stT <= 0) {
         const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
         m.rotation.x = -Math.PI / 2; m.position.set(b.x, 0.3, b.z); scene.add(m);
-        S.rings.push({ F: FOE, m, r: 2, hit: false, max: FOE.ringAll ? floorR + Math.hypot(b.x, b.z) + 1 : FOE.ringR ?? 16 }); f.ringCd = FOE.ring; S.shake = 0.3; f.st = 'recover'; f.stT = 0.9;   // ringAll：推到場地最遠的牆（熔岩龜，2026-12-15）。ringR：震波推到多遠（沒寫 16 公尺；鐵鉗巨蟹多三成）。2026-12-14 修：後面三句以前被這行註解吃掉，怪砸完地就卡住不動、每一格都再放一圈震波，碰到就連扣到死
+        S.rings.push({ F: FOE, m, r: 2, hit: false, max: FOE.ringAll ? floorR + Math.hypot(b.x, b.z) + 1 : FOE.ringR ?? 16 });
+        if (FOE.ring2 && f.hp <= FOE.hp * 0.25) { const m2 = m.clone(); m2.material = m.material.clone(); m2.visible = false; scene.add(m2); S.rings.push({ F: FOE, m: m2, r: 2 - 9 * 0.9, hit: false, max: FOE.ringAll ? floorR + Math.hypot(b.x, b.z) + 1 : FOE.ringR ?? 16 }); }   // ring2：血剩 1/4 以下震兩圈，第二圈晚 0.9 秒（翻滾冷卻 0.6 秒，兩圈都翻得過；2026-12-16 石像）
+        f.ringCd = FOE.ring; S.shake = 0.3; f.st = 'recover'; f.stT = 0.9;   // ringAll：推到場地最遠的牆（熔岩龜，2026-12-15）。ringR：震波推到多遠（沒寫 16 公尺；鐵鉗巨蟹多三成）。2026-12-14 修：後面三句以前被這行註解吃掉，怪砸完地就卡住不動、每一格都再放一圈震波，碰到就連扣到死
       }
     } else if (f.st !== 'chase' && f.stT <= 0) f.st = 'chase';   // hurt、recover 結束
     keepIn(b, FOE.r * 0.5);   // 不出場地、不穿過訓練場的塔
@@ -1254,7 +1273,7 @@ function mobTick(dt) {
     }
   }
   for (let i = S.rings.length - 1; i >= 0; i--) {   // 震波：一圈往外推（跟汐守的漲潮一樣：翻滾穿過去，或用護盾擋）
-    const w = S.rings[i]; w.r += 9 * dt; w.m.scale.setScalar(w.r); w.m.material.opacity = 0.6 * (1 - w.r / w.max); FOE = w.F;
+    const w = S.rings[i]; w.r += 9 * dt; w.m.scale.setScalar(Math.max(0.01, w.r)); w.m.visible = w.r > 0; w.m.material.opacity = 0.6 * (1 - w.r / w.max); FOE = w.F;
     const d = Math.hypot(p.x - w.m.position.x, p.z - w.m.position.z);
     if (!w.hit && !S.over && Math.abs(d - w.r) < 0.9) { w.hit = true; if (S.inv > 0) hurtMe(0, ''); else if (S.shield > 0) toast('護盾擋住了震波'); else { hurtMe(foeDmg(0.8), FOE.two ? '被風吹飛了！' : FOE.push ? '被震飛了！' : '被震波打到了！');
       if (FOE.push && d > 0) {   // 雙頭鷹：整個人被推出去；推到場地邊緣外面＝被吹下橋，再扣一次、回到場地中間
