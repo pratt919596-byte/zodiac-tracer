@@ -37,6 +37,8 @@ Object.assign(ONCE, { dart: 1, ring: 1, bump: 1, flap: 1, spin: 1 });   // 天�
 Object.assign(ONCE, { throw: 1, dig: 1, ram: 1, rush: 1, tail: 1 });   // 海羯島怪物的招式：石頭人仔丟石頭、礦坑鼴鼠鑽土、鐵頭山羊衝撞、礦車魔像沿軌道衝、晶石巨蜥甩尾巴
 Object.assign(ONCE, { lift: 1 }); Object.assign(HOLD, { put: 1 });   // 岩伯搬石塊：lift 扛回肩上後回到待機；put 放在地上後停住（遊戲接著 play('idle_free')）
 Object.assign(ONCE, { toss: 1 });   // 朔把星圖手冊丟給主角（序章）
+Object.assign(ONCE, { offer: 1, sigh: 1, eat: 1, bite: 1, spit: 1, moo: 1, lunge: 1, wheel: 1, rally: 1, howl: 1 }); Object.assign(HOLD, { sit: 1 });   // 第二章居民、魔王、怪物：遞東西、嘆氣、吃、咬蘋果、田鼠噴麥粒、小牛叫、火鬃狼撲咬、日輪蜥火輪、喝采花加油、狼王長嚎；附身蹄金 sit 坐下停住（遊戲接著 play('snack')）
+Object.assign(ONCE, { gulp: 1, block: 1, bugle: 1, tumble: 1, flat: 1, spout: 1, clang: 1, drip: 1, grab: 1, zap: 1, dizzy: 1, stuck: 1, flash: 1 });   // 地城專門怪：麻袋一口吞、餐蓋硬擋、號角兵吹號叫怪、地毯捲和齒輪往前滾、地毯攤平、獎盃噴彩帶和變硬、燭台滴毒、鎖咬住、燈泡放電、齒輪撞牆暈倒、鎬頭仔卡地上、燈帽強光（cheer、roll、blow 是村長、大海星、風車少年的循環動作，所以這裡用別的名字）
 // 道具裡名字 on<動作>_ 開頭的物件只在播那個動作時看得到（朔施法時杖頭亮的彎月 oncast_、丟出去之前手上的星圖手冊 ontoss_）；
 // RELEASE＝那個動作播到第幾秒就藏起來（手冊 0.55 秒放手，遊戲那時在同一個位置丟出一本 loadProp('../star_book')）
 const RELEASE = { toss: 0.55 };

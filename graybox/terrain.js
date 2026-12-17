@@ -109,13 +109,15 @@ export function makeTerrain(I, k) {
   const { S, wx, wz, mx, my, outline, roads, walls, inPoly, sample, scene } = k;
   const onLand = mask(g => {
     g.fill(new Path2D(I.outline)); (I.lands ?? []).forEach(l => shape(g, l));
-    for (const w of I.walkways ?? []) { g.lineWidth = w.width; g.strokeStyle = '#000'; g.stroke(new Path2D(w.d)); }
+    if (!I.seaColor) for (const w of I.walkways ?? []) { g.lineWidth = w.width; g.strokeStyle = '#000'; g.stroke(new Path2D(w.d)); }
   });
+  // 雲海的島（2026-12-17）：雲橋太窄，2.5 公尺的地形格子畫出來是鋸齒岩壁，所以不算進地形；走在上面的高度固定 0（跟以前一樣）
+  const onWalk = I.seaColor ? mask(g => { for (const w of I.walkways ?? []) { g.lineWidth = w.width + 4; g.strokeStyle = '#000'; g.stroke(new Path2D(w.d)); } }) : () => false;
   const inBlock = mask(g => I.blocks.forEach(b => shape(g, b)));
   const T = I.terrain, noise = makeNoise(T.seed ?? 3);
   let seed = 11; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
   const roadHalf = (I.roadWidth ?? 11) / 2;
-  const zones = I.zones.map(z => ({ ...z, poly: z.path && sample(z.path) }));
+  const zones = [...(I.lands ?? []).filter(l => l.color !== undefined), ...I.zones].map(z => ({ ...z, poly: z.path && sample(z.path) }));   // 有顏色的 lands（天衡島的雲上庭）也當一區上色
   const markers = I.markers.map(m => ({ x: m.at[0], y: m.at[1], r: (m.r ?? 5) + 6 }))   // 標記、店門口、模型（烽火台、小道具）附近壓平、不長草和樹叢
     .concat((I.rooms ?? []).map(r => ({ x: r.door[0], y: r.door[1], r: 12 })), (I.props ?? []).map(p => ({ x: p.at[0], y: p.at[1], r: 10 })));
 
@@ -129,7 +131,7 @@ export function makeTerrain(I, k) {
   // 高度（地圖像素座標 → 公尺）：大範圍緩坡＋各區域的小丘；道路、標記、建築附近壓平，熔岩河挖成一道淺溝，海岸往下斜
   function exactHeight(px, py) {
     const coast = coastD(px, py) * S;
-    if (!onLand(px, py)) return -0.25 - Math.min(coast, 20) * 0.25;   // 2026-12-13：從岸邊（-0.25）連續往下斜。以前一出岸就掉到 -2.5，水面跟著 2.5 公尺的網格切成鋸齒
+    if (!onLand(px, py)) return I.seaColor ? -0.25 - Math.min(coast, 6) * 1.5 : -0.25 - Math.min(coast, 20) * 0.25;   // 雲海的島（seaColor）：一出岸就是陡的岩壁（2026-12-17）   // 2026-12-13：從岸邊（-0.25）連續往下斜。以前一出岸就掉到 -2.5，水面跟著 2.5 公尺的網格切成鋸齒
     let amp = T.hill ?? 2;
     for (const z of zones) if (z.hill !== undefined) amp += (z.hill - amp) * zoneW(z, px, py);
     const roll = noise(px * S / 150, py * S / 150, 2) * (T.roll ?? 3);
@@ -160,10 +162,20 @@ export function makeTerrain(I, k) {
     c.toArray(cols, i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  // 拿掉的三角形（2026-12-17）：坑（I.pits，海羯島採石場）裡面開洞；雲海的島，比岩壁底還深的整片不要（雲海在 -30 公尺，不然被蓋住）
+  const inPit = (px, py) => (I.pits ?? []).some(([x, y, w, h]) => px > x && px < x + w && py > y && py < y + h);
+  const keep = [], ix = geo.index.array;
+  for (let i = 0; i < ix.length; i += 3) {
+    const [a, b, d] = [ix[i], ix[i + 1], ix[i + 2]], cx = (pos.getX(a) + pos.getX(b) + pos.getX(d)) / 3, cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(d)) / 3;
+    if (inPit(mx(cx), my(cz)) || (I.seaColor && Math.max(pos.getY(a), pos.getY(b), pos.getY(d)) < -9)) continue;
+    keep.push(a, b, d);
+  }
+  geo.setIndex(keep);
   geo.computeVertexNormals();
   // 物件和角色的高度直接從網格內插，跟看到的地面一致、也快
   const X0 = wx(x0), Z0 = wz(y0), DX = (x1 - x0) * S / nx, DZ = (y1 - y0) * S / ny, H = pos.array;
   function heightAt(px, py) {
+    if (onWalk(px, py) && !onLand(px, py)) return 0;
     const fx = Math.max(0, Math.min(nx - 1e-6, (wx(px) - X0) / DX)), fz = Math.max(0, Math.min(ny - 1e-6, (wz(py) - Z0) / DZ));
     const c0 = Math.floor(fx), r0 = Math.floor(fz), u = fx - c0, v = fz - r0, y = (r, c) => H[(r * (nx + 1) + c) * 3 + 1];
     return (y(r0, c0) * (1 - u) + y(r0, c0 + 1) * u) * (1 - v) + (y(r0 + 1, c0) * (1 - u) + y(r0 + 1, c0 + 1) * u) * v;
@@ -201,7 +213,8 @@ export function makeTerrain(I, k) {
     }
   }
   for (const z of zones) for (const [kind, n] of Object.entries(z.props ?? {})) {
-    const [bx, by, bw, bh] = z.ellipse ? [z.ellipse[0] - z.ellipse[2], z.ellipse[1] - z.ellipse[3], z.ellipse[2] * 2, z.ellipse[3] * 2] : z.rect;
+    const bb = P => { const xs = P.map(p => p[0]), ys = P.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]; };
+    const [bx, by, bw, bh] = z.ellipse ? [z.ellipse[0] - z.ellipse[2], z.ellipse[1] - z.ellipse[3], z.ellipse[2] * 2, z.ellipse[3] * 2] : z.rect ?? bb(z.poly);   // path 的區域用外框
     const tint = kind === 'grass' ? (z.grass ?? new THREE.Color(z.color).offsetHSL(0, 0.08, -0.1).getHex()) : kind === 'rock' ? (z.rock ?? 0x8a5a48)
       : kind === 'bush' ? (z.bush ?? 0x5d8a3c) : undefined;
     zbig = z.big;
@@ -223,7 +236,7 @@ export function makeTerrain(I, k) {
     scene.add(im);
     if (kind === 'pine' || kind === 'burnt') tall.push({ im, list });
   };
-  const F = fancy && foliage(), FM = fancy && foliageMats();
+  const F = fancy && foliage(7, T.petals), FM = fancy && foliageMats();
   // I.bigGrass＝[[x, y, 大小]]：在這個點種一大叢高草（藏了東西的大草堆要認得出來，2026-12-14）；顏色照最近的那一株
   for (const [x, y, s] of I.bigGrass ?? []) {
     const X = wx(x), Z = wz(y), near = lists.grass.reduce((a, o) => !a || Math.hypot(o.X - X, o.Z - Z) < Math.hypot(a.X - X, a.Z - Z) ? o : a, null);

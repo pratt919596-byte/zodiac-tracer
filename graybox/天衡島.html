@@ -82,9 +82,14 @@ startGraybox(withStory({
     { d: 'M700 455 C715 400 735 350 745 305', width: 10 },          // 往東雲上庭
     { d: 'M450 776 L450 702', width: 5, color: 0xb49ae8 },          // 淡紫地毯：廣場北口 → 衡羽夫人宅邸門口（2026-12-14）
   ],
+  // 2026-12-17：比照焰角島開地形。浮空島：草地輕輕起伏、撒草、淡紫和白花、圓樹叢；島邊是灰紫的岩壁往下（雲海在 -30 公尺）
+  terrain: { hill: 1.2, roll: 1.5, ground: 0x9fd07a, sand: 0xa6d488, seabed: 0xb9b2c8, seed: 9,
+    petals: [[[0.6, 0.48, 0.86], [0.86, 0.8, 1]], [[0.93, 0.93, 0.97], [1, 1, 1]], [[0.72, 0.55, 0.9], [0.95, 0.88, 1]]] },
+  clearings: [[395, 775, 110, 110], [410, 516, 80, 54]],   // 廣場、議事堂前面：不撒草堆和石頭
   zones: [
-    { ellipse: [450, 830, 55, 55], color: 0xf4efe0, checker: [0xd5cfe6, 2.2] },   // 廣場（2026-12-14：古典的方格地板，奶油白配淡紫灰）
-    { rect: [420, 526, 60, 34], color: 0xf4efe0, checker: [0xd5cfe6, 2.2] },   // 議事堂前面的小廣場
+    { ellipse: [450, 737, 361, 353], color: 0x9fd07a, grass: 0x6fae4a, bush: 0x5f9e45, rock: 0xc9c2d6, props: { grass: 600, flower: 260, bush: 70, rock: 12 } },   // 主島的草地（只用來撒東西，顏色跟 ground 一樣）
+    { ellipse: [450, 830, 55, 55], color: 0xf4efe0, checker: [0xd5cfe6, 2.2], dip: 0.3 },   // 廣場（2026-12-14：古典的方格地板，奶油白配淡紫灰）
+    { rect: [420, 526, 60, 34], color: 0xf4efe0, checker: [0xd5cfe6, 2.2], dip: 0.3 },   // 議事堂前面的小廣場
     { ellipse: [215, 880, 52, 22], color: 0xffffff },   // 宿屋的雲
     { ellipse: [685, 880, 52, 22], color: 0xffffff },
   ],

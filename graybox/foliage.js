@@ -63,7 +63,7 @@ function bumpy(geo, rnd, k) {   // 表面推得凹凸一點（同一個位置的
 const dapple = (c, x, y, z) => { const n = Math.sin(x * 7.1 + y * 3.3) * Math.sin(z * 6.7 - y * 4.1) * Math.sin(x * 2.3 + z * 2.9 + y * 5.3); return c.map((v, i) => v * (0.9 + 0.22 * n + (i === 1 ? 0.03 * n : 0))); };   // 葉子一點一點的亮暗
 const solid = geo => { geo = geo.index ? geo.toNonIndexed() : geo; geo.deleteAttribute('uv'); return geo; };
 
-export function foliage(seed = 7) {
+export function foliage(seed = 7, petals) {   // petals：三種花的 [花心, 花瓣尖] 顏色（0～1），不給就是焰角島的紅、黃、粉
   const rnd = rng(seed);
 
   // 草：9 片葉子，往四面八方彎
@@ -75,7 +75,7 @@ export function foliage(seed = 7) {
   const grass = build(gt);
 
   // 花：三種顏色，各一株兩朵
-  const petalCols = [[[0.85, 0.22, 0.18], [1, 0.55, 0.42]], [[0.95, 0.62, 0.1], [1, 0.9, 0.45]], [[0.92, 0.6, 0.75], [1, 0.95, 0.97]]];
+  const petalCols = petals ?? [[[0.85, 0.22, 0.18], [1, 0.55, 0.42]], [[0.95, 0.62, 0.1], [1, 0.9, 0.45]], [[0.92, 0.6, 0.75], [1, 0.95, 0.97]]];
   const flowers = petalCols.map(([inner, outer]) => {
     const parts = [], lt = [];
     for (const [h, ox, oz, tilt, face] of [[1.05, 0, 0, -0.08, 0.2], [0.75, 0.24, 0.12, 0.3, 2.4], [0.6, -0.2, 0.18, -0.35, 4.3]]) {   // 一株三朵，高低不同、朝不同方向

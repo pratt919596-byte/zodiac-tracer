@@ -225,7 +225,7 @@ export function startGraybox(I) {
   // 陸地在模板緩衝區寫 1，地面色塊只畫在 1 的地方：海岸線不規則時色塊不會跑到海上
   const LAND = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp };
   const ZONE = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc };
-  for (const l of lands) {
+  for (const l of ground ? [] : lands) {   // 有地形的島：lands 的顏色、岩壁都在地形裡
     if (l.ellipse) {
       const [cx, cy, rx, ry] = l.ellipse;
       flat(new THREE.CylinderGeometry(1, 0.6, 3, 40).scale(rx * S, 1, ry * S).translate(wx(cx), -1.5, wz(cy)), l.color, 0, LAND);
@@ -235,12 +235,13 @@ export function startGraybox(I) {
     } else flat(new THREE.ShapeGeometry(shapeOf(l.poly)).rotateX(-Math.PI / 2), l.color, 0.005, LAND);
   }
   if (!ground) flat(new THREE.ShapeGeometry(pitHoles(shapeOf(outline))).rotateX(-Math.PI / 2), 0xe7cf95, 0, LAND);
-  if (!ground) I.zones.forEach((z, i) => {
-    const y = 0.01 * (i + 1);
-    const m = z.path ? flat(new THREE.ShapeGeometry(shapeOf(sample(z.path))).rotateX(-Math.PI / 2), z.color, y, ZONE)
-      : z.ellipse ? flat(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2).scale(z.ellipse[2] * S, 1, z.ellipse[3] * S).translate(wx(z.ellipse[0]), 0, wz(z.ellipse[1])), z.color, y, ZONE)
-      : overPit(z.rect) ? flat(new THREE.ShapeGeometry(pitHoles(shapeOf([[z.rect[0], z.rect[1]], [z.rect[0] + z.rect[2], z.rect[1]], [z.rect[0] + z.rect[2], z.rect[1] + z.rect[3]], [z.rect[0], z.rect[1] + z.rect[3]]]))).rotateX(-Math.PI / 2), z.color, y, ZONE)
-      : flat(new THREE.PlaneGeometry(z.rect[2] * S, z.rect[3] * S).rotateX(-Math.PI / 2).translate(wx(z.rect[0] + z.rect[2] / 2), 0, wz(z.rect[1] + z.rect[3] / 2)), z.color, y, ZONE);
+  I.zones.forEach((z, i) => {
+    if (ground && !z.checker) return;   // 有地形的島：區域顏色在地形裡，只有方格地板另外鋪（2026-12-17，天衡島廣場；那一區要給 dip 壓平）
+    const y = ground ? G(...(z.ellipse ?? [z.rect[0] + z.rect[2] / 2, z.rect[1] + z.rect[3] / 2])) + 0.04 : 0.01 * (i + 1), ZN = ground ? undefined : ZONE;
+    const m = z.path ? flat(new THREE.ShapeGeometry(shapeOf(sample(z.path))).rotateX(-Math.PI / 2), z.color, y, ZN)
+      : z.ellipse ? flat(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2).scale(z.ellipse[2] * S, 1, z.ellipse[3] * S).translate(wx(z.ellipse[0]), 0, wz(z.ellipse[1])), z.color, y, ZN)
+      : overPit(z.rect) ? flat(new THREE.ShapeGeometry(pitHoles(shapeOf([[z.rect[0], z.rect[1]], [z.rect[0] + z.rect[2], z.rect[1]], [z.rect[0] + z.rect[2], z.rect[1] + z.rect[3]], [z.rect[0], z.rect[1] + z.rect[3]]]))).rotateX(-Math.PI / 2), z.color, y, ZN)
+      : flat(new THREE.PlaneGeometry(z.rect[2] * S, z.rect[3] * S).rotateX(-Math.PI / 2).translate(wx(z.rect[0] + z.rect[2] / 2), 0, wz(z.rect[1] + z.rect[3] / 2)), z.color, y, ZN);
     m.renderOrder = 1; // 陸地先畫
     if (z.checker) {   // 方格地板（2026-12-14）：checker＝[另一個顏色, 一格幾公尺]，只給橢圓、長方形用（UV 是 0～1）
       const c = document.createElement('canvas'), g = c.getContext('2d'), [w, h] = z.ellipse ? [z.ellipse[2] * 2, z.ellipse[3] * 2] : [z.rect[2], z.rect[3]];

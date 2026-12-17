@@ -1292,7 +1292,7 @@ const USE = { hp_s: () => heal(80), hp_m: () => heal(200), mp_s: () => { S.mp = 
 const ITEM_NAME = { drink: '提神飲料', hp_s: '小回復藥', hp_m: '回復藥', mp_s: '小星露', mp_m: '中星露', bento: '母親做的便當', balm: '清涼膏' };
 function bagItems() {
   const ks = [...new Set([...(HERO.quick ?? []).filter(Boolean), 'hp_s', 'mp_s'])].filter(k => USE[k]).slice(0, 3);
-  return ks.map(k => ({ icon: k === 'bento' ? 'q_bento' : k === 'drink' ? 'mp_s' : k, key: k, name: ITEM_NAME[k], n: HERO.bag?.[k] ?? 0, use: USE[k] }));
+  return ks.map(k => ({ icon: k === 'bento' ? 'q_bento' : k, key: k, name: ITEM_NAME[k], n: HERO.bag?.[k] ?? 0, use: USE[k] }));
 }
 const need = lv => Math.round(20 * lv ** 1.5);   // 升級要的經驗（系統設計 §2）
 console.assert(need(10) === 632, 'Lv10→11 約 630');
