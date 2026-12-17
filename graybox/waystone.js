@@ -20,7 +20,7 @@ export const ISLES = [
   { name: '鉤尾島', el: '水', icon: 'gouwei', open: () => false },
   { name: '執蛇島', el: '無', icon: 'zhishe', open: () => false, hidden: true },   // 第 13 個：鉤尾和弓手中間
   { name: '弓手島', el: '火', icon: 'gongshou', open: () => false },
-  { name: '海羯島', art: 'haijie', title: '永不下班的斷崖工坊', el: '土', icon: 'haijie', open: () => false },   // 2026-12-14：還是灰盒，做成正式版再改回 ch1
+  { name: '海羯島', art: 'haijie', title: '永不下班的斷崖工坊', el: '土', icon: 'haijie', open: ch1, sealed: () => flagsOf('海羯島').has('hk.sealed') },   // 2026-12-17 接上了（改正式版）
   { name: '傾瓶島', el: '風', icon: 'qingping', open: () => false },
   { name: '雙鰭島', el: '水', icon: 'shuangqi', open: () => false },
 ];

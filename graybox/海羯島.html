@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>海羯島</title>
+<!-- 加到主畫面（2026-12-14，系統設計 §14 的做法 A）：從主畫面打開是全螢幕、沒有網址列；設定在 manifest.json，iPhone 另外看下面幾行 -->
+<link rel="manifest" href="manifest.json?v=2">
+<meta name="theme-color" content="#1b1f4a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="星圖守望者">
+<link rel="apple-touch-icon" href="../models/icons/app_180.png?v=2">
+<link rel="stylesheet" href="graybox.css">
+</head>
+<body>
+<div id="info"></div>
+<div id="log"></div>
+<div id="mini"><i id="dot"></i></div>
+<div id="stick" aria-label="移動搖桿"><div id="knob"></div></div>
+<div id="btns"><button id="home">回傳送石</button><button id="clear">清除紀錄</button></div>
+<!-- 正式版（2026-12-17）：跟焰角島、橫甲島、天衡島一樣，一開就是標題畫面；從傳送石過來的不出現。進度條先用預設的赤哥布林（還沒有褐哥布林的跑步圖） -->
+<div id="help" class="title"><h1><img src="../models/art/logo.webp?v=2" alt="星圖守望者 Zodiac Tracer"></h1><div class="menu"><div id="loadbar" class="on intitle"><i></i><b style="background-image:url(../models/icons/loading_goblin_run_red.png?v=2)"></b><span>載入中</span></div></div></div>
+<script type="module">
+import { startGraybox } from './graybox.js';
+import { withStory } from './story.js';
+import { haijie } from './story_hk.js';
+
+// 座標全部照抄 docs/地圖/海羯島.html（v3）
+// 2026-12-14：接上劇情（story_hk.js，主線 K01～K20）。寶箱、可以看的小東西照 docs/劇情_海羯島_事件與觸發.md 第 6 節
+const CHEST = (id, look, get) => ({ id, name: '寶箱', verb: '打開', look: [look], lookAfter: ['寶箱是空的。'], get });
+startGraybox(withStory({
+  name: '海羯島',
+  isle: 'hk',   // 戰鬥頁照這個挑怪（戰鬥介面 FOES 的 isle）
+  lvCap: 15,
+  portraits: ['merchant', 'hk_guild', 'hk_xiaogao', 'hk_anvil', 'hk_yedeng', 'hk_miner', 'hk_bellkeeper', 'hk_young', 'hk_oldpal'],
+  map: '../docs/地圖/海羯島.html',
+  spawn: 1,
+  formal: true,   // 2026-12-17 正式版：傳送石接上焰角、橫甲、天衡島；不畫灰盒標竿、有標題畫面和存檔
+  pits: [[656.1, 826.1, 87.8, 57.8]],   // 採石場的坑（hk_quarry 的坑壁：x ±17.6、z ±11.6 公尺，洞開到坑壁頂上）：地面在這裡開洞
+  outline: 'M451 1100 L445 1098 L437 1098 L430 1098 L423 1098 L415 1097 L408 1095 L401 1092 L393 1090 L386 1089 L379 1087 L372 1086 L365 1084 L358 1082 L351 1080 L344 1077 L337 1075 L330 1072 L323 1069 L317 1066 L310 1064 L303 1061 L296 1059 L290 1057 L283 1055 L276 1052 L269 1050 L263 1047 L256 1044 L250 1041 L244 1037 L237 1034 L231 1030 L225 1027 L219 1023 L213 1019 L206 1016 L200 1012 L194 1008 L188 1005 L182 1000 L176 996 L171 991 L165 987 L160 981 L155 976 L150 971 L145 966 L140 960 L134 955 L129 949 L124 944 L120 938 L115 932 L111 926 L107 920 L104 913 L101 906 L98 899 L96 892 L94 885 L92 878 L90 871 L87 864 L85 858 L82 851 L79 844 L76 837 L73 830 L71 823 L69 816 L67 809 L66 802 L66 795 L67 787 L67 780 L68 772 L69 765 L70 758 L71 750 L74 743 L76 736 L78 729 L80 722 L81 715 L81 708 L81 701 L81 694 L81 687 L82 680 L84 673 L87 666 L91 659 L94 653 L95 646 L95 639 L95 632 L93 625 L92 618 L89 610 L88 603 L86 596 L85 589 L85 582 L86 575 L87 568 L89 561 L92 554 L95 548 L98 541 L100 534 L102 527 L103 520 L104 513 L104 506 L104 499 L103 492 L102 485 L102 478 L101 471 L101 464 L101 457 L102 450 L102 443 L102 436 L103 429 L103 422 L103 415 L103 408 L104 401 L104 394 L105 387 L106 380 L107 373 L109 366 L112 360 L116 353 L120 347 L124 341 L127 334 L129 328 L132 322 L134 315 L137 309 L139 303 L142 296 L145 290 L148 284 L151 278 L154 273 L157 267 L160 261 L163 256 L166 251 L170 245 L173 240 L176 235 L180 229 L183 224 L187 219 L190 213 L194 208 L198 202 L201 197 L205 192 L209 186 L213 181 L217 175 L221 169 L225 163 L228 157 L232 150 L236 143 L240 137 L245 131 L250 126 L256 121 L263 118 L269 115 L276 113 L284 112 L291 112 L299 111 L306 111 L313 110 L320 109 L327 108 L334 106 L340 104 L347 102 L352 99 L359 97 L366 95 L373 94 L380 93 L386 92 L393 92 L400 92 L407 91 L414 90 L421 89 L428 86 L435 83 L442 80 L449 76 L456 72 L464 69 L471 67 L479 65 L486 64 L493 64 L501 65 L508 67 L515 70 L522 72 L528 75 L535 78 L542 81 L549 83 L556 85 L563 86 L570 87 L577 88 L585 89 L592 90 L599 92 L606 94 L613 96 L620 98 L627 101 L634 103 L641 106 L647 110 L654 113 L661 116 L667 119 L674 123 L680 127 L687 130 L693 134 L700 138 L706 142 L712 146 L719 150 L725 154 L732 158 L739 163 L745 167 L752 171 L759 176 L765 181 L771 186 L776 193 L780 199 L784 207 L786 214 L788 222 L789 231 L790 239 L790 248 L790 256 L789 264 L789 272 L788 280 L787 288 L786 295 L785 303 L784 310 L783 318 L782 325 L781 332 L781 339 L782 346 L785 352 L790 358 L795 364 L799 371 L802 378 L803 385 L804 392 L804 399 L804 406 L802 413 L799 420 L795 427 L791 434 L788 441 L786 448 L785 455 L785 462 L784 469 L784 476 L784 483 L784 490 L784 497 L784 504 L784 511 L784 518 L784 525 L784 533 L784 540 L784 547 L784 554 L784 561 L784 568 L785 576 L786 583 L786 590 L787 597 L788 605 L789 612 L791 619 L792 625 L794 632 L796 638 L798 645 L800 652 L805 658 L810 664 L816 671 L820 678 L822 685 L823 692 L823 699 L823 706 L823 713 L823 720 L825 727 L829 734 L833 741 L838 749 L841 757 L842 764 L842 771 L841 779 L839 786 L837 793 L835 800 L833 807 L831 814 L828 821 L825 828 L823 834 L820 841 L817 848 L814 854 L811 861 L807 867 L804 874 L802 881 L799 887 L796 894 L794 901 L791 907 L788 914 L785 921 L782 927 L778 933 L773 939 L768 944 L762 949 L756 953 L749 957 L742 960 L734 962 L727 965 L721 968 L714 971 L708 974 L703 977 L697 981 L691 984 L686 987 L680 991 L675 994 L669 998 L664 1001 L658 1005 L653 1009 L648 1013 L643 1018 L638 1023 L634 1030 L629 1037 L625 1045 L620 1053 L615 1061 L609 1069 L604 1076 L598 1082 L591 1088 L585 1092 L578 1096 L571 1099 L564 1102 L557 1105 L549 1108 L542 1111 L535 1114 L528 1118 L521 1122 L513 1125 L506 1128 L499 1130 L491 1128 L483 1123 L475 1115 L467 1109 L459 1103 Z',
+  terrain: { hill: 1.5, roll: 2.5, ground: 0xb8a079, sand: 0xd8c8a2, seabed: 0x7d6e5c, seed: 5 },   // 2026-12-17：比照焰角島開地形（起伏、地表混色、撒草和石頭）。岩石島：灰色石頭多、草少
+  clearings: [[395, 760, 110, 110], [402, 500, 96, 96], [236, 201, 68, 68]],   // 石錘鎮、鐘塔廣場、山頂瞭望台：不撒草堆和石頭
+  zones: [
+    { ellipse: [270, 920, 120, 70], color: 0xa9c27e, grass: 0x7f9a4f, rock: 0x9a948c, props: { grass: 260, flower: 30, rock: 20, bush: 14 } },   // 海邊草地
+    { path: 'M100 705 C92 590 100 470 125 385 C250 400 350 380 450 385 C550 380 650 400 778 385 C800 470 812 590 806 705 C650 730 520 710 450 712 C380 710 250 730 100 705 Z', color: 0xb8a079, hill: 2, grass: 0x8e8a55, rock: 0x9a948c, big: 0.08, props: { grass: 220, rock: 90, bush: 18 } }, // 中層
+    { path: 'M128 390 C150 240 280 110 450 105 C620 110 750 240 775 390 C650 405 550 385 450 390 C350 385 250 405 128 390 Z', color: 0x8b7b67, hill: 4, grass: 0x6f7448, rock: 0x8f8a84, big: 0.18, props: { rock: 130, grass: 70 } }, // 上層（岩山）
+    { rect: [625, 800, 150, 110], color: 0xb39672, dip: 0 },     // 採石場（dip：坑的周圍壓平到 0 公尺，坑口才對得上模型）
+    { ellipse: [450, 548, 48, 48], color: 0xe6d6b4 },    // 鐘塔廣場
+    { ellipse: [450, 815, 55, 55], color: 0xefe3c6 },    // 石錘鎮
+    { ellipse: [270, 235, 34, 34], color: 0xc9b892 },    // 山頂瞭望台
+  ],
+  roads: [
+    'M450 1040 L450 860',
+    'M500 820 C560 830 600 845 640 852',
+    'M450 790 L330 750 L300 690 L310 640 L390 590 L450 572',
+    'M300 640 C240 600 200 540 180 505',
+    'M500 548 C580 530 650 515 705 500',
+    'M180 505 C175 450 185 400 200 330 C210 290 230 270 260 260',
+    'M705 500 C715 440 712 400 700 330 C690 290 670 270 640 260',
+    'M450 940 C500 975 530 990 560 995',
+    'M450 525 L450 395',   // 礦車軌道
+  ],
+  walls: [ // 斷崖（層與層之間），兩端延伸到海裡免得有縫
+    { d: 'M40 700 L100 705 C250 730 380 710 450 712 C520 710 650 730 806 705 L860 700', width: 10, color: 0x5b4a36, h: 2.2 },
+    { d: 'M70 390 L128 390 C250 405 350 385 450 390 C550 385 650 405 775 390 L840 390', width: 10, color: 0x5b4a36, h: 2.2 },
+    { d: 'M392 394 L432 394 L432 460', width: 8, color: 0x5b4a36, h: 2.2 },  // 軌道兩旁的岩壁（窄峽谷），大門前只剩軌道
+    { d: 'M508 394 L468 394 L468 460', width: 8, color: 0x5b4a36, h: 2.2 },
+  ],
+  bridges: [ // 坡道：斷崖上可以上下的地方
+    [301, 698, 24, 34],   // 之字坡（窄，約 10 公尺）（下層 ↔ 中層）
+    [168, 378, 38, 30],   // 西邊山路（中層 ↔ 上層）
+    [692, 380, 38, 30],   // 東邊山路
+  ],
+  blocks: [
+    { rect: [395, 300, 110, 92], h: 18, color: 0x2b241d, model: 'hk_mine' },  // 礦坑城大門（斷崖）：門前只有窄峽谷裡的軌道
+    { rect: [438.25, 528.25, 23.5, 23.5], h: 25, color: 0x9c8565, model: 'hk_clocktower' },   // 鐘塔：單獨站在廣場中間（地圖的方塊是整個鐘塔區，模型只佔塔身），門朝南、前面兩階石階
+    { rect: [697, 478, 36, 20], h: 6, color: 0x7d6d5a, model: 'hk_props', part: 'mine_blocked' },    // 舊礦道（落石封住）
+    { rect: [157, 478, 36, 20], h: 6, color: 0x2b241d, model: 'hk_props', part: 'mine_entrance' },   // 礦坑深處入口
+    { rect: [365, 758, 38, 30], h: 5, color: 0xa68a64, model: 'hk_item_shop' },             // 道具店（小鎬）
+    { rect: [497, 758, 38, 30], h: 5, color: 0xa68a64, model: 'hk_smithy' },                // 武器防具店（鐵砧）：前面是開放的打鐵棚，門在棚子裡面
+    { rect: [371, 845, 38, 30], h: 5, color: 0xa68a64, model: 'hk_inn', turn: 180 },        // 宿屋（夜燈），面向北邊的廣場
+    { rect: [491, 845, 38, 30], h: 5, color: 0xa68a64, model: 'hk_chief_house', turn: 180 },   // 工會長家
+    { rect: [564, 736, 22, 18], h: 5, color: 0xa68a64, model: 'hk_house_a' },               // 民房：地圖上沒有，靠著中層的斷崖、沿著往傳送石的大路
+    { rect: [313, 794, 18, 22], h: 5, color: 0xa68a64, model: 'hk_house_a', turn: 90 },
+    { rect: [400, 915, 20, 20], h: 5, color: 0xa68a64, model: 'hk_house_b', turn: 90 },     // 兩層的窄民房：右邊的外樓梯走得上二樓平台
+    { rect: [482, 895, 20, 20], h: 5, color: 0xa68a64, model: 'hk_house_b', turn: -90 },
+  ],
+  // 怪物（位置照 docs/地圖/海羯島.html 的怪物分布）、路上的三位居民（台詞分四個階段：A 剛到、B 學會岩牆、C 鐘停了大家在睡、D 解封後）
+  cast: [
+    { kind: 'merchant', at: [585, 984], face: [555, 995], name: '流浪商人', talk: { A: ['客人，又見面了。今天也只是看看？'], B: ['客人，手上有石粉的味道呢。'], C: ['全島都睡了，生意難做啊。'] } },   // 港口旁的攤位；解封那天晚上坐在山頂瞭望台（story_hk.js）
+    { kind: 'hk_miner', at: [590, 840], face: [560, 835], name: '疲憊礦工', talk: { A: ['岩伯收工前，你跟他講話他都聽不到。', '幫他做完工作，說不定還比較快。'], B: ['你真的幫他搬完了？九塊？……我腰好痛。'], C: ['（靠著推車睡著了，手裡還握著十字鎬。）'], D: ['睡了一整天。原來休息完，石頭也比較輕。'] } },
+    { kind: 'hk_oldpal', at: [520, 590], face: [490, 570], name: '工頭的老夥伴', talk: { A: ['老大以前不是這樣的……', '他說燈塔是要送給某個人的。以前收工，他都會爬到山頂，看海的那一邊。'], C: ['（坐在吊車底下打呼。）'], D: ['老大今天跟我說「辛苦了」。我跟了他這麼多年，第一次聽到。'] } },
+    { kind: 'hk_young', at: [385, 1000], face: [420, 1040], name: '想回家的工人', talk: { A: ['我是來這裡工作的。家在橫甲島，看得到海的那種。'], C: ['（坐在港口，抱著膝蓋睡著。信紙壓在腳下。）'], D: ['工頭說，想回家的人可以回家。……我想先把這個月做完。'] } },
+    { kind: 'slime_brown', at: [230, 920], to: [265, 940], hop: true, speed: 0.9 },     // 褐史萊姆：下層西南草地
+    { kind: 'slime_brown', at: [285, 915], to: [255, 945], hop: true, speed: 0.9 },
+    { kind: 'hk_rockimp', at: [680, 958], to: [706, 966], speed: 0.4 },               // 石頭人仔：採石場南邊（很慢）
+    { kind: 'hk_rockimp', at: [728, 948], to: [700, 970], speed: 0.4 },
+    { kind: 'hk_mole', at: [588, 630], to: [622, 646], speed: 0.8 },                  // 礦坑鼴鼠：中層東邊
+    { kind: 'hk_mole', at: [642, 620], to: [615, 642], speed: 0.8 },
+    { kind: 'hk_goat', at: [345, 622], to: [382, 636], speed: 1.0 },                  // 鐵頭山羊：之字坡上面
+    { kind: 'hk_goat', at: [378, 612], to: [350, 640], speed: 1.0 },
+    { kind: 'goblin_brown', at: [610, 235], to: [650, 250], speed: 0.8 },             // 褐哥布林：上層東邊山頂（礦工帽、十字鎬還沒做）
+    { kind: 'goblin_brown', at: [655, 225], to: [625, 245], speed: 0.8 },
+    { kind: 'goblin_brown', at: [632, 265], to: [660, 262], speed: 0.8 },
+    { kind: 'hk_crystal', at: [313, 712], face: [313, 760] },                         // ⑬ 晶石巨蜥（中型怪，身長 5.6 公尺）：趴在之字坡中間，頭朝下坡
+    { kind: 'hk_minecart', at: [450, 428], to: [450, 452], speed: 0.6 },              // ⑫ 礦車魔像（中型怪，高 4.2 公尺）：在大門前的軌道上來回
+  ],
+  // 海羯島地標的小道具（build_hk_props.py）；採石場、木棧橋有自己的 json（坡道、平台走得上去）
+  props: [
+    { model: 'hk_quarry', at: [700, 855] },                                   // 採石場（往下挖的階梯坑，路從左邊中間進來）
+    { model: 'hk_pier', at: [450, 1096] },                                    // 港口的木棧橋（往南伸到海上）
+    ...[510.5, 495.5, 480.5, 465.5, 450.5, 435.5, 420.5].map(y => ({ model: 'hk_props', part: 'rail', at: [450, y], r: -1 })),   // 礦車軌道（廣場 → 峽谷 → 大門）；r: -1＝不擋路，走得過去
+    { model: 'hk_props', part: 'buffer', at: [450, 521], turn: 180 },         // 軌道南端的擋車架（鐘塔背後）
+    { model: 'hk_props', part: 'minecart', at: [450, 498], r: 1.4 },
+    { model: 'hk_props', part: 'shed', at: [414, 540], turn: 90 },            // 鐘塔廣場：小倉庫、兩座吊車、長凳、木箱
+    { model: 'hk_props', part: 'crane', at: [487, 522], turn: 180, r: 1.6 },
+    { model: 'hk_props', part: 'crane', at: [413, 515], r: 1.6 },
+    { model: 'hk_props', part: 'bench', at: [420, 566] },
+    { model: 'hk_props', part: 'barrel_crates', at: [482, 566], turn: -20 },
+    { model: 'hk_props', part: 'lamp_post', at: [437, 566], turn: 180 },
+    { model: 'hk_props', part: 'lamp_post', at: [463, 566], turn: 180 },
+    { model: 'hk_props', part: 'stone_stack', at: [478, 503] },
+    { model: 'hk_props', part: 'ore_pile', at: [424, 500] },
+    { model: 'hk_props', part: 'crystal_crate', at: [476, 488], turn: 15, name: '晶石木箱', look: ['一箱淡紫和冰藍的水晶。跟坡道上那隻大蜥蜴背上的一樣。', '水晶中間夾著幾顆星砂。'], lookAfter: ['一箱淡紫和冰藍的水晶。'], get: { money: 30 }, id: '廣場晶石箱' },
+    { model: 'hk_props', part: 'tool_rack', at: [424, 476], turn: 90, name: '工具架', look: ['掛滿十字鎬和鐵鎚的架子，每一把的握柄都磨得發亮。', '最下面一層放著一瓶小回復藥。'], lookAfter: ['掛滿十字鎬和鐵鎚的架子。'], get: { item: 'hp_s', text: '小回復藥 ×1' }, id: '廣場工具架' },
+    { model: 'hk_props', part: 'signpost', at: [497, 562], name: '路牌', look: ['「← 礦坑深處」', '「舊礦道 →」'] },   // 2026-12-14：路牌都可以看
+    { model: 'hk_props', part: 'notice_board', at: [470, 790], turn: 180, name: '公告欄', look: ['「工作時間表」：從早上六點到隔天早上六點，每一格都寫著「上工」。', '……公告欄後面的縫裡卡著幾顆星砂。'], lookAfter: ['「休息時間：燈塔蓋好之後。——工頭」'], get: { money: 20 }, id: '公告欄' },   // 石錘鎮廣場北邊
+    { model: 'hk_props', part: 'wheelbarrow', at: [628, 870], turn: 60, name: '手推車', look: ['裝滿碎石的手推車。把手上掛著一個布包。', '布包裡是一包暖身茶。'], lookAfter: ['裝滿碎石的手推車。'], get: { item: 'tea', text: '暖身茶 ×1' }, id: '採石場手推車' },     // 採石場門口
+    { model: 'hk_props', part: 'telescope', at: [270, 235], face: [230, 190] },   // 山頂瞭望台的小望遠鏡（望向西北的海）
+    { model: 'hk_props', part: 'chest', at: [630, 232], ...CHEST('東山頂寶箱', '寶箱裡放著一瓶中星露和一瓶守護藥。', { items: { mp_m: 1, pot_def: 1 }, text: '中星露 ×1、守護藥 ×1' }) },                     // 東邊山頂的寶箱
+    { model: 'hk_props', part: 'merchant_stall', at: [578, 990], face: [555, 995], until: 'hk.done' },   // 流浪商人（港口旁）
+    { model: 'hk_props', part: 'barrel_crates', at: [470, 1084], turn: 30, name: '木桶和木箱', look: ['等著裝船的木桶和木箱，上面寫著「方石・燈塔用」。', '木箱的縫裡塞著一瓶小星露。'], lookAfter: ['等著裝船的木桶和木箱，上面寫著「方石・燈塔用」。'], get: { item: 'mp_s', text: '小星露 ×1' }, id: '港口木箱' },  // 港口
+    { model: 'hk_props', part: 'lamp_post', at: [436, 1088], turn: 180 },
+  ],
+  // 室內：door＝外面門口（模型 json 的 door 換成地圖座標），out＝出來站的地方（台階下面）
+  rooms: [
+    { name: '鐘塔', door: [450, 552.5], out: [450, 561], r: 2.4, model: 'hk_clocktower_int', cast: [   // 塔內的拉鐘繩屬於鐘塔：看守站在 json 的 keeper 播 pull
+      { kind: 'hk_bellkeeper', spot: 'keeper', anim: 'pull', name: '鐘塔看守', talk: { A: ['要是那口鐘能停下來就好了……擺錘那麼大，要用什麼卡住？'], B: ['你有牆？……上面，從樓梯上去。等它盪到最旁邊的時候。'], C: ['（倒在拉鐘繩旁邊睡著了，手還是握拳的樣子。）'], D: ['現在一天只敲兩次。早上一次，傍晚一次。我的手終於是我的了。'] } } ] },
+    { name: '礦坑城', needs: 'hk.cart', door: [450, 400], out: [450, 411], r: 3.2, model: 'hk_mine_int', things: [   // 打倒礦車魔像才進得去。兩個寶箱都在裂谷東邊（過了斷橋）
+      { model: 'hk_props', part: 'chest', at: [12, 8], turn: -90, r: 1.1, ...CHEST('礦坑城寶箱一', '寶箱裡放著兩瓶守護藥。', { item: 'pot_def', n: 2, text: '守護藥 ×2' }) },
+      { model: 'hk_props', part: 'chest', at: [12, -6], turn: -90, r: 1.1, ...CHEST('礦坑城寶箱二', '寶箱裡放著一瓶中星露。', { item: 'mp_m', text: '中星露 ×1' }) },
+    ] },
+    { name: '礦坑深處', needs: 'kq3.on', locked: '坑道裡一片漆黑，什麼都看不到。', door: [175, 499], out: [175, 508], r: 3, model: 'hk_deep_mine' },   // 支線 kq3（2026-12-15）：接了疲憊礦工的委託才進得去；點燈、搭橋、採晶石在 story_hk.js 的 deepTick
+    { name: '礦坑城 魔王廳', needs: 'hk.never', door: [450, 400], out: [450, 411], model: 'hk_mine_boss', cast: [   // 只能從礦坑城的坡道頂上來。打倒前是附身的樣子，打倒後變回一般的磐督（story_hk.js 的 each）
+      { kind: 'pandu_boss', spot: 'boss', scale: 1.4, name: '磐督' },
+      { kind: 'pandu', spot: 'boss', name: '磐督', talk: ['……現在是休息時間。有話快說。', '燈塔的事，我再想想。'] },
+    ] },   // 坡道頂（json 的 up）上去是魔王廳 hk_mine_boss
+    { name: '道具店', door: [382.5, 783], out: [382.5, 791], r: 0.8, step: 0.5, model: 'hk_int_item_shop', cast: [
+      { kind: 'hk_xiaogao', spot: 'keeper', name: '小鎬', shop: 'item', talk: { A: ['歡迎光臨！要不要來一瓶提神飲料？我今天才喝第五瓶而已。', '睡覺？那是什麼？喝一瓶就不用睡了啦。'], B: ['牆？我的貨架也是牆，一整面的提神飲料。'], C: ['大家都睡了？我睡不著！我喝了十一瓶！'], D: ['我在試一種新的……安眠飲料。賣不賣得掉不知道。'] } },
+    ] },
+    { name: '鐵砧工坊', door: [511.5, 775.5], out: [511.5, 781], r: 0.45, step: 0.25, model: 'hk_int_smithy', cast: [
+      { kind: 'hk_anvil', spot: 'keeper', anim: 'hammer', name: '鐵砧', shop: 'gear', talk: { A: ['（鏘、鏘）要買什麼直接說，我手停不下來。', '（鏘）休息？爐火一熄就要重燒，誰有那個時間。'], B: ['（鏘）你的法杖有石粉。去過採石場了？'], C: ['（鏘……鏘……要買什麼……自己拿……）'], D: ['爐火熄了一個晚上。……重燒也沒那麼麻煩嘛。'] } },
+    ] },
+    { name: '宿屋', door: [394.5, 846.25], out: [394.5, 838.5], r: 0.45, step: 0.8, model: 'hk_int_inn', cast: [
+      { kind: 'hk_yedeng', spot: 'keeper', name: '夜燈', stay: 60, talk: { A: ['歡迎……你是這個月第一位客人。', '桌子每天都擺好，可是大家都不能下班……'], B: ['你還在島上？太好了，今晚也來住吧。'], C: ['大家都睡在路邊……還是沒有人來住。'], D: ['客滿了！第一次客滿！……我不知道早餐要煮幾人份。'] } },
+    ] },
+    { name: '宿屋', needs: 'hk.never', door: [394.5, 846.25], out: [394.5, 838.5], model: 'hk_int_inn_2f' },   // 二樓客房（只能從樓梯上來；劇情的隔天早上在這裡醒來）
+    { name: '工會長家', door: [515, 847.25], out: [515, 839.5], r: 0.45, step: 0.8, model: 'hk_int_chief_house', cast: [
+      { kind: 'hk_guild', spot: 'keeper', anim: 'cross', name: '工會長', talk: { A: ['……呼……（站著睡著了）', '唔？我沒睡！我在看……工作時間表……呼……'], B: ['岩伯教你了？他肯開口？……呼……'], C: ['（躺在地上，睡得很熟。第一次看到他不是站著睡。）'], D: ['鐘停了以後……我反而睡不著。太安靜了。'] } },
+    ] },
+  ],
+  markers: [
+    { n: 1, at: [450, 1035], name: '傳送石', color: '#1c7ed6' },
+    { n: 2, at: [450, 815], name: '廣場', color: '#495057' },
+    { n: 3, at: [384, 773], name: '道具店', color: '#495057', r: 9, locked: true },
+    { n: 4, at: [516, 773], name: '鐵砧工坊', color: '#495057', r: 9, locked: true },
+    { n: 5, at: [390, 860], name: '宿屋', color: '#2f9e44', r: 9, locked: true },
+    { n: 6, at: [510, 860], name: '工會長家', color: '#495057', r: 9, locked: true },
+    { n: 7, at: [700, 855], name: '採石場・岩伯', color: '#7048e8' },
+    { n: 8, at: [450, 555], name: '鐘塔', color: '#f08c00' },
+    { n: 9, at: [175, 500], name: '礦坑深處', color: '#495057', r: 10, locked: true },
+    { n: 10, at: [575, 995], name: '流浪商人', color: '#495057' },
+    { n: 11, at: [450, 402], name: '礦坑城大門', color: '#c92a2a', r: 6, locked: true }, // 圈在大門前的軌道上，從山頂走到大門頂上不算
+    { n: 12, at: [450, 435], name: '礦車魔像', color: '#d6336c', mid: true },
+    { n: 13, at: [313, 712], name: '晶石巨蜥', color: '#d6336c', mid: true },
+    { n: 14, at: [715, 500], name: '舊礦道', color: '#1971c2', r: 10, locked: true },
+    { n: 15, at: [590, 840], name: '疲憊礦工', color: '#495057' },
+    { n: 16, at: [520, 590], name: '工頭的老夥伴', color: '#495057' },
+    { n: 17, at: [385, 1000], name: '想回家的工人', color: '#495057' },
+    { n: 18, at: [305, 270], name: '山頂瞭望台', color: '#f08c00' },
+    { n: 19, at: [672, 215], name: '寶箱', color: '#f08c00' },
+  ],
+}, '海羯島', haijie));
+</script>
+</body>
+</html>

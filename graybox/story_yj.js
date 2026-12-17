@@ -615,7 +615,7 @@ export const yanjiao = {
       S.cam();
       if (!S.skipping) await S.g.openSheet('../docs/介面/星圖手冊.html#play=y18', { noClose: true });
       S.set('yj.done');
-      S.toast('傳送石可以帶你去亮起來的島');   // 2026-12-14：開橫甲島、天衡島（海羯還是灰盒）
+      S.toast('傳送石可以帶你去亮起來的島');   // 2026-12-17：橫甲島、天衡島、海羯島都開了
     } },
   ],
 
