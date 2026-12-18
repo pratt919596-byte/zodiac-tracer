@@ -5,7 +5,7 @@ import { loadHero as loadHero0 } from '../models/hero_glb.js?v=14';   // ?v=14�
 import { makeTerrain } from './terrain.js';
 import { wobR, wobD } from './wobble.js';   // 熔岩池不規則的邊（畫的形狀和擋路一樣）
 import { loadProp as loadProp0 } from '../models/prop_glb.js';
-import { openWaystone } from './waystone.js';
+import { openWaystone, ISLES } from './waystone.js';
 import { starMap, warpFx, incoming, setIncoming, islandTitle, sleep, smooth } from './warp.js';
 import { makeSky, clockSky } from './sky.js';
 import { makeLook } from './look.js';
@@ -13,7 +13,8 @@ import * as save from './save.js';
 import { pickSlot } from './slots.js';
 import { phrases, typeIn, skipTyping } from './text.js';
 import { textCps, applyStick, VERSION } from './settings.js';
-import './sfx.js';   // 島上開一套聲音，戰鬥頁、背包頁（iframe）借用（見 sfx.js）
+import { sfx } from './sfx.js';   // 島上開一套聲音，戰鬥頁、背包頁（iframe）借用（見 sfx.js）
+import * as bgm from './bgm.js';   // 背景音樂（2026-12-18）
 
 // 開場要等的東西：每個模型都記下來，全部載完「開始走」才按得下去（不然會看到主角還是橘色膠囊）
 const pending = [], track = p => (pending.push(p), p);
@@ -119,6 +120,7 @@ export function startGraybox(I) {
     renderer.setSize(innerWidth, innerHeight);
   });
   document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('click', e => { if (e.target.closest?.('button')) sfx('ui_tap'); }, true);   // 點按鈕的聲音（2026-12-18）
 
   const mat = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
   const flat = (geo, color, y, extra) => { const m = new THREE.Mesh(geo, mat(color, extra)); m.position.y = y; scene.add(m); return m; };
@@ -603,7 +605,15 @@ export function startGraybox(I) {
       m.inside = inside;
     }
   }
+  // 背景音樂：這座島的曲子；解封前變暗（海羯島解封前照設計不放，只有礦坑和大鐘的聲音，那些環境音還沒做）。劇情旗標一變（openGates）就重看一次
+  const ISLE_BGM = { 焰角島: 'bgm_isle_yanjiao', 橫甲島: 'bgm_isle_hengjia', 天衡島: 'bgm_isle_tianheng', 海羯島: 'bgm_isle_haijie' };
+  function isleMusic() {
+    const lit = !!ISLES.find(i => i.name === I.name)?.sealed?.();
+    bgm.dim(!lit); bgm.home(I.name === '海羯島' && !lit ? null : ISLE_BGM[I.name] ?? null);
+  }
+  isleMusic();
   function openGates() {   // opensAt 可以是一個標記，或「全部都走過」的一串標記；字串是劇情旗標（I.flags，見 story.js）
+    isleMusic();
     for (const g of gates) if (!g.open && [].concat(g.opensAt).every(n => typeof n === 'string' ? !!I.flags?.has(n) : seen.has(n))) {
       g.open = true; if (g.mesh) { g.mesh.scale.y = 0.1; g.mesh.material.color.set(0x7a5a3a); }
       addLog(g.note);
@@ -772,6 +782,7 @@ export function startGraybox(I) {
   function titleScreen(help, btn) {   // 一開始就畫好，按鈕先顯示載入進度；載完呼叫回傳的函式換成選單
     const falls = Array.from({ length: 6 }, (_, k) => `<i style="left:${10 + k * 15}%;animation-delay:${k * 1.7}s"></i>`).join('');
     const menu = () => help.querySelector('.menu');
+    bgm.play('bgm_title');   // 碰一下畫面（解鎖聲音）才會真的出聲
     help.className = 'title';
     help.innerHTML = `<div class="falls">${falls}</div><h1><img src="../models/art/logo.webp?v=2" alt="星圖守望者 Zodiac Tracer"></h1><div class="menu"></div>`;
     const home = () => {
@@ -858,11 +869,12 @@ export function startGraybox(I) {
   function openSheet(url, { noClose, fight } = {}) {   // fight：已經備好的戰鬥頁，url 是這場的參數
     frameEl.hidden = !!fight; shown = fight ?? frameEl;
     if (fight) { fight.hidden = false; fight.contentWindow.postMessage({ fight: url }, location.origin); } else frameEl.src = new URL(url, import.meta.url).href;
-    sheet.classList.add('on'); sheet.classList.toggle('full', !!noClose); close.style.display = noClose ? 'none' : ''; renderer.setAnimationLoop(null);
+    if (!fight) sfx('ui_open'); sheet.classList.add('on'); sheet.classList.toggle('full', !!noClose); close.style.display = noClose ? 'none' : ''; renderer.setAnimationLoop(null);
     return new Promise(res => { sheetDone = res; });
   }
   function closeSheet(v) {
-    sheet.classList.remove('on'); frameEl.src = 'about:blank'; clock.getDelta(); renderer.setAnimationLoop(() => frame(Math.min(clock.getDelta(), 0.05)));
+    if (fighting) { fighting = false; bgm.back(); }
+    if (shown === frameEl) sfx('ui_close'); sheet.classList.remove('on'); frameEl.src = 'about:blank'; clock.getDelta(); renderer.setAnimationLoop(() => frame(Math.min(clock.getDelta(), 0.05)));
     if (shown !== frameEl) { shown.remove(); shown = frameEl; frameEl.hidden = false; setTimeout(prewarm, 2000); }   // 用過的戰鬥頁丟掉，再備一頁
     Object.assign(stats, save.hero()); if (Object.keys(stats.look).length) { look = stats.look; wear(); }   // 背包、商店頁改過的存檔讀回來
     const d = sheetDone; sheetDone = null; d?.(v); applyStick(stick);
@@ -874,8 +886,9 @@ export function startGraybox(I) {
   const openBook = () => { localStorage.setItem('star:book', JSON.stringify(I.book?.() ?? {})); openSheet('../docs/介面/星圖手冊.html#game', { noClose: true }); };   // 手冊自己有 ✕
   // 戰鬥（docs/介面/戰鬥介面.html?game）：打完頁面傳 { battle: 'win'／'lose' } 過來
   // b：魔王的名字（'chidou'），或一般的怪 { mob: 'slime', n: 2, time: 60, bg: 'sand' }；戰鬥頁從存檔讀主角的 HP、MP、背包，打完寫回去（closeSheet 讀回來）
-  const battle = b => {
-    save.saveHero(stats);
+  let fighting = false;
+  const battle = (b, elite) => {   // elite：中型怪、限時戰（story.js 的 fight 判斷），換緊張一點的戰鬥曲
+    save.saveHero(stats); fighting = true; bgm.play(typeof b === 'string' ? 'bgm_boss' : elite ? 'bgm_battle_elite' : 'bgm_battle');
     const q = `${typeof b === 'string' ? `boss=${b}` : new URLSearchParams(b)}&hero=${save.heroKind()}&cap=${I.lvCap ?? 99}&isle=${I.isle ?? ''}&game&play`;
     if (warm?.dataset.ready) { const f = warm; warm = null; return openSheet(q, { noClose: true, fight: f }); }   // 備好的頁
     return openSheet(`../docs/介面/戰鬥介面.html?${q}`, { noClose: true });   // 還沒備好（剛上島、剛打完）：照舊整頁開
@@ -1051,7 +1064,7 @@ export function startGraybox(I) {
   function openTalk() {
     const a = near;
     if (!a || talking) return;
-    if (a.prop) { a.prop.opened = true; a.prop.setOpen?.(true); }   // 按下「打開寶箱」的瞬間就打開
+    if (a.prop) { if (a.prop.setOpen && !a.prop.opened) sfx('chest_open'); a.prop.opened = true; a.prop.setOpen?.(true); }   // 按下「打開寶箱」的瞬間就打開
     const rot = a.h.rotation.y, ev = a.thing ? null : I.talkEvent?.(a);
     a.talking = true;   // 走來走去的人先停下來
     a.h.rotation.y = Math.atan2(player.position.x - a.h.position.x, player.position.z - a.h.position.z);
@@ -1080,7 +1093,7 @@ export function startGraybox(I) {
       const { item, n = 1, money, items = {} } = a.get;   // items：一次拿好幾樣 { hp_s: 1, mp_s: 1 }
       for (const [k, v] of Object.entries({ ...(item && { [item]: n }), ...items })) stats.bag[k] = Math.min(9, (stats.bag[k] ?? 0) + v);
       if (money) stats.money += money;
-      (stats.found ??= []).push(a.id ?? a.name); save.saveHero(stats); say(`拿到了${a.get.text}`);
+      (stats.found ??= []).push(a.id ?? a.name); save.saveHero(stats); say(`拿到了${a.get.text}`); setTimeout(() => sfx('get_item'), a.prop?.setOpen ? 450 : 0);   // 寶箱：開箱聲之後
     }
   }
   function askStay() {   // 宿屋老闆說完話：住一晚＋記錄／只記錄（免費）／只住一晚／不用了（2026-12-13）；住宿要付得起，付不起老闆說一句就結束

@@ -429,7 +429,7 @@ export const hengjia = {
         S.toast('鐵鉗巨蟹退到岩壁邊，石拱後面的路通了。拿到了蟹殼護符（裝備的飾品）');
       } else { await S.black(true); const e = R.data.spots.entry.at; S.g.player.position.set(e[0], 0, e[1]); c.h.userData.play('idle'); await S.black(false); S.toast('退回這一層的入口，HP 回滿了'); }
     } },
-    { id: 'H13', once: false, when: S => S.g.room?.model === 'hj_castle_int' && !S.has('hj.boss'), async run(S) {   // 殼堡內部：汐守
+    { id: 'H13', once: false, tense: true, when: S => S.g.room?.model === 'hj_castle_int' && !S.has('hj.boss'), async run(S) {   // 殼堡內部：汐守
       if (!S.has('ev.H13a')) {
         S.set('ev.H13a');
         await S.line('', '殼堡裡面暖暖的。育兒台上，孩子們圍成一圈在吃點心，一個都沒有受傷。');

@@ -123,6 +123,7 @@ startGraybox(withStory({
     { ellipse: [710, 600, 10, 10], h: 14, color: 0xf8f4ea, model: 'tq_windmill', turn: 180 }, // 東大風車
   ],
   props: [
+    { model: 'common_waystone', at: [450, 1045] },                             // ① 傳送石（每座島共用；2026-12-18 補上：改正式版後灰盒標竿不畫，石頭跟著不見了）
     { model: 'tq_cloud_bridge', at: [450, 347.5] },                                     // 雲橋（議事堂後面 → 天秤之塔的浮空岩，雙頭鷹的窩在橋中間）
     { model: 'tq_props', part: 'scale_stall', at: [450, 812], id: '攤位秤盤', name: '天平猜重的攤位', look: ['「猜猜哪邊重」的攤位。兩個秤盤上各放著一顆一模一樣的蘋果。', '……右邊的秤盤底下壓著一小袋星砂！'], lookAfter: ['兩顆蘋果一樣重。當然。'], get: { money: 25, text: '星砂 25' } },                         // ② 廣場：「天平猜重」攤位
     { model: 'tq_props', part: 'merchant_cart', at: [578, 894], face: [450, 830], r: 2.2, until: 'tq.sealed', name: '商人的貨', look: ['推車上的貨，每一樣都貼著「一對」的標籤。'] },   // ⑭ 流浪商人的攤位（2026-12-14：「商人的貨」看的是推車，以前是旁邊的木箱）

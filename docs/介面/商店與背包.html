@@ -144,6 +144,9 @@
   <div id="toast"></div>
 </div>
 <script>
+// 音效（2026-12-18）：借島上遊戲頁的（graybox/sfx.js 的 window.__sfx）；單獨打開這頁就不出聲
+const sfx = n => { try { top.__sfx?.sfx(n); } catch {} };
+addEventListener('click', e => { if (e.target.closest?.('button')) sfx('ui_tap'); }, true);
 // 圖片先抓成 blob 放記憶體：每按一下 ±、選一個東西都會重畫，新的 <img> 直接用記憶體裡的圖。
 // 不這樣的話，臨時網址設了 no-cache，每張圖都要回伺服器問一次，手機上圖和數字會閃一下
 const blobs = {}, ASSET = p => blobs[p] ?? p;
@@ -536,13 +539,13 @@ function quickBar(id) {   // 3 格快捷欄：選了道具時點一格就放進�
 function sell(id, p, n) {
   const name = (ITEMS[id] ?? GEAR[id]).name;
   if (ITEMS[id]) take(id, n); else { S.gear.splice(S.gear.indexOf(id), 1); sel = null; }
-  S.money += p * n; said = pick1(SHOP[tab].sold, S.money);
+  sfx('buy'); S.money += p * n; said = pick1(SHOP[tab].sold, S.money);
   toast(`賣掉${name}${n > 1 ? ` ×${n}` : ''}\n＋${(p * n).toLocaleString()} 星砂`); qty = 1; render();
 }
 function take(id, n) { S.bag[id] -= n; if (S.bag[id] <= 0) { delete S.bag[id]; S.quick = S.quick.map(q => q === id ? null : q); sel = null; } }
 function buy(id, price, n) {
-  if (S.money < price * n) { said = SHOP[tab]?.poor ?? null; return render(), toast('星砂不夠'); }
-  S.money -= price * n; if (SHOP[tab]) said = pick1(SHOP[tab].bought, S.money);
+  if (S.money < price * n) { said = SHOP[tab]?.poor ?? null; sfx('ui_error'); return render(), toast('星砂不夠'); }
+  sfx('buy'); S.money -= price * n; if (SHOP[tab]) said = pick1(SHOP[tab].bought, S.money);
   if (ITEMS[id]) S.bag[id] = (S.bag[id] ?? 0) + n; else S.gear.push(id);
   toast(`買了${(ITEMS[id] ?? GEAR[id]).name}${n > 1 ? ` ×${n}` : ''}\n−${(price * n).toLocaleString()} 星砂`);
   qty = 1; render();

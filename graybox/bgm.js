@@ -1,0 +1,97 @@
+// 背景音樂（2026-12-18）：graybox/bgm/<編號>.mp3，編號和曲子見 docs/配樂清單.md「你選定的」。只在島上的遊戲頁（最上層）播，跟音效共用同一個 AudioContext（sfx.js）
+// 大小聲照設定頁的「背景音樂」滑桿（bgm，0＝關），整體大約是音效的三分之一
+// home(編號)：這座島平常放的；play(編號)：暫時換掉（標題、戰鬥、劇情緊張）；back()：回到 home
+// dim(true)：解封前變暗（切掉高音、小聲一點）；jingle(編號)：放一次不循環（解封），先把音樂收掉
+// 變速過的曲子是用 rubberband 先做好的檔，這裡一律原速播（在這裡調速度會變調）
+import { onAudio } from './sfx.js';
+import { setting } from './settings.js';
+
+const BASE = 0.35, FADE = 1, FIRST_FADE = 0.8, DIM_HZ = 900, DIM_GAIN = 0.6;
+const INTRO = ['bgm_title', 'bgm_isle_tianheng', 'bgm_isle_haijie'];   // GegX 的三首：循環段前面有 8 秒前奏，第一次播先放前奏
+const base = new URL('./bgm/', import.meta.url);
+const vol = () => Math.max(0, Math.min(1, setting('bgm', 70) / 100));
+
+let ctx = null, bus, lp, homeName = null, temp = null, now = null, dimmed = false;
+// 解碼後的音檔很大（6 分鐘的立體聲約 130 MB），手機記憶體吃不消：只留最近用的兩首
+// shortcut: 長的島曲（焰角 6 分、橫甲 4 分半）整首解碼；手機真的當掉再改成分段解碼或轉單聲道
+const cache = new Map();
+function load(name) {
+  if (cache.has(name)) { const p = cache.get(name); cache.delete(name); cache.set(name, p); return p; }
+  const p = fetch(new URL(name + '.mp3', base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => ctx.decodeAudioData(a));
+  cache.set(name, p); p.catch(() => cache.delete(name));
+  while (cache.size > 2) cache.delete(cache.keys().next().value);
+  return p;
+}
+const loadIntro = name => fetch(new URL(name + '_intro.mp3', base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => ctx.decodeAudioData(a));
+
+// 頭尾的靜音（mp3 編碼多出來的）不算進循環，接回開頭才不會頓一下
+function edges(buf) {
+  const d = buf.getChannelData(0); let a = 0, z = d.length - 1;
+  while (a < z && Math.abs(d[a]) < 1e-3) a++;
+  while (z > a && Math.abs(d[z]) < 1e-3) z--;
+  return [a / buf.sampleRate, (z + 1) / buf.sampleRate];
+}
+
+function setup(c) {
+  ctx = c; lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; bus = ctx.createGain();
+  lp.connect(bus).connect(ctx.destination);
+  applyDim(0); applyVol();
+  start(want());
+}
+const want = () => temp ?? homeName;
+const dark = () => dimmed && !temp;   // 只有島上的曲子變暗；標題、戰鬥、劇情的照常
+function applyVol() { if (bus) bus.gain.setTargetAtTime(vol() * BASE * (dark() ? DIM_GAIN : 1), ctx.currentTime, 0.1); }
+function applyDim(sec) {
+  if (!lp) return;
+  const t = ctx.currentTime, f = dark() ? DIM_HZ : 20000;
+  lp.frequency.cancelScheduledValues(t); lp.frequency.setValueAtTime(lp.frequency.value, t);
+  sec ? lp.frequency.exponentialRampToValueAtTime(f, t + sec) : lp.frequency.setValueAtTime(f, t);
+  applyVol();
+}
+
+// 換曲：舊的淡出、新的淡入（第一次播短一點）。同一首在播就不動
+async function start(name) {
+  if (!ctx || now?.name === name) return;
+  const old = now; now = name ? { name } : null;
+  if (old?.g) fadeOut(old);
+  if (!name || vol() <= 0) { if (now) now.muted = true; return; }   // 關掉音樂：不抓檔
+  const me = now;
+  let buf, ibuf = null;
+  try { [buf, ibuf] = await Promise.all([load(name), INTRO.includes(name) ? loadIntro(name).catch(() => null) : null]); } catch { return; }   // 少一個檔：安靜就好
+  if (now !== me) return;   // 載的時候又換了
+  const g = ctx.createGain(), t = ctx.currentTime, src = ctx.createBufferSource();
+  g.connect(lp); src.buffer = buf; src.loop = true; [src.loopStart, src.loopEnd] = edges(buf); src.connect(g);
+  me.g = g; me.srcs = [src];
+  if (ibuf) {   // 前奏本身就是淡入，不用再淡
+    const i = ctx.createBufferSource(); i.buffer = ibuf; i.connect(g); i.start(t); me.srcs.push(i);
+    g.gain.setValueAtTime(1, t); src.start(t + ibuf.duration, src.loopStart);
+  } else {
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + (old ? FADE : FIRST_FADE)); src.start(t, src.loopStart);
+  }
+}
+function fadeOut(o, sec = FADE) {
+  const t = ctx.currentTime; o.g.gain.cancelScheduledValues(t); o.g.gain.setValueAtTime(o.g.gain.value, t); o.g.gain.linearRampToValueAtTime(0, t + sec);
+  for (const s of o.srcs) try { s.stop(t + sec + 0.05); } catch {}
+}
+
+export function home(name) { homeName = name; if (!temp) start(name); }
+export function play(name) { temp = name; applyDim(FADE); start(name); }
+export function back() { temp = null; applyDim(FADE); start(homeName); }
+export function dim(on) { if (dimmed === on) return; dimmed = on; applyDim(3); }
+// 放一次（解封的短旋律）：音樂先收掉；回傳的函式＝淡出收掉（影片播完叫），之後由 back() 接回島上的曲子
+export function jingle(name) {
+  temp = name; applyDim(0.5); const old = now; now = { name }; if (old?.g) fadeOut(old, 0.5);
+  if (!ctx || vol() <= 0) return () => {};
+  const me = now;
+  load(name).then(buf => {
+    if (now !== me) return;
+    const g = ctx.createGain(), s = ctx.createBufferSource(); s.buffer = buf; g.connect(bus); s.connect(g); s.start();   // 不經過變暗的濾波：解封的那一刻是亮的
+    me.g = g; me.srcs = [s];
+  }, () => {});
+  return () => { if (me.g && now === me) { fadeOut(me, 1.5); now = { name: null }; } };
+}
+export const bgmState = () => ({ ctx: ctx?.state ?? '還沒建立', home: homeName, temp, now: now?.name ?? null, dimmed, dark: dark(), playing: !!now?.g, vol: vol(), cached: [...cache.keys()] });   // 測試用
+
+// 設定頁（iframe）改了滑桿：別的頁改 localStorage 會收到 storage 事件
+addEventListener('storage', e => { if (e.key !== 'star:settings' || !ctx) return; applyVol(); if (now?.muted && vol() > 0) { const n = now.name; now = null; start(n); } });
+onAudio(setup);

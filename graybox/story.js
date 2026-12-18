@@ -7,6 +7,7 @@ import { boot, heroKind, cleanName } from './save.js';
 import { phrases, typeIn, skipTyping } from './text.js';
 import { textCps, LOCAL } from './settings.js';
 import { incoming } from './warp.js';
+import * as bgm from './bgm.js';
 const params = new URLSearchParams(location.search);
 
 export function withStory(I, key, script) {
@@ -111,10 +112,12 @@ export function withStory(I, key, script) {
       // 開打前自己選：「戰鬥」開戰鬥畫面（boss＝戰鬥介面.html 有的魔王），「跳過戰鬥」直接算贏。回傳 2＝真的打贏、1＝跳過、false＝輸了
       async fight(who, kind, boss, { noSkip } = {}) {   // boss：魔王名字，或一般的怪 { mob, n, time, bg }（見 graybox.js battle）；noSkip：野外的怪，直接開打
         const real = !!boss && !!g.battle;
-        if (real && noSkip) return await g.battle(boss) ? 2 : false;
+        // 中型怪、限時戰：劇情裡單挑一隻（不是野外碰到的、不是一群），或有時間限制的；放緊張一點的戰鬥曲（bgm.js）
+        const elite = typeof boss === 'object' && (!!boss.time || (!noSkip && !boss.with && !(boss.n > 1)));
+        if (real && noSkip) return await g.battle(boss, elite) ? 2 : false;
         const i = await S.ask('', real ? `要跟${who}戰鬥嗎？` : `跟${who}的戰鬥。`, real ? ['戰鬥', '跳過戰鬥'] : ['跳過戰鬥'], kind);
         if (!real || i === 1) return 1;
-        return await g.battle(boss) ? 2 : false;
+        return await g.battle(boss, elite) ? 2 : false;
       },
       trace: (sym, o = {}) => { g.dlg.style.display = 'none'; return skipping || window.__autoTrace ? Promise.resolve(1) : trace(sym, { ...o, msg: fill(o.msg ?? '') }); },   // 描星：畫對了才往下
       wait,
@@ -154,12 +157,14 @@ export function withStory(I, key, script) {
         goalEl.textContent = t ? `▶ ${t}` : ''; goalEl.style.display = t ? 'block' : 'none';
       },
       // 演出：鎖住玩家、出現「跳過」；noSkip＝操作教學不能跳
-      async run(fn, { noSkip } = {}) {
+      async run(fn, { noSkip, tense } = {}) {   // tense：魔王出場前的那段，放劇情緊張的曲子（打完、演完回島上的曲子）
+        if (tense) bgm.play('bgm_story_tense');
         running = true; skipping = false; g.busy(true); actBtn.style.display = 'none';
         skipBtn.style.display = noSkip ? 'none' : 'block';
         try { await fn(); } finally {
           running = false; skipping = false; next = null; skipBtn.style.display = 'none';
           I.cine = null; S.autoCam = null; g.fade.classList.remove('on'); g.dlg.style.display = 'none'; g.busy(false);
+          if (tense) bgm.back();
         }
       },
     };
@@ -240,7 +245,9 @@ export function playClip(S, src) {
   });
 }
 export function playVideo(S, src) {
-  return new Promise(done => {
+  const quiet = /unseal_/.test(src) ? bgm.jingle('jingle_unseal') : null;   // 解封動畫（影片是靜音的）：配解封的短旋律，播完回島上的曲子
+  return new Promise(done0 => {
+    const done = () => { if (quiet) { quiet(); bgm.back(); } done0(); };
     const v = Object.assign(document.createElement('video'), { src, muted: true, playsInline: true, preload: 'auto' });
     v.setAttribute('playsinline', ''); v.setAttribute('muted', '');   // iPhone：要有 muted 屬性才准自動播、playsinline 才不會跳成全螢幕播放器
     v.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:45';

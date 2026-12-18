@@ -591,7 +591,7 @@ export const tianheng = {
     } },
     { id: 'T17b', when: S => inRoom(S, 'tq_tower_f2'), async run(S) { await S.line('', '第二層。這裡的大天秤是黃銅做的，橫桿上面多了一圈光環。秤盤上的東西看起來怪怪的。'); } },
     { id: 'T17c', when: S => inRoom(S, 'tq_tower_f3'), async run(S) { await S.line('', '第三層。天秤的秤盤是空的，牆邊五座石台上各插著一座小風車：四座在轉，一座沒有。'); } },
-    { id: 'T18', once: false, when: S => inRoom(S, 'tq_tower_top') && S.has('tq.f3') && !S.has('tq.boss'), async run(S) {   // 塔頂：衡音
+    { id: 'T18', once: false, tense: true, when: S => inRoom(S, 'tq_tower_top') && S.has('tq.f3') && !S.has('tq.boss'), async run(S) {   // 塔頂：衡音
       const R = S.g.room, boss = R.actors.find(a => a.kind === 'hengyin_boss');
       if (!S.has('ev.T18a')) {
         S.set('ev.T18a');

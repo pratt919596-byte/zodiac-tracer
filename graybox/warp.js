@@ -112,10 +112,10 @@ export function warpFx(THREE, scene, at, size) {
 }
 
 // ---------- 抵達時浮出來的島名 ----------
-export function islandTitle(name) {
+export function islandTitle(name) {   // 抵達時的島名；解封過的島用解封後的敘述（titleLit），不再寫「熄火的」這類解封前的樣子
   const i = ISLES.find(x => x.name === name), el = document.createElement('div');
   el.style.cssText = 'position:fixed;left:0;right:0;top:28%;z-index:45;text-align:center;color:#fff;pointer-events:none;font-family:Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;text-shadow:0 2px 12px #000c,0 0 24px #ffcf4088';
-  el.innerHTML = `<div style="font-size:46px;font-weight:900;letter-spacing:10px">${name}</div>${i?.title ? `<div style="font-size:17px;font-weight:700;margin-top:8px;letter-spacing:3px;color:#ffe9a8">${i.title}</div>` : ''}`;
+  el.innerHTML = `<div style="font-size:46px;font-weight:900;letter-spacing:10px">${name}</div>${i?.title ? `<div style="font-size:17px;font-weight:700;margin-top:8px;letter-spacing:3px;color:#ffe9a8">${(i.sealed?.() && i.titleLit) || i.title}</div>` : ''}`;
   document.body.append(el);
   el.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none', offset: 0.2 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 2800, easing: 'ease-out' }).finished.then(() => el.remove());
 }

@@ -8,19 +8,19 @@ const params = new URLSearchParams(location.search);
 const flagsOf = island => new Set(JSON.parse(localStorage.getItem(`story:${island}`) ?? '[]'));
 const ch1 = () => flagsOf('焰角島').has('yj.done');
 const COLOR = { 火: '#ff7a3c', 水: '#4dabf7', 風: '#9be7c4', 土: '#e0a060', 無: '#c9a0ff' };
-// 黃道順序（牡羊 → 雙魚），順時針排；open：什麼時候亮起來（故事裡的章節，只是畫面上不寫）；titleLit：解封後換的敘述
+// 黃道順序（牡羊 → 雙魚），順時針排；open：什麼時候亮起來（故事裡的章節，只是畫面上不寫）；titleLit：解封後換的敘述（選島卡片和抵達時的標題都用；每座有 title 的島都要有）。格式照使用者定的（2026-12-18）：「解封後，○○都回來了」這種句子，上面已經有島名，不要再寫一次島名或地名
 export const ISLES = [
-  { name: '焰角島', art: 'yanjiao', title: '熄火的焰角島', titleLit: '火又燒起來的焰角島', el: '火', icon: 'yanjiao', open: () => true, sealed: () => flagsOf('焰角島').has('yj.sealed') },
+  { name: '焰角島', art: 'yanjiao', title: '火全熄了', titleLit: '解封後，火都回來了', el: '火', icon: 'yanjiao', open: () => true, sealed: () => flagsOf('焰角島').has('yj.sealed') },
   { name: '鎏蹄島', el: '土', icon: 'liuti', open: () => false },
   { name: '對語島', el: '風', icon: 'duiyu', open: () => false },
-  { name: '橫甲島', art: 'hengjia', title: '退潮的月光海岸', el: '水', icon: 'hengjia', open: ch1, sealed: () => flagsOf('橫甲島').has('hj.sealed') },
+  { name: '橫甲島', art: 'hengjia', title: '退潮的月光海岸', titleLit: '解封後，潮水都回來了', el: '水', icon: 'hengjia', open: ch1, sealed: () => flagsOf('橫甲島').has('hj.sealed') },
   { name: '鬃王島', el: '火', icon: 'zongwang', open: () => false },
   { name: '純穗島', el: '土', icon: 'chunsui', open: () => false },
-  { name: '天衡島', art: 'tianheng', title: '無法決定的天空之庭', el: '風', icon: 'tianheng', open: ch1, sealed: () => flagsOf('天衡島').has('tq.sealed') },   // 2026-12-14 接上了
+  { name: '天衡島', art: 'tianheng', title: '無法決定的天空之庭', titleLit: '解封後，風都回來了', el: '風', icon: 'tianheng', open: ch1, sealed: () => flagsOf('天衡島').has('tq.sealed') },   // 2026-12-14 接上了
   { name: '鉤尾島', el: '水', icon: 'gouwei', open: () => false },
   { name: '執蛇島', el: '無', icon: 'zhishe', open: () => false, hidden: true },   // 第 13 個：鉤尾和弓手中間
   { name: '弓手島', el: '火', icon: 'gongshou', open: () => false },
-  { name: '海羯島', art: 'haijie', title: '永不下班的斷崖工坊', el: '土', icon: 'haijie', open: ch1, sealed: () => flagsOf('海羯島').has('hk.sealed') },   // 2026-12-17 接上了（改正式版）
+  { name: '海羯島', art: 'haijie', title: '永不下班的斷崖工坊', titleLit: '解封後，大家終於下班了', el: '土', icon: 'haijie', open: ch1, sealed: () => flagsOf('海羯島').has('hk.sealed') },   // 2026-12-17 接上了（改正式版）
   { name: '傾瓶島', el: '風', icon: 'qingping', open: () => false },
   { name: '雙鰭島', el: '水', icon: 'shuangqi', open: () => false },
 ];

@@ -4,9 +4,26 @@ import { sfxVol } from './settings.js';
 
 // 一個聲音＝幾層同時播。每層：[檔名（多個＝每次隨機挑一個，連打才不會像機關槍）, 音量, 播放速度（>1 比較高比較短）, 延遲秒]
 // 2026-12-15：使用者覺得其他聲音都不搭，只留指定過的兩個。其他名字照樣可以叫 sfx()，只是不出聲
+// 2026-12-18：試聽頁（docs/音效_收集/sfx_試聽/）使用者挑過的，Kenney 疊好的單聲道 mp3；tap、star3、hurt、boss_hit、encounter 都不要，維持不出聲
 const SOUNDS = {
   shield: [[['heal2'], 0.7, 1]],                                             // 護盾（2026-12-15 試聽後固定用 heal2）
   dodge: [[['swing2'], 0.5, 1]],                                             // 完美閃避（2026-12-15 試聽後固定用 swing2）
+  whoosh: [[['whoosh1', 'whoosh2', 'whoosh3'], 0.5]],                        // 法術飛出去：揮擊聲調低＋衣服摩擦
+  charge: [[['charge1', 'charge2', 'charge3'], 0.8]],                        // 蓄力彈打中、岩牆彈回滾石：厚木頭
+  roll: [[['roll1', 'roll2', 'roll3'], 0.5]],                                // 翻滾：衣服摩擦
+  draw_fail: [[['draw_fail1', 'draw_fail2'], 0.6]],                          // 描星失敗：軟悶擊兩下往下
+  fire_hit: [[['fire1', 'fire2', 'fire3'], 0.7]],                            // 火焰爆開（12-15 的原檔）
+  wind: [[['wind1', 'wind2', 'wind3'], 0.6]],                                // 風（12-15 的原檔）
+  rockwall_up: [[['rockwall1', 'rockwall2'], 0.8]],                          // 岩牆升起：礦石撞擊疊三層
+  foe_die: [[['foe_die1', 'foe_die2'], 0.7]],                                // 怪倒下：重擊＋木頭
+  battle_start: [[['battle_start'], 0.6]],                                   // 戰鬥開始：拔刀
+  chest_open: [[['chest_open'], 0.6]],                                       // 開寶箱：木頭嘎吱＋開門
+  get_item: [[['coins'], 0.7]],                                              // 拿到東西：錢幣
+  buy: [[['coins'], 0.6]],                                                   // 買賣：錢幣（跟 get_item 同一個檔）
+  ui_tap: [[['ui_tap1', 'ui_tap2'], 0.35]],                                  // 點按鈕
+  ui_open: [[['ui_open'], 0.45]],                                            // 打開背包、商店：翻頁
+  ui_close: [[['ui_close'], 0.45]],                                          // 關掉：書放下
+  ui_error: [[['ui_error'], 0.5]],                                           // 不能按（星砂不夠）：軟悶擊連兩下
 };
 export const FILES = [...new Set(Object.values(SOUNDS).flat().flatMap(L => L[0]))];
 
@@ -25,6 +42,8 @@ export function play(ctx, bufs, name, t0 = ctx.currentTime, vol = 1) {
 }
 
 let ctx, bufs = {};
+const waiting = [];   // 背景音樂（bgm.js）等聲音解鎖後拿 ctx
+export function onAudio(fn) { if (ctx) fn(ctx); else waiting.push(fn); }
 // 2026-12-15：戰鬥頁、背包頁是蓋在島上的 iframe，每場戰鬥都是新的一頁。以前每頁自己開一套聲音：iPhone 要等手指在那一頁放開才出聲、音檔那時才開始抓，
 // 每場開頭幾下沒聲音；丟掉的頁的聲音也不一定收得掉，打多場之後 iPhone 不再給開新的，整場沒聲音。
 // 現在：島上的遊戲頁（最上層）開一套就好，碰一下畫面就解鎖、先把音檔載好；iframe 裡的頁直接借用（同一個網站才借得到，單獨打開的頁自己開）
@@ -35,7 +54,7 @@ function unlock() {
   const h = host(); if (h) return h.unlock();   // iframe 裡碰的也算：在同一個觸控事件裡叫上層接回來
   try {
     if (navigator.audioSession) navigator.audioSession.type = 'ambient';   // iPhone：跟著靜音鍵，開了靜音就不出聲（2026-12-16 使用者要求；以前是 playback）
-    if (!ctx) { ctx = new AudioContext(); load(ctx).then(b => bufs = b); }
+    if (!ctx) { ctx = new AudioContext(); load(ctx).then(b => bufs = b); for (const fn of waiting.splice(0)) fn(ctx); }
     if (ctx.state !== 'running') ctx.resume();
   } catch { /* 沒有聲音裝置：安靜就好 */ }
 }

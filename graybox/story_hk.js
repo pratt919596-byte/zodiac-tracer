@@ -2,7 +2,7 @@
 // 2026-12-14 第一段：主線 K01～K20 整條走得通。野外的小怪、兩隻中型怪真的能打。
 // 2026-12-15 第二段：磐督接上戰鬥畫面（照時間表出招、岩牆彈滾石、準時休息 3 秒）。
 // 2026-12-15 第三段：兩間店、提神飲料、三條支線（kq1 寄信、kq2 安眠草、kq3 礦坑深處）、鐘停後居民躺著睡。
-// 還沒做：解封動畫、礦坑城專門的怪（都要先有圖和模型）。
+// 解封動畫 2026-12-15 接上了（unseal_haijie.mp4）；礦坑城專門的怪、岩伯和磐督的劇情動作 2026-12-17 接上了。
 import { heroKind } from './save.js';
 import { playVideo, pack } from './story.js';
 import { shakeOn } from './settings.js';
@@ -61,6 +61,26 @@ function placeStone(S, i) {
   const m = stones[i], done = S.has(`hk.stone${i}`), [x, y, z] = done ? slot(i) : [LOOSE[i][0], PIT + SIZES[sizeOf(i)] / 2, LOOSE[i][1]];
   m.position.set(qx(S, x), y, qz(S, z)); m.rotation.y = done ? 0 : i * 0.7;
 }
+// 放錯：岩伯頭也不回地走過來，把那塊方石扛回原位，再走回去繼續鑿（2026-12-17：以前只有文字）。
+// 他肩上本來就扛著自己的石塊（yanbo_block），拿它當搬的那塊：木台前播 lift（放錯的那塊先藏起來）、走到原位播 put，那塊才出現在原位
+async function yanboFix(S, i) {
+  const h = yanbo, m = stones[i], k = SIZES[sizeOf(i)];
+  if (!h || S.skipping) return placeStone(S, i);
+  yanboBusy = true;
+  const go = async (x, z) => {
+    const tx = qx(S, x), tz = qz(S, z); play(h, 'walk'); h.rotation.y = Math.atan2(tx - h.position.x, tz - h.position.z);
+    for (let d; (d = Math.hypot(tx - h.position.x, tz - h.position.z)) > 0.05 && !S.skipping;) { const st = Math.min(d, 0.1); h.position.x += (tx - h.position.x) / d * st; h.position.z += (tz - h.position.z) / d * st; await S.wait(30); }
+    h.position.x = tx; h.position.z = tz;
+  };
+  const [sx, , sz] = slot(i), [lx, lz] = LOOSE[i], at = [sx, sz - 1.8];
+  m.position.set(qx(S, at[0]), PIT + k / 2, qz(S, at[1]));   // 先留在木台前面的地上
+  await go(at[0], at[1] - 1.2); h.rotation.y = 0;
+  m.visible = false; play(h, 'lift'); await S.wait(2000);
+  await go(lx, lz - 1.2); h.rotation.y = 0;
+  play(h, 'put'); await S.wait(2000); m.visible = true; placeStone(S, i);
+  await go(...YANBO); h.rotation.y = Math.PI; play(h, 'idle');
+  m.visible = true; placeStone(S, i); yanboBusy = false;
+}
 function quarrySetup(S) {
   const T = S.g.THREE;
   stones = LOOSE.map((_, i) => { const k = SIZES[sizeOf(i)], m = new T.Mesh(new T.BoxGeometry(k, k, k), new T.MeshLambertMaterial({ color: [0xb9ad98, 0xc4b8a3, 0xd0c5b1][sizeOf(i)] })); S.g.scene.add(m); return m; });
@@ -97,9 +117,9 @@ const atPendulum = S => { const P = S.g.player.position; return inRoom(S, 'hk_cl
 
 // ---- K14 礦坑城（hk_mine_int）：斷橋的缺口（x ±1.3、z 7～9）沒搭橋走不過去；滾石每 6 秒從坡道頂滾下來一顆；魔王廳的門要先打卡
 const RAMP = { x: 2.2, z0: -9.6, z1: -18.6, top: 7 }, CLOCK = [0, -20.6];
-const WAVES = [['早班', 'hk_goat', 'hk_rockimp,hk_goat'], ['中班', 'hk_mole', 'hk_rockimp,hk_rockimp,hk_mole'], ['夜班', 'hk_goat', 'hk_mole,hk_rockimp,hk_mole,hk_goat']];   // 專門的怪設計好之前先用島上的小怪（事件表 K14）
+const WAVES = [['早班', 'hk_pick', 'hk_rockimp,hk_pick'], ['中班', 'hk_helm', 'hk_pick,hk_helm'], ['夜班', 'hk_punch', 'hk_helm,hk_helm,hk_punch']];   // 2026-12-17 換成礦坑城的專門怪（事件表 K14：甲＝鎬頭仔、乙＝燈帽、丙＝卡鐘兵）
 console.assert(WAVES.length === 3, '打卡鐘：早班、中班、夜班三波');
-let roll = 0, bossIntro = false;   // bossIntro：K15 開場磐督還沒變身
+let roll = 0, bossIntro = false, bossDown = false;   // bossDown：打倒後附身的樣子先倒下   // bossIntro：K15 開場磐督還沒變身
 function mineTick(S, R, dt) {
   const P = S.g.player.position, T = S.g.THREE;
   R.data.up.needs = 'hk.punch'; R.data.up.locked = '門上寫著「上工請打卡」。旁邊有一座打卡鐘。';
@@ -182,7 +202,7 @@ export const haijie = {
     if (R?.model === 'hk_deep_mine') deepTick(S, R);
     if (R?.model === 'hk_mine_boss' && R.seen !== S.flags.size + (bossIntro ? 0.5 : 0)) {   // 魔王廳：打倒前是附身的樣子，打倒後變回一般的磐督；隔天早上他已經不在這裡
       R.seen = S.flags.size + (bossIntro ? 0.5 : 0);
-      for (const a of R.actors) if (a.kind === 'pandu_boss') a.h.visible = !S.has('hk.boss') && !bossIntro; else if (a.kind === 'pandu') a.h.visible = bossIntro || (S.has('hk.boss') && !S.has('hk.done'));
+      for (const a of R.actors) if (a.kind === 'pandu_boss') a.h.visible = bossDown || (!S.has('hk.boss') && !bossIntro); else if (a.kind === 'pandu') a.h.visible = bossIntro || (!bossDown && S.has('hk.boss') && !S.has('hk.done'));
     }
     for (const a of S.g.actors) if (a.kind === 'merchant') {   // 流浪商人：解封那天晚上坐在山頂瞭望台，隔天收攤走了
       a.h.visible = !S.has('hk.done') && (!S.has('hk.sealed') || night(S));
@@ -205,7 +225,7 @@ export const haijie = {
       const row = await S.ask('', `要把這塊${SNAME[s]}放在哪一排？${wrong >= 3 ? `（黑板上畫著：${SNAME[s]}放${ROWS[s]}。）` : ''}`, ROWS);
       carry = null;
       if (row !== s) {   // 放錯：岩伯頭也不回地搬回原位〔搞笑〕
-        wrong++; placeStone(S, i);
+        wrong++; await yanboFix(S, i);
         await S.line('', `（岩伯頭也不回地走過來，把那塊${SNAME[s]}搬回原位，又走回去繼續鑿。）`);
         return wrong === 3 ? S.line('', '（黑板上畫著三排方格：最下面的格子最大，越上面越小。）') : undefined;
       }
@@ -288,13 +308,13 @@ export const haijie = {
       await S.line('', '（一道岩牆從橋頭立起來，往前一倒，剛好搭在缺口上。）');
       if (S.has('hk.gapm')) return;
       await S.line('', '（橋的另一頭，石堆後面有東西動了起來！）');
-      if (!await S.fight('礦坑城的怪', 'hk_rockimp', { mob: 'hk_rockimp', with: 'hk_mole,hk_rockimp', bg: 'cave' })) return mineOut(S);
+      if (!await S.fight('礦坑城的怪', 'hk_pick', { mob: 'hk_pick', with: 'hk_rockimp,hk_pick', bg: 'cave' })) return mineOut(S);
       S.set('hk.gapm');
     } },
     { label: '立岩牆擋住滾石', when: S => nearRamp(S) && S.has('hk.gap') && !S.has('hk.boulder'), async run(S) {
       if (!S.has('hk.boulderm')) {
         await S.line('', '（坡道兩邊的凹洞裡，有幾雙眼睛在發亮。）');
-        if (!await S.fight('礦坑城的怪', 'hk_goat', { mob: 'hk_goat', with: 'hk_mole,hk_goat', bg: 'cave' })) return mineOut(S);
+        if (!await S.fight('礦坑城的怪', 'hk_helm', { mob: 'hk_helm', with: 'hk_goat,hk_helm', bg: 'cave' })) return mineOut(S);
         S.set('hk.boulderm');
       }
       await S.line('', '（坡道頂上的坑道口，大石頭一顆接一顆滾下來。）');
@@ -415,29 +435,34 @@ export const haijie = {
       await S.line('', '（裂谷對面的最裡面，有一條往上的石坡道。坡道頂上有東西在滾。）');
     } },
     // K15 魔王戰：磐督 → K16 戰後 → K17 解封
-    { id: 'K15', once: false, when: S => inRoom(S, 'hk_mine_boss') && S.has('hk.punch') && !S.has('hk.boss'), async run(S) {
+    { id: 'K15', once: false, tense: true, when: S => inRoom(S, 'hk_mine_boss') && S.has('hk.punch') && !S.has('hk.boss'), async run(S) {
       const R = S.g.room, boss = R.actors.find(a => a.kind === 'pandu_boss'), man = R.actors.find(a => a.kind === 'pandu'), V = S.g.THREE.Vector3;
       const cine = () => { window.graybox.I.cine = { pos: new V(8, 6, 13), look: new V(0, 3.6, -2) }; };   // 從門口斜斜看向鐘下面的磐督
       cine();
       if (!S.has('ev.K15a')) {
         S.set('ev.K15a');
         bossIntro = true; if (boss && man) { boss.h.visible = false; man.h.visible = true; }   // 開場是一般的樣子，說完「現在是工作時間！」才變身
+        play(man?.h, 'check');   // 2026-12-17：看懷錶（以前模型有這個動作但沒播）
         await S.line('', '最裡面的牆上掛著一面大鐘。一個矮壯的背影站在鐘下面，拿著懷錶在對時間。');
-        await S.line('磐督', '遲到三十七分鐘。', 'pandu');
+        await S.line('磐督', '遲到三十七分鐘。', 'pandu'); play(man?.h, 'talk');
         await S.line('磐督', '鐘是你停的？……沒關係。我這裡還有一面。', 'pandu');
         await S.line('', '（牆上的大鐘「喀」一聲，開始走了。）');
         await S.line('磐督', '現在是工作時間！', 'pandu');
-        await S.black(true); bossIntro = false; if (boss && man) { man.h.visible = false; boss.h.visible = true; } cine(); await S.black(false);
+        await S.black(true); bossIntro = false; if (boss && man) { man.h.visible = false; boss.h.visible = true; } cine(); play(boss?.h, 'roar'); await S.black(false);
         await S.line('', '（岩石一層一層爬上他的身體。懷錶嵌進胸口，變成一面大鐘面。）');
       }
       bossIntro = false;
       if (!await S.fight('磐督', 'pandu_boss', 'pandu')) return mineOut(S);   // 2026-12-15 接上戰鬥畫面（戰鬥介面.html 的 panduTick）
       S.set('hk.boss');
-      if (boss) boss.h.visible = false; if (man) man.h.visible = true;
+      if (boss && !S.skipping) { bossDown = true; play(boss.h, 'down'); await S.wait(1600); await S.black(true); bossDown = false; }   // 2026-12-17：先倒下，再暗轉變回原本的樣子
+      if (boss) boss.h.visible = false; if (man) { man.h.visible = true; play(man.h, 'idle'); }
+      if (boss && !S.skipping) await S.black(false);
       window.graybox.I.cine = { pos: new V(4, 3.6, 5), look: new V(0, 1.8, -2) };
       // K16 戰後〔伏筆〕
       await S.line('', '岩石一塊一塊剝落。他變回原本矮壯的樣子，坐在地上。牆上的大鐘停了。');
+      play(man?.h, 'check');
       await S.line('', '（他看了看懷錶。第一次，沒有說現在幾點。）');
+      play(man?.h, 'idle');
       await S.line('磐督', '我只是想……把燈塔蓋好，再回家。', 'pandu');
       await S.line('磐督', '最堅固的燈塔。不管多大的浪，她和孩子們抬頭就看得到。……每次都還差一點。永遠都還差一點。', 'pandu');
       if (otherIsle('橫甲島', 'hj.sealed')) {

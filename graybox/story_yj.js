@@ -549,7 +549,7 @@ export const yanjiao = {
       c?.h.userData.play('idle');
     } },
     // 2026-12-13：走進大門（離角鬥場中心 21 公尺內）才問；選「再準備一下」就回到大門外，再走進去會再問（以前在門口問，選了之後可以走進去、什麼都沒發生）
-    { id: 'Y13', once: false, when: S => S.has('yj.gate') && !S.has('yj.boss') && S.dist(ARENA) < 21, async run(S) {
+    { id: 'Y13', once: false, tense: true, when: S => S.has('yj.gate') && !S.has('yj.boss') && S.dist(ARENA) < 21, async run(S) {
       if (await S.ask('', '裡面有很強的氣息。現在進去嗎？', ['進去', '再準備一下'])) { await S.black(true); S.teleport(OUTSIDE, [450, 600]); await S.black(false); return; }
       const c = S.actor('chidou');
       let won;
