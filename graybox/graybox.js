@@ -607,7 +607,7 @@ export function startGraybox(I) {
     }
   }
   // 背景音樂：這座島的曲子；解封前變暗（海羯島解封前照設計不放，只有礦坑和大鐘的聲音，那些環境音還沒做）。劇情旗標一變（openGates）就重看一次
-  const ISLE_BGM = { 焰角島: 'bgm_isle_yanjiao', 橫甲島: 'bgm_isle_hengjia', 天衡島: 'bgm_isle_tianheng', 海羯島: 'bgm_isle_haijie', 鬃王島: 'bgm_isle_zongwang', 鎏蹄島: 'bgm_isle_liuti' };   // 沒列的島都用「雲之小鎮」（bgm_isle_hengjia，2026-12-19）
+  const ISLE_BGM = { 橫甲島: 'bgm_isle_hengjia', 天衡島: 'bgm_isle_tianheng', 鬃王島: 'bgm_isle_zongwang', 鎏蹄島: 'bgm_isle_liuti' };   // 沒列的島都用「雲之小鎮」（bgm_isle_hengjia，2026-12-19）
   // 2026-12-19：道具店、工坊、宿屋、村長家（橫甲叫鎮長家、海羯叫工會長家）裡面放各島共用的室內曲，不變暗；海羯島解封前室內也不放
   // 走近流浪商人的攤位（10 公尺內，走出 14 公尺才換回來）放他自己的曲子，不變暗。解封後那天晚上他坐在山頂看星星，那裡照放島上的曲子
   let room = null, stall = false;
@@ -898,7 +898,7 @@ export function startGraybox(I) {
   // b：魔王的名字（'chidou'），或一般的怪 { mob: 'slime', n: 2, time: 60, bg: 'sand' }；戰鬥頁從存檔讀主角的 HP、MP、背包，打完寫回去（closeSheet 讀回來）
   let fighting = false;
   const battle = (b, elite) => {   // elite：中型怪、限時戰（story.js 的 fight 判斷），換緊張一點的戰鬥曲
-    save.saveHero(stats); fighting = true; bgm.ready('jingle_win'); bgm.ready('jingle_lose'); bgm.play(typeof b === 'string' ? 'bgm_boss' : elite ? 'bgm_battle_elite' : 'bgm_battle');
+    save.saveHero(stats); fighting = true; bgm.ready('jingle_win'); bgm.ready('jingle_lose'); if (typeof b === 'string') bgm.ready('bgm_title'); bgm.play(typeof b === 'string' ? 'bgm_boss' : 'bgm_battle');   // 標題曲：打贏魔王的解封動畫要放。中型怪沒有自己的曲子，跟一般戰鬥同一首（2026-12-19）
     const q = `${typeof b === 'string' ? `boss=${b}` : new URLSearchParams(b)}&hero=${save.heroKind()}&cap=${I.lvCap ?? 99}&isle=${I.isle ?? ''}&game&play`;
     if (warm?.dataset.ready) { const f = warm; warm = null; return openSheet(q, { noClose: true, fight: f }); }   // 備好的頁
     return openSheet(`../docs/介面/戰鬥介面.html?${q}`, { noClose: true });   // 還沒備好（剛上島、剛打完）：照舊整頁開
@@ -1152,7 +1152,7 @@ export function startGraybox(I) {
   const wayBtn = document.createElement('button'), way = markers.find(m => m.name === '傳送石');
   wayBtn.id = 'way'; wayBtn.style.display = 'none'; wayBtn.textContent = '使用傳送石'; document.body.append(wayBtn);
   let wayOpen = false;
-  wayBtn.addEventListener('click', () => { wayOpen = true; wayBtn.style.display = 'none'; busy = true; openWaystone(I.name, { fade, onClose: () => { wayOpen = false; busy = false; }, onGo: warpOut }); });
+  wayBtn.addEventListener('click', () => { wayOpen = true; wayBtn.style.display = 'none'; busy = true; bgm.play('bgm_starmap'); openWaystone(I.name, { fade, onClose: () => { wayOpen = false; busy = false; bgm.back(); }, onGo: warpOut }); });
   async function warpOut(to) {   // 出發：星光陣 → 主角化成星光往上飛、鏡頭抬頭看天 → 星圖上一道光劃到目的地 → 換頁
     hero?.userData.play('cast');
     fx = warpFx(THREE, scene, player.position.clone(), hero ? CHAR : 1);
@@ -1164,7 +1164,8 @@ export function startGraybox(I) {
       I.cine.pos.copy(cam0).y -= 2 * smooth(t / 1.5); I.cine.look.copy(look0).y += 9 * smooth((t - 0.5) / 1.0);   // 稍微蹲低、抬頭看星光往上飛（主角還在畫面裡）
       if (t > 1.1 && map.el.style.opacity !== '1') map.show();
     });
-    await sleep(300); await map.streak(1100); await sleep(250);
+    await sleep(300); bgm.play(null); await map.streak(1100);   // 換頁前淡出選島的曲子
+    await sleep(250);
     setIncoming({ from: I.name, to });
     const q = new URLSearchParams(location.search); q.delete('flags'); q.delete('reset');
     location.href = `${to}.html${q.size ? `?${q}` : ''}`;
@@ -1198,6 +1199,7 @@ export function startGraybox(I) {
   }
   function nearWay() {
     const on = way && !room && !talking && !busy && !wayOpen && (I.waystoneOpen?.() ?? true) && Math.hypot(player.position.x - way.p.x, player.position.z - way.p.z) < 6;
+    if (on && wayBtn.style.display === 'none') bgm.ready('bgm_starmap');
     wayBtn.style.display = on ? 'block' : 'none';
   }
   dlg.addEventListener('click', nextLine);

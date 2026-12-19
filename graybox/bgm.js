@@ -7,18 +7,18 @@ import { onAudio } from './sfx.js';
 import { setting } from './settings.js';
 
 const BASE = 0.35, FADE = 1, FIRST_FADE = 0.8, DIM_HZ = 900, DIM_GAIN = 0.6;
-const INTRO = ['bgm_isle_haijie'];   // GegX 的曲子：循環段前面有 8 秒前奏（另一個檔），第一次播先放前奏
+const INTRO = [];   // 循環段前面另有前奏檔（<編號>_intro.mp3）的曲子：第一次播先放前奏。只有 GegX 的有，2026-12-19 停用，現在沒有
 // 剪好的循環檔（2026-12-19）：從頭播到第二個數字，跳回第一個數字繼續（秒）；接點的交叉淡入已經做在檔案裡。沒列的：整首循環
-const LOOP = { bgm_title: [21.9877, 93.4792], bgm_isle_hengjia: [23.503, 136.7092], bgm_isle_tianheng: [39.259, 160.1214], bgm_battle: [39.589, 97.02], bgm_boss: [48.3557, 100.4533], bgm_shop: [15.839, 137.5555], bgm_isle_zongwang: [26.8437, 77.8273], bgm_isle_liuti: [6.8783, 118.4634], bgm_merchant: [33.893, 139.9053] };
+const LOOP = { bgm_title: [21.9877, 93.4792], bgm_isle_hengjia: [23.503, 136.7092], bgm_isle_tianheng: [39.259, 160.1214], bgm_battle: [39.589, 97.02], bgm_boss: [48.3557, 100.4533], bgm_shop: [15.839, 137.5555], bgm_isle_zongwang: [26.8437, 77.8273], bgm_isle_liuti: [6.8783, 118.4634], bgm_merchant: [33.893, 139.9053], bgm_story_tense: [11.0763, 62.7684], bgm_starmap: [56.0264, 113.1703] };
 // 各檔的響度（LUFS，ffmpeg 的 ebur128 量的）：原檔從 -11 到 -30 都有，播的時候全部拉到 -18。換曲子要重量、改這裡
-const LUFS = { bgm_title: -17.1, bgm_isle_yanjiao: -26.5, bgm_isle_hengjia: -17.1, bgm_isle_tianheng: -17.2, bgm_isle_haijie: -16.8, bgm_isle_zongwang: -16.8, bgm_isle_liuti: -16.8, bgm_battle: -17.4, bgm_battle_elite: -25.2, bgm_boss: -17.5, bgm_shop: -18.5, bgm_story_tense: -25.7, jingle_unseal: -24.7, jingle_win: -18.2, jingle_lose: -17.2, bgm_merchant: -13.9 };
+const LUFS = { bgm_title: -17.1, bgm_isle_hengjia: -17.1, bgm_isle_tianheng: -17.2, bgm_isle_zongwang: -16.8, bgm_isle_liuti: -16.8, bgm_battle: -17.4, bgm_boss: -17.5, bgm_shop: -18.5, bgm_story_tense: -8.8, jingle_win: -18.2, jingle_lose: -17.2, bgm_merchant: -13.9, bgm_starmap: -19.1 };
 const level = name => 10 ** ((-18 - (LUFS[name] ?? -18)) / 20);
 const base = new URL('./bgm/', import.meta.url);
 const vol = () => Math.max(0, Math.min(1, setting('bgm', 70) / 100));
 
 let ctx = null, bus, lp, homeName = null, temp = null, now = null, dimmed = false;
-// 解碼後的音檔很大（6 分鐘的立體聲約 130 MB），手機記憶體吃不消：只留最近用的兩首
-// shortcut: 長的島曲（焰角 6 分、橫甲 4 分半）整首解碼；手機真的當掉再改成分段解碼或轉單聲道
+// 解碼後的音檔很大（3 分鐘的立體聲約 65 MB），手機記憶體吃不消：只留最近用的兩首
+// shortcut: 長的曲子（2～3 分鐘）整首解碼；手機真的當掉再改成分段解碼或轉單聲道
 const cache = new Map();
 function load(name) {
   if (cache.has(name)) { const p = cache.get(name); cache.delete(name); cache.set(name, p); return p; }

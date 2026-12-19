@@ -254,7 +254,7 @@ export function playClip(S, src) {
   });
 }
 export function playVideo(S, src) {
-  const unseal = /unseal_/.test(src), quiet = unseal && bgm.jingle('jingle_unseal');   // 解封動畫（影片是靜音的）：配解封的短旋律，播完回島上的曲子
+  const unseal = /unseal_/.test(src), quiet = unseal && bgm.jingle('bgm_title');   // 解封動畫（影片是靜音的）：配標題主題曲的開頭（2026-12-19，還沒有專用的解封旋律），播完回島上的曲子
   return new Promise(done0 => {
     // 解封動畫（2026-12-19）：畫面先用 0.5 秒變暗（黑色，透明度 30%＝蓋掉七成），同時載影片，真的開始播才蓋上去
     const dim = unseal && document.createElement('div');
