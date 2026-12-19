@@ -334,7 +334,7 @@ function roundHead(meshes) {
 
 export async function loadHero(kind = 'boy', { hue } = {}) {
   // ?v=3：手機快取裡還留著舊的 2×3 表情 GLB，換網址逼它重抓；之後伺服器（serve.py）每次都會確認新版
-  const gltf = await retry(new URL(HEROES.includes(kind) ? `./hero_${kind}.glb?v=4` : `./${kind}.glb${kind === 'statue' ? '?v=2' : ''}`, import.meta.url).href);
+  const gltf = await retry(new URL(HEROES.includes(kind) ? `./hero_${kind}.glb?v=5` : `./${kind}.glb${kind === 'statue' ? '?v=2' : ''}`, import.meta.url).href);
   const root = gltf.scene;
   const parts = [];
   const blinky = kind === 'boy' || kind === 'girl';   // 舊版 boy_v1、girl_v1 沒有這兩格

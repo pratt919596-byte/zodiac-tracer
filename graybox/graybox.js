@@ -1,7 +1,7 @@
 // 灰盒試走：把平面草圖（SVG 座標）搭成可以走的 3D 方塊島，量走路時間。
 // 每座島只要提供一份資料（見 焰角島.html），座標直接抄地圖上的數字。
 import * as THREE from '../lib/three.module.js';
-import { loadHero as loadHero0 } from '../models/hero_glb.js?v=14';   // ?v=14：熔岩龜、蜥蜴眨眼改換臉上的閉眼格（2026-12-16）。?v=11：頭部法線往球面靠，臉上不再一塊一塊（2026-12-14）。?v=9：側臉加鼻子、顴骨（2026-12-14）。?v=8：沒穿法袍／鞋子換成短袖短褲光腳。?v=7：主角眨眼、閉嘴（表情圖集 2×4），避開手機快取裡的舊版
+import { loadHero as loadHero0 } from '../models/hero_glb.js?v=15';   // ?v=15：主角側臉重新塑形（2026-12-19）。?v=14：熔岩龜、蜥蜴眨眼改換臉上的閉眼格（2026-12-16）。?v=11：頭部法線往球面靠，臉上不再一塊一塊（2026-12-14）。?v=9：側臉加鼻子、顴骨（2026-12-14）。?v=8：沒穿法袍／鞋子換成短袖短褲光腳。?v=7：主角眨眼、閉嘴（表情圖集 2×4），避開手機快取裡的舊版
 import { makeTerrain } from './terrain.js';
 import { wobR, wobD } from './wobble.js';   // 熔岩池不規則的邊（畫的形狀和擋路一樣）
 import { loadProp as loadProp0 } from '../models/prop_glb.js';

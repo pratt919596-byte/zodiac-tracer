@@ -429,7 +429,7 @@ function mountDoll(box) {
   dollLoop();
 }
 async function initDoll() {
-  const [THREE, { loadHero }] = await Promise.all([import('../../lib/three.module.js'), import('../../models/hero_glb.js?v=14')]);
+  const [THREE, { loadHero }] = await Promise.all([import('../../lib/three.module.js'), import('../../models/hero_glb.js?v=15')]);
   const hero = await loadHero(SEX());
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true });   // 透明底：後面是那格原本的深藍漸層
   r.setPixelRatio(Math.min(devicePixelRatio, 2));
