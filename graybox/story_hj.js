@@ -470,6 +470,7 @@ export const hengjia = {
       await S.wait(2500);
       await S.line('', '潮水嘩啦啦地漲回來，淹過乾裂的潮灘。窪地變回了橫甲湖，月光照在湖面上，一閃一閃的。');
       S.toast('○ 護盾升級成完整版！');
+      S.tune('bgm_story_shuo');
       const shuo = await S.spawn('shuo', REEF, CASTLE, { name: '朔' });
       S.cam([665, 300], 6, REEF, 2.4);
       S.g.sun.intensity *= 1.06;   // 朔一出現，月光就亮了一點（不強調）
@@ -479,6 +480,7 @@ export const hengjia = {
       await S.line('朔', '……我描不了。');   // 伏筆：規則補強 1
       S.remove(shuo);
       await S.line('', '一陣海風吹過，朔就不見了。');
+      S.tune();
       S.cam();
       // 隔天早上：在宿屋二樓醒來
       await S.black(true);

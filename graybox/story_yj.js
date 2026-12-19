@@ -413,6 +413,7 @@ export const yanjiao = {
     } },
     { id: 'Y02', when: S => S.has('yj.beach') && !S.has('yj.woke') && S.dist(BEACH) > 5, async run(S) {
       const p = S.g.player.position, at = [S.g.mx(p.x) - 20, S.g.my(p.z) - 10];
+      S.tune('bgm_story_shuo');
       const shuo = await S.spawn('shuo', at, [S.g.mx(p.x), S.g.my(p.z)], { name: '朔' });   // 對話照小說第一章開頭（docs/小說/試寫_第一章.md）；主角不說話，心裡的反應用旁白
       await S.line('朔', '醒了？');
       await S.line('', '（一個比{你/妳}高一個頭的少年，不知道什麼時候站在那裡，拄著一根比他還高的長杖。）');
@@ -432,7 +433,7 @@ export const yanjiao = {
       await S.line('', '（他從披風底下掏出一本破舊的冊子，看都不看就丟過來。{你/妳}手忙腳亂地接住。）');
       await S.askName('（扉頁角落有一行又圓又慢的小字，是老人家寫的：「給＿＿＿。別弄丟了。」……上面寫的是什麼名字？）');   // 新的冒險只選男女，名字在這裡取
       await S.line(S.g.stats.name, '{name}……這是我的名字？', `hero_${heroKind()}`);   // 2026-12-13：主角問朔（以前是旁白，「{你/妳}」看不出是誰說的）
-      S.cam(); S.tune();
+      S.cam(); S.tune('bgm_story_shuo');
       await S.line('朔', '不然是我的嗎？');
       await S.line('朔', '{name}，這座島叫焰角島。往上走有個村子，那裡的人會給{你/妳}飯吃。');
       await S.line('朔', '吃飽以後，找個地方住下來。等{你/妳}想起自己是誰。');
@@ -615,6 +616,7 @@ export const yanjiao = {
       S.cam([450, 965], 9, BRAZIER, 2);
       await S.line('', '大火盆燒得劈啪響。大家圍在旁邊吵架，吵得很有精神。');
       await S.line('', '太陽……好像亮了一點。');
+      S.tune('bgm_story_shuo');
       const shuo = await S.spawn('shuo', CLIFF, PLAZA, { name: '朔' });
       { // 朔站在東角峰的岩頂上（地面高度不含岩塊，以前朔整個埋在岩石裡）；鏡頭在他前面 14 格的半空、跟頭差不多高
         const { THREE, wx, wz } = S.g, meshes = [];
@@ -627,6 +629,7 @@ export const yanjiao = {
       await S.line('朔', '{你/妳}真的要繼續下去？');
       S.remove(shuo);
       await S.line('', '一陣風吹過，朔就不見了。');
+      S.tune();
       // Y18 星圖手冊：手冊自己翻開，焰角座亮起來，下一頁第一章的三座島一起亮（docs/介面/星圖手冊.html#play=y18）
       S.cam();
       if (!S.skipping) await S.g.openSheet('../docs/介面/星圖手冊.html#play=y18', { noClose: true });

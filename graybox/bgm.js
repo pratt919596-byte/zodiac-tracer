@@ -10,9 +10,9 @@ import { setting } from './settings.js';
 const BASE = 0.35, FADE = 1, FIRST_FADE = 0.8, DIM_HZ = 900, DIM_GAIN = 0.6;
 const INTRO = [];   // 循環段前面另有前奏檔（<編號>_intro.mp3）的曲子：第一次播先放前奏。只有 GegX 的有，2026-12-19 停用，現在沒有
 // 剪好的循環檔（2026-12-19）：從頭播到第二個數字，跳回第一個數字繼續（秒）；接點的交叉淡入已經做在檔案裡。沒列的：整首循環
-const LOOP = { bgm_title: [21.9877, 93.4792], bgm_isle_hengjia: [23.503, 136.7092], bgm_isle_tianheng: [39.259, 160.1214], bgm_battle: [39.589, 97.02], bgm_boss: [48.3557, 100.4533], bgm_shop: [15.839, 137.5555], bgm_isle_zongwang: [26.8437, 77.8273], bgm_isle_liuti: [6.8783, 118.4634], bgm_merchant: [33.893, 139.9053], bgm_story_tense: [11.0763, 62.7684], bgm_starmap: [56.0264, 113.1703], bgm_battle_elite: [18.6985, 75.1691] };
+const LOOP = { bgm_title: [21.9877, 93.4792], bgm_isle_hengjia: [23.503, 136.7092], bgm_isle_tianheng: [39.259, 160.1214], bgm_battle: [39.589, 97.02], bgm_boss: [48.3557, 100.4533], bgm_shop: [15.839, 137.5555], bgm_isle_zongwang: [26.8437, 77.8273], bgm_isle_liuti: [6.8783, 118.4634], bgm_merchant: [33.893, 139.9053], bgm_story_tense: [11.0763, 62.7684], bgm_starmap: [56.0264, 113.1703], bgm_battle_elite: [18.6985, 75.1691], bgm_beach: [0.15, 44.9722], bgm_story_shuo: [0.15, 64.15] };
 // 各檔的響度（LUFS，ffmpeg 的 ebur128 量的）：原檔從 -11 到 -30 都有，播的時候全部拉到 -18。換曲子要重量、改這裡
-const LUFS = { bgm_title: -17.1, bgm_isle_hengjia: -17.1, bgm_isle_tianheng: -17.2, bgm_isle_zongwang: -16.8, bgm_isle_liuti: -16.8, bgm_battle: -17.4, bgm_boss: -17.5, bgm_shop: -18.5, bgm_story_tense: -8.8, jingle_win: -18.2, jingle_lose: -17.2, jingle_inn: -17.5, bgm_merchant: -13.9, bgm_starmap: -19.1, bgm_battle_elite: -9.1, bgm_story_sad: -17.2, bgm_story_grandpa: -17.2, jingle_unseal: -13.7, jingle_keyitem: -14.1, jingle_quest: -14.9, jingle_rare: -20 };
+const LUFS = { bgm_title: -17.1, bgm_isle_hengjia: -17.1, bgm_isle_tianheng: -17.2, bgm_isle_zongwang: -16.8, bgm_isle_liuti: -16.8, bgm_battle: -17.4, bgm_boss: -17.5, bgm_shop: -18.5, bgm_story_tense: -8.8, jingle_win: -18.2, jingle_lose: -17.2, jingle_inn: -17.5, bgm_merchant: -13.9, bgm_starmap: -19.1, bgm_battle_elite: -9.1, bgm_story_sad: -17.2, bgm_story_grandpa: -17.2, jingle_unseal: -13.7, jingle_keyitem: -14.1, jingle_quest: -14.9, jingle_rare: -9.6, bgm_story_shuo: -10.5, jingle_opening: -20.2, bgm_beach: -20.2 };   // bgm_beach 實際是 -24.2：海浪故意比音樂小聲，跟開頭動畫裡的海浪一樣大
 const level = name => 10 ** ((-18 - (LUFS[name] ?? -18)) / 20);
 const base = new URL('./bgm/', import.meta.url);
 const vol = () => Math.max(0, Math.min(1, setting('bgm', 70) / 100));
@@ -96,7 +96,8 @@ async function start(name) {
   } else {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lv, t + (old ? FADE : FIRST_FADE)); src.start(t, head);
   }
-  if (name.startsWith('bgm_isle_')) for (const n of ['bgm_battle', 'bgm_battle_elite', 'jingle_win', 'jingle_lose', 'jingle_inn', 'jingle_quest', 'jingle_keyitem', 'jingle_rare']) grab(n).catch(() => {});   // 先下載好：以前碰到怪才開始抓，手機上打完了戰鬥曲還沒出來
+  if (name.startsWith('bgm_isle_')) for (const n of ['bgm_battle', 'bgm_battle_elite', 'jingle_win', 'jingle_lose', 'jingle_inn', 'jingle_quest', 'jingle_keyitem', 'jingle_rare']) grab(n).catch(() => {});
+  if (name === 'bgm_beach') for (const n of ['bgm_story_shuo', 'bgm_story_grandpa', 'jingle_keyitem']) grab(n).catch(() => {});   // 走幾步朔就出來了   // 先下載好：以前碰到怪才開始抓，手機上打完了戰鬥曲還沒出來
 }
 function fadeOut(o, sec = FADE) {
   remember(o);
@@ -109,14 +110,14 @@ export function play(name) { once = false; temp = name; applyDim(FADE); start(na
 export function back() { once = false; temp = null; applyDim(FADE); start(homeName); }
 export const ready = name => { if (ctx && vol() > 0) load(name).catch(() => {}); };   // 先抓好，要放的時候才不會慢半拍
 export function dim(on) { if (dimmed === on) return; dimmed = on; applyDim(3); }
-// 放一次（解封、勝利的短旋律）：音樂先收掉；wait：等幾秒才開始放，原本的曲子用這段時間慢慢收；回傳的函式＝淡出收掉（影片播完叫），之後由 back() 接回島上的曲子
-export function jingle(name, wait = 0) {
+// 放一次（解封、勝利的短旋律）：音樂先收掉；wait：等幾秒才開始放，原本的曲子用這段時間慢慢收；sync：要跟影片對時間的，晚載好就從中間接著放；回傳的函式＝淡出收掉（影片播完叫），之後由 back() 接回島上的曲子
+export function jingle(name, wait = 0, sync = false) {
   once = true; temp = name; applyDim(0.5); const old = now; now = { name }; if (old?.g) fadeOut(old, Math.max(0.5, wait));
   if (!ctx || vol() <= 0) return () => {};
   const me = now, at = ctx.currentTime + wait;
   load(name).then(buf => {
     if (now !== me) return;
-    const g = ctx.createGain(), s = ctx.createBufferSource(); s.buffer = buf; g.gain.value = level(name); g.connect(bus); s.connect(g); s.start(at);   // 不經過變暗的濾波：解封的那一刻是亮的
+    const g = ctx.createGain(), s = ctx.createBufferSource(); s.buffer = buf; g.gain.value = level(name); g.connect(bus); s.connect(g); s.start(at, sync ? Math.max(0, ctx.currentTime - at) : 0);   // 不經過變暗的濾波：解封的那一刻是亮的
     me.g = g; me.srcs = [s];
   }, () => {});
   return () => { if (me.g && now === me) { fadeOut(me, 1.5); now = { name: null }; } };

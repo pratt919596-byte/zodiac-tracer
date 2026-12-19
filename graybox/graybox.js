@@ -615,7 +615,8 @@ export function startGraybox(I) {
   }
   function isleMusic() {
     const lit = !!ISLES.find(i => i.name === I.name)?.sealed?.(), inside = /道具店|工坊|宿屋|[村鎮]長家|工會長家/.test(room?.name);
-    bgm.dim(!lit); bgm.home(I.name === '海羯島' && !lit ? null : inside ? 'bgm_shop' : stall && !lit ? 'bgm_merchant' : ISLE_BGM[I.name] ?? 'bgm_isle_hengjia');
+    bgm.dim(!lit); bgm.home(I.name === '焰角島' && !I.flags?.has('yj.woke') ? 'bgm_beach'   // 剛在海邊醒來：只有海浪，朔走了才放島上的曲子
+      : I.name === '海羯島' && !lit ? null : inside ? 'bgm_shop' : stall && !lit ? 'bgm_merchant' : ISLE_BGM[I.name] ?? 'bgm_isle_hengjia');
   }
   isleMusic();
   function openGates() {   // opensAt 可以是一個標記，或「全部都走過」的一串標記；字串是劇情旗標（I.flags，見 story.js）
@@ -795,6 +796,7 @@ export function startGraybox(I) {
       menu().innerHTML = `<button data-a="new">新的冒險</button>${save.hasProgress() ? '<button data-a="go">繼續冒險</button>' : ''}`;   // 2026-12-12：繼續冒險放在新的冒險下面
     };
     const pick = () => {
+      bgm.ready('jingle_opening');
       // 2026-12-12：頭像（不用全身 Q 版），點一下只是選，按「確定」才往下
       menu().innerHTML = `<p>選擇主角性別</p><div class="pick"><button data-g="boy"><img src="../models/portraits/hero_boy.png" alt=""><b>男</b></button><button data-g="girl"><img src="../models/portraits/hero_girl.png" alt=""><b>女</b></button></div><div class="row"><button data-a="home" class="back">返回</button><button data-a="pickok" disabled>確定</button></div>`;
     };
@@ -814,6 +816,7 @@ export function startGraybox(I) {
       const prog = document.createElement('i');   // prog：下面一條細細的播放進度
       box.append(v, prog); document.body.append(box);
       v.ontimeupdate = () => { prog.style.width = `${v.currentTime / (v.duration || 1) * 100}%`; };
+      v.onplaying = () => { v.onplaying = null; bgm.jingle('jingle_opening', 0, true); };   // 音樂和海浪做在同一個檔，照影片的時間（docs/音效_收集/bgm/循環檔腳本/opening.py）
       v.onended = v.onerror = go;
       v.play().catch(go);
     };
