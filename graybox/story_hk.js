@@ -462,6 +462,7 @@ export const haijie = {
       if (boss && !S.skipping) await S.black(false);
       window.graybox.I.cine = { pos: new V(4, 3.6, 5), look: new V(0, 1.8, -2) };
       // K16 戰後〔伏筆〕
+      S.tune('bgm_story_sad');
       await S.line('', '岩石一塊一塊剝落。他變回原本矮壯的樣子，坐在地上。牆上的大鐘停了。');
       play(man?.h, 'check');
       await S.line('', '（他看了看懷錶。第一次，沒有說現在幾點。）');
@@ -479,7 +480,7 @@ export const haijie = {
       await S.line('磐督', '那天晚上，站在星圖中央的那個人……在哭。', 'pandu');
       await S.line('磐督', '有人答應過我們：星圖重排之後，什麼都來得及。', 'pandu');
       // K17 解封
-      await S.black(true);
+      S.tune(); await S.black(true);
       S.g.sky.set('night');
       S.set('hk.sealed', 'hk.night');
       await S.g.go(null);

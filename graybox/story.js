@@ -23,6 +23,10 @@ export function withStory(I, key, script) {
   const fill = t => t.replace(/\{name\}/g, g?.stats?.name ?? '阿斯克')   // {name}：玩家取的名字（Y02 才取，之前用預設）
     .replace(/\{([^/}]*)\/([^}]*)\}/g, (_, a, b) => girl ? b : a);   // {小伙子/小姑娘}：照主角性別
 
+  // 設到這些旗標的時候放短旋律（2026-12-19）：任務完成；學會新法術、拿到劇情道具；打贏中型怪掉的飾品
+  const KEY = ['yj.fire', 'hj.shield', 'hk.wall', 'tq.spiral', 'sq2.got', 'hq2.got', 'kq3.got', 'kq1.on', 'hj.s_spiral', 'tq.staff_kept'], RARE = ['hj.crab', 'hk.cart', 'tq.eagle'];
+  const tuneOf = f => /^(sq|hq|kq|tq)\d\.done$/.test(f) ? 'jingle_quest' : KEY.includes(f) ? 'jingle_keyitem' : RARE.includes(f) ? 'jingle_rare' : null;
+  let tuned = false;   // 劇情換了曲子，還沒換回來
   I.story = api => {
     g = api;
     const el = (id, css) => { const e = document.createElement('div'); e.id = id; e.style.cssText = css; document.body.append(e); return e; };
@@ -49,7 +53,10 @@ export function withStory(I, key, script) {
       flags, g, fill,
       get skipping() { return skipping; },
       has: f => flags.has(f),
-      set(...fs) { for (const f of fs) flags.add(f); localStorage.setItem(store, JSON.stringify([...flags])); g.openGates(); S.goal(); },
+      set(...fs) { const t = fs.filter(f => !flags.has(f)).map(tuneOf).find(Boolean); if (t) bgm.sting(t); for (const f of fs) flags.add(f); localStorage.setItem(store, JSON.stringify([...flags])); g.openGates(); S.goal(); },
+      sting: bgm.sting,
+      // 劇情中間換曲子（難過、回憶爺爺）；不帶名字＝換回來。沒換回來的，演完會自己換（run）
+      tune(name) { if (name ? skipping : !tuned) return; tuned = !!name; name ? bgm.play(name) : bgm.back(); },
       // 主角離某個地圖座標幾公尺（室內算很遠）
       dist: at => g.room ? Infinity : Math.hypot(g.player.position.x - g.wx(at[0]), g.player.position.z - g.wz(at[1])),
       actor: kind => g.actors.find(a => a.kind === kind),
@@ -167,14 +174,15 @@ export function withStory(I, key, script) {
         goalEl.textContent = t ? `▶ ${t}` : ''; goalEl.style.display = t ? 'block' : 'none';
       },
       // 演出：鎖住玩家、出現「跳過」；noSkip＝操作教學不能跳
-      async run(fn, { noSkip, tense } = {}) {   // tense：魔王出場前的那段，放劇情緊張的曲子（打完、演完回島上的曲子）
-        if (tense) bgm.play('bgm_story_tense');
-        running = true; skipping = false; g.busy(true); actBtn.style.display = 'none';
+      async run(fn, { noSkip, tense, tune } = {}) {   // tense：魔王出場前的那段，放劇情緊張的曲子（打完、演完回島上的曲子）；tune：整段放別首
+        running = true; skipping = false;
+        if (tense || tune) S.tune(tune ?? 'bgm_story_tense');
+        g.busy(true); actBtn.style.display = 'none';
         skipBtn.style.display = noSkip ? 'none' : 'block';
         try { await fn(); } finally {
           running = false; skipping = false; next = say = null; skipBtn.style.display = 'none';
           I.cine = null; S.autoCam = null; g.fade.classList.remove('on'); g.dlg.style.display = 'none'; g.busy(false);
-          if (tense) bgm.back();
+          S.tune();
         }
       },
     };
@@ -255,19 +263,19 @@ export function playClip(S, src) {
   });
 }
 export function playVideo(S, src) {
-  const unseal = /unseal_/.test(src), quiet = unseal && bgm.jingle('bgm_title');   // 解封動畫（影片是靜音的）：配標題主題曲的開頭（2026-12-19，還沒有專用的解封旋律），播完回島上的曲子
+  const unseal = /unseal_/.test(src), LIGHT = 2.5; let quiet = null;   // 解封動畫（影片是靜音的）：前 2.5 秒光柱升起，戰鬥曲慢慢收掉；光聚成一團、開始畫星座的時候放解封旋律，播完回島上的曲子
   return new Promise(done0 => {
     // 解封動畫（2026-12-19）：畫面先用 0.5 秒變暗（黑色，透明度 30%＝蓋掉七成），同時載影片，真的開始播才蓋上去
     const dim = unseal && document.createElement('div');
     if (dim) { dim.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;transition:opacity .5s;z-index:44'; document.body.append(dim); void dim.offsetWidth; dim.style.opacity = 0.7; }
-    const done = () => { if (dim) { dim.remove(); quiet(); bgm.back(); } done0(); };
+    const done = () => { if (dim) { dim.remove(); quiet?.(); bgm.back(); } done0(); };
     const v = Object.assign(document.createElement('video'), { src, muted: true, playsInline: true, preload: 'auto' });
     v.setAttribute('playsinline', ''); v.setAttribute('muted', '');   // iPhone：要有 muted 屬性才准自動播、playsinline 才不會跳成全螢幕播放器
     v.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:45' + (unseal ? ';opacity:0;transition:opacity .3s' : '');
     let over = false, end = () => { if (over) return; over = true; clearTimeout(late); v.remove(); done(); };
     let late; const arm = () => { clearTimeout(late); late = setTimeout(() => end(), 15000); };   // 解封動畫等 15 秒還播不了（網路斷了）：不等了，免得卡在打贏的畫面
     if (unseal) { arm(); v.onwaiting = arm; }
-    v.onplaying = () => { clearTimeout(late); v.style.opacity = 1; };
+    v.onplaying = () => { clearTimeout(late); v.style.opacity = 1; if (unseal) quiet ??= bgm.jingle('jingle_unseal', LIGHT); };
     v.onended = () => end(); v.onerror = () => end();
     document.body.append(v);
     const start = () => v.play().catch(() => {   // 不准自動播（iPhone 省電模式之類）：中間出現「▶ 播放」，點了再播；播不了才直接進遊戲

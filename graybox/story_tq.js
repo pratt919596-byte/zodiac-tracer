@@ -617,8 +617,9 @@ export const tianheng = {
       await S.line('衡音', '我只是……還沒決定要不要相信那個人。', 'hengyin');
       // T20 解封
       await S.black(true);
+      S.tune('bgm_story_grandpa');
       await S.line('', '（畫完最後一筆的時候，眼前閃過一個畫面：一隻手，在星圖上畫著一個沒看過的符號。）');
-      await me(S, '（……剛才那是，衡音的記憶嗎？）');
+      await me(S, '（……剛才那是，衡音的記憶嗎？）'); S.tune();
       S.g.sky.set('night');
       S.set('tq.sealed');
       await S.black(false);

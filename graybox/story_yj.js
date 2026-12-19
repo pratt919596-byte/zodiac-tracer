@@ -419,6 +419,7 @@ export const yanjiao = {
       await S.line('朔', '我還以為{你/妳}打算睡到漲潮。');
       await S.line('', '（{你/妳}想問他是誰。話到嘴邊才發現——{你/妳}連自己是誰都想不起來。）');
       await S.line('朔', '……看{你/妳}的臉，大概連自己是誰都答不出來。');
+      S.tune('bgm_story_grandpa');
       await S.line('朔', '我是{你/妳}師兄，朔。{你/妳}是曦翁爺爺的徒弟。最小的那一個，也是最會闖禍的那一個。');
       await S.line('', '（曦翁。爺爺。這兩個詞在心裡輕輕響了一聲，像石子掉進很深的井。）');
       await S.line('朔', '三天前的晚上，天上的十二個星座全掉下來了。一個不剩。');
@@ -427,10 +428,11 @@ export const yanjiao = {
       await S.line('朔', '{你/妳}看。連自己叫什麼都不知道，已經想好要去哪裡了。');
       await S.line('朔', '……三天了，一點都沒變。');
       tossBook(S, shuo);
+      S.sting('jingle_keyitem');
       await S.line('', '（他從披風底下掏出一本破舊的冊子，看都不看就丟過來。{你/妳}手忙腳亂地接住。）');
       await S.askName('（扉頁角落有一行又圓又慢的小字，是老人家寫的：「給＿＿＿。別弄丟了。」……上面寫的是什麼名字？）');   // 新的冒險只選男女，名字在這裡取
       await S.line(S.g.stats.name, '{name}……這是我的名字？', `hero_${heroKind()}`);   // 2026-12-13：主角問朔（以前是旁白，「{你/妳}」看不出是誰說的）
-      S.cam();
+      S.cam(); S.tune();
       await S.line('朔', '不然是我的嗎？');
       await S.line('朔', '{name}，這座島叫焰角島。往上走有個村子，那裡的人會給{你/妳}飯吃。');
       await S.line('朔', '吃飽以後，找個地方住下來。等{你/妳}想起自己是誰。');
@@ -589,9 +591,10 @@ export const yanjiao = {
       // Y15 戰後
       await S.lines('赤鬥', 'chidou', '哈……輸了。我那個陰沉的弟弟，要是知道我輸給小鬼，一定會笑死。');
       await S.line('', '（{你/妳}往前一步：那個人是誰？）');
+      S.tune('bgm_story_sad');
       await S.lines('赤鬥', 'chidou', '……那個人說，只要守住星座到最後，就能把我失去的東西還給我。', '那天晚上它掉下來，我只想接住它。……結果是它接住了我。', '……累死了。讓我睡一下。');   // 「接住」：規則補強 3
       // Y16 解封
-      await S.black(true);
+      S.tune(); await S.black(true);
       S.g.sky.set('night');   // 星座回到夜空（sky.js 的深夜：有星星、月亮）。解封動畫改在最後一擊之後播（2026-12-19）
       S.cam([450, 700], 120, [450, 430], 30);
       await S.black(false);
@@ -827,7 +830,7 @@ yanjiao.events.push(
   ...[['烈村長', 'chief', ['曦翁大人？每年火祭都會來，喝到一半就開始講星座的故事。', '一講就講到天亮，誰都停不下來。哈哈！']],
     ['鐵鬚', 'tiexu', ['……曦翁大人？', '……他來店裡修過杖。修好了也不走，坐在爐子邊喝湯。', '吃得很慢。一碗湯可以喝一整個下午，邊喝邊看天上。']],
     ['曬太陽的老爺爺', 'oldman', ['曦翁大人啊……', '他說，太陽不是越來越暗，是我們越來越少抬頭看。']]].map(([who, kind, ts], i) => (
-    { id: `SQ5m${i + 1}`, talk: [who], needs: S => S.has('sq5.on') && !S.has(`sq5.m${i + 1}`), async run(S) {
+    { id: `SQ5m${i + 1}`, tune: 'bgm_story_grandpa', talk: [who], needs: S => S.has('sq5.on') && !S.has(`sq5.m${i + 1}`), async run(S) {
       await S.lines(who, kind, ...ts);
       S.set(`sq5.m${i + 1}`); S.toast(`問到了（${memo(S)}／3）`);   // 2026-12-13：問完也不提示回去找小焰，玩家自己知道
     } })),

@@ -895,7 +895,7 @@ export function startGraybox(I) {
   // b：魔王的名字（'chidou'），或一般的怪 { mob: 'slime', n: 2, time: 60, bg: 'sand' }；戰鬥頁從存檔讀主角的 HP、MP、背包，打完寫回去（closeSheet 讀回來）
   let fighting = false;
   const battle = (b, elite) => {   // elite：中型怪、限時戰（story.js 的 fight 判斷），換緊張一點的戰鬥曲
-    save.saveHero(stats); fighting = true; bgm.ready('jingle_win'); bgm.ready('jingle_lose'); if (typeof b === 'string') bgm.ready('bgm_title'); bgm.play(typeof b === 'string' ? 'bgm_boss' : 'bgm_battle');   // 標題曲：打贏魔王的解封動畫要放。中型怪沒有自己的曲子，跟一般戰鬥同一首（2026-12-19）
+    save.saveHero(stats); fighting = true; bgm.ready('jingle_win'); bgm.ready('jingle_lose'); if (typeof b === 'string') bgm.ready('jingle_unseal'); bgm.play(typeof b === 'string' ? 'bgm_boss' : elite ? 'bgm_battle_elite' : 'bgm_battle');   // jingle_unseal：打贏魔王的解封動畫要放
     const q = `${typeof b === 'string' ? `boss=${b}` : new URLSearchParams(b)}&hero=${save.heroKind()}&cap=${I.lvCap ?? 99}&isle=${I.isle ?? ''}&game&play`;
     if (warm?.dataset.ready) { const f = warm; warm = null; return openSheet(q, { noClose: true, fight: f }); }   // 備好的頁
     return openSheet(`../docs/介面/戰鬥介面.html?${q}`, { noClose: true });   // 還沒備好（剛上島、剛打完）：照舊整頁開

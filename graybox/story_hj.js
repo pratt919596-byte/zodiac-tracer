@@ -352,7 +352,7 @@ export const hengjia = {
       await S.line('月娘', '他說他很好，只是很忙。……每天晚上我看月亮，其實是在看海的那一邊。', 'yueniang');
       const warm = S.has('hj.sealed'); if (warm) S.set('kq1.warm');
       await S.line('月娘', warm ? '幫我帶一句話回去：潮水回來了，回來吃飯。' : '幫我帶一句話回去：潮水沒回來，你先別回來。……就說媽媽很好。', 'yueniang');
-      give(S, { item: 'reply', n: 1, take: 'letter' }); S.toast('拿到了月娘的回信');
+      give(S, { item: 'reply', n: 1, take: 'letter' }); S.sting('jingle_keyitem'); S.toast('拿到了月娘的回信');
     } },
     { id: 'H04', after: true, talk: ['拾貝少女', '漁夫老鹹', '月娘'], needs: S => S.has('hj.chief') && !S.has('hj.heard') && !S.has('hj.kepo'), async run(S) {
       await S.line('', '（星術師？鎮上的人都說：去問住在海螺屋的殼婆。）');
@@ -449,6 +449,7 @@ export const hengjia = {
       // H15 戰後
       const mom = S.g.room.actors.find(a => a.kind === 'shishou');
       mom?.h.userData.play('cry');
+      S.tune('bgm_story_sad');
       await S.line('', '巨大的蟹殼鎧甲裂開，掉了下來。裡面是一位母親。');
       await S.line('汐守', '孩子們……不要離開我……', 'shishou');
       for (const a of S.g.room.actors) if (a.kind.startsWith('hj_kid')) a.h.userData.play('walk');
@@ -456,7 +457,7 @@ export const hengjia = {
       await S.line('', '孩子們跑過去抱住她。她終於哭了出來。');
       await S.lines('汐守', 'shishou', '如果你見到一個只會工作的笨蛋……告訴他，晚飯還熱著。', '……那天晚上，有人跟我說，星圖重排之後，他就會回家。');
       // H16 解封：潮水漲回來
-      await S.black(true);
+      S.tune(); await S.black(true);
       await S.g.go(null);
       S.g.sky.set('night');
       S.set('hj.sealed');
@@ -511,7 +512,7 @@ export const hengjia = {
       await S.lines('等孩子回來的母親', 'mom', '那孩子出海以前說，要是回不來，就把話放進瓶子裡。', '海盜灣那邊……常常有東西漂上岸。可是那裡的哥布林好兇，我一直不敢去。');
       S.set('hq2.on'); S.toast('支線「出海的孩子」：去海盜灣找漂流瓶');
     } },
-    { id: 'HQ2b', talk: ['等孩子回來的母親'], needs: S => S.has('hq2.got') && !S.has('hq2.done'), async run(S) {
+    { id: 'HQ2b', tune: 'bgm_story_sad', talk: ['等孩子回來的母親'], needs: S => S.has('hq2.got') && !S.has('hq2.done'), async run(S) {
       const girl = heroKind() === 'girl';
       await S.line('', '（{你/妳}把漂流瓶交給她。她打開紙條，看了很久。）');
       await S.lines('等孩子回來的母親', 'mom', ...(girl
