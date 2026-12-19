@@ -9,9 +9,9 @@ import { setting } from './settings.js';
 const BASE = 0.35, FADE = 1, FIRST_FADE = 0.8, DIM_HZ = 900, DIM_GAIN = 0.6;
 const INTRO = ['bgm_isle_haijie'];   // GegX 的曲子：循環段前面有 8 秒前奏（另一個檔），第一次播先放前奏
 // 剪好的循環檔（2026-12-19）：從頭播到第二個數字，跳回第一個數字繼續（秒）；接點的交叉淡入已經做在檔案裡。沒列的：整首循環
-const LOOP = { bgm_title: [21.9877, 93.4792], bgm_isle_hengjia: [23.503, 136.7092], bgm_isle_tianheng: [39.259, 160.1214], bgm_battle: [39.589, 97.02], bgm_boss: [48.3557, 100.4533], bgm_shop: [15.839, 137.5555], bgm_isle_zongwang: [26.8437, 77.8273], bgm_isle_liuti: [6.8783, 118.4634] };
+const LOOP = { bgm_title: [21.9877, 93.4792], bgm_isle_hengjia: [23.503, 136.7092], bgm_isle_tianheng: [39.259, 160.1214], bgm_battle: [39.589, 97.02], bgm_boss: [48.3557, 100.4533], bgm_shop: [15.839, 137.5555], bgm_isle_zongwang: [26.8437, 77.8273], bgm_isle_liuti: [6.8783, 118.4634], bgm_merchant: [33.893, 139.9053] };
 // 各檔的響度（LUFS，ffmpeg 的 ebur128 量的）：原檔從 -11 到 -30 都有，播的時候全部拉到 -18。換曲子要重量、改這裡
-const LUFS = { bgm_title: -17.1, bgm_isle_yanjiao: -26.5, bgm_isle_hengjia: -17.1, bgm_isle_tianheng: -17.2, bgm_isle_haijie: -16.8, bgm_isle_zongwang: -16.8, bgm_isle_liuti: -16.8, bgm_battle: -17.4, bgm_battle_elite: -25.2, bgm_boss: -17.5, bgm_shop: -18.5, bgm_story_tense: -25.7, jingle_unseal: -24.7, jingle_win: -18.2 };
+const LUFS = { bgm_title: -17.1, bgm_isle_yanjiao: -26.5, bgm_isle_hengjia: -17.1, bgm_isle_tianheng: -17.2, bgm_isle_haijie: -16.8, bgm_isle_zongwang: -16.8, bgm_isle_liuti: -16.8, bgm_battle: -17.4, bgm_battle_elite: -25.2, bgm_boss: -17.5, bgm_shop: -18.5, bgm_story_tense: -25.7, jingle_unseal: -24.7, jingle_win: -18.2, jingle_lose: -17.2, bgm_merchant: -13.9 };
 const level = name => 10 ** ((-18 - (LUFS[name] ?? -18)) / 20);
 const base = new URL('./bgm/', import.meta.url);
 const vol = () => Math.max(0, Math.min(1, setting('bgm', 70) / 100));
@@ -24,7 +24,7 @@ function load(name) {
   if (cache.has(name)) { const p = cache.get(name); cache.delete(name); cache.set(name, p); return p; }
   const p = fetch(new URL(name + '.mp3', base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => ctx.decodeAudioData(a));
   cache.set(name, p); p.catch(() => cache.delete(name));
-  const big = [...cache.keys()].filter(n => n !== 'jingle_win'); if (big.length > 2) cache.delete(big[0]);   // 勝利只有 5 秒，不佔名額（不然每打完一場，島上的曲子都要重抓）
+  const big = [...cache.keys()].filter(n => !/^jingle_(win|lose)$/.test(n)); if (big.length > 2) cache.delete(big[0]);   // 勝利、戰敗只有幾秒，不佔名額（不然每打完一場，島上的曲子都要重抓）
   return p;
 }
 const loadIntro = name => fetch(new URL(name + '_intro.mp3', base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => ctx.decodeAudioData(a));
@@ -54,19 +54,28 @@ function applyDim(sec) {
   applyVol();
 }
 
+// 島上的曲子被換掉時記住播到第幾秒，回來從那裡接著放（2026-12-19）；戰鬥、室內等其他曲子每次從頭。換島、重開遊戲是新的一頁，也從頭
+const resume = new Map();
+function remember(o) {
+  if (!o.name?.startsWith('bgm_isle_') || !o.srcs?.[0]) return;
+  const { loopStart: a, loopEnd: b } = o.srcs[0]; let p = o.from + ctx.currentTime - o.t0;
+  if (p < o.from) return;   // 還在放前奏：不記，回來照樣從前奏開始
+  if (p >= b) p = a + (p - a) % (b - a);
+  resume.set(o.name, p);
+}
 // 換曲：舊的淡出、新的淡入（第一次播短一點）。同一首在播就不動
 async function start(name) {
   if (!ctx || now?.name === name) return;
   const old = now; now = name ? { name } : null;
   if (old?.g) fadeOut(old);
   if (!name || vol() <= 0) { if (now) now.muted = true; return; }   // 關掉音樂：不抓檔
-  const me = now;
+  const me = now, from = resume.get(name);
   let buf, ibuf = null;
-  try { [buf, ibuf] = await Promise.all([load(name), INTRO.includes(name) ? loadIntro(name).catch(() => null) : null]); } catch { return; }   // 少一個檔：安靜就好
+  try { [buf, ibuf] = await Promise.all([load(name), INTRO.includes(name) && from === undefined ? loadIntro(name).catch(() => null) : null]); } catch { return; }   // 少一個檔：安靜就好
   if (now !== me) return;   // 載的時候又換了
   const g = ctx.createGain(), lv = level(name), t = ctx.currentTime, src = ctx.createBufferSource();
-  g.connect(lp); src.buffer = buf; src.loop = true; const head = LOOP[name] ? 0 : edges(buf)[0]; [src.loopStart, src.loopEnd] = LOOP[name] ?? edges(buf); src.connect(g);
-  me.g = g; me.srcs = [src];
+  g.connect(lp); src.buffer = buf; src.loop = true; const head = from ?? (LOOP[name] ? 0 : edges(buf)[0]); [src.loopStart, src.loopEnd] = LOOP[name] ?? edges(buf); src.connect(g);
+  me.g = g; me.srcs = [src]; me.from = head; me.t0 = t + (ibuf?.duration ?? 0);
   if (ibuf) {   // 前奏本身就是淡入，不用再淡
     const i = ctx.createBufferSource(); i.buffer = ibuf; i.connect(g); i.start(t); me.srcs.push(i);
     g.gain.setValueAtTime(lv, t); src.start(t + ibuf.duration, head);
@@ -75,6 +84,7 @@ async function start(name) {
   }
 }
 function fadeOut(o, sec = FADE) {
+  remember(o);
   const t = ctx.currentTime; o.g.gain.cancelScheduledValues(t); o.g.gain.setValueAtTime(o.g.gain.value, t); o.g.gain.linearRampToValueAtTime(0, t + sec);
   for (const s of o.srcs) try { s.stop(t + sec + 0.05); } catch {}
 }
@@ -96,7 +106,7 @@ export function jingle(name) {
   }, () => {});
   return () => { if (me.g && now === me) { fadeOut(me, 1.5); now = { name: null }; } };
 }
-export const bgmState = () => ({ ctx: ctx?.state ?? '還沒建立', home: homeName, temp, now: now?.name ?? null, dimmed, dark: dark(), playing: !!now?.g, vol: vol(), cached: [...cache.keys()] });   // 測試用
+export const bgmState = () => ({ ctx: ctx?.state ?? '還沒建立', home: homeName, temp, now: now?.name ?? null, dimmed, dark: dark(), playing: !!now?.g, from: now?.from, resume: Object.fromEntries(resume), vol: vol(), cached: [...cache.keys()] });   // 測試用
 
 // 設定頁（iframe）改了滑桿：別的頁改 localStorage 會收到 storage 事件
 addEventListener('storage', e => { if (e.key !== 'star:settings' || !ctx) return; applyVol(); if (now?.muted && vol() > 0) { const n = now.name; now = null; start(n); } });

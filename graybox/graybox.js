@@ -609,10 +609,16 @@ export function startGraybox(I) {
   // 背景音樂：這座島的曲子；解封前變暗（海羯島解封前照設計不放，只有礦坑和大鐘的聲音，那些環境音還沒做）。劇情旗標一變（openGates）就重看一次
   const ISLE_BGM = { 焰角島: 'bgm_isle_yanjiao', 橫甲島: 'bgm_isle_hengjia', 天衡島: 'bgm_isle_tianheng', 海羯島: 'bgm_isle_haijie', 鬃王島: 'bgm_isle_zongwang', 鎏蹄島: 'bgm_isle_liuti' };   // 沒列的島都用「雲之小鎮」（bgm_isle_hengjia，2026-12-19）
   // 2026-12-19：道具店、工坊、宿屋、村長家（橫甲叫鎮長家、海羯叫工會長家）裡面放各島共用的室內曲，不變暗；海羯島解封前室內也不放
-  let room = null;
+  // 走近流浪商人的攤位（10 公尺內，走出 14 公尺才換回來）放他自己的曲子，不變暗。解封後那天晚上他坐在山頂看星星，那裡照放島上的曲子
+  let room = null, stall = false;
+  function nearStall() {
+    const a = !room && actors.find(a => a.kind === 'merchant' && a.h.visible !== false);
+    const on = !!a && Math.hypot(a.h.position.x - player.position.x, a.h.position.z - player.position.z) < (stall ? 14 : 10);
+    if (on !== stall) { stall = on; isleMusic(); }
+  }
   function isleMusic() {
     const lit = !!ISLES.find(i => i.name === I.name)?.sealed?.(), inside = /道具店|工坊|宿屋|[村鎮]長家|工會長家/.test(room?.name);
-    bgm.dim(!lit); bgm.home(I.name === '海羯島' && !lit ? null : inside ? 'bgm_shop' : ISLE_BGM[I.name] ?? 'bgm_isle_hengjia');
+    bgm.dim(!lit); bgm.home(I.name === '海羯島' && !lit ? null : inside ? 'bgm_shop' : stall && !lit ? 'bgm_merchant' : ISLE_BGM[I.name] ?? 'bgm_isle_hengjia');
   }
   isleMusic();
   function openGates() {   // opensAt 可以是一個標記，或「全部都走過」的一串標記；字串是劇情旗標（I.flags，見 story.js）
@@ -892,7 +898,7 @@ export function startGraybox(I) {
   // b：魔王的名字（'chidou'），或一般的怪 { mob: 'slime', n: 2, time: 60, bg: 'sand' }；戰鬥頁從存檔讀主角的 HP、MP、背包，打完寫回去（closeSheet 讀回來）
   let fighting = false;
   const battle = (b, elite) => {   // elite：中型怪、限時戰（story.js 的 fight 判斷），換緊張一點的戰鬥曲
-    save.saveHero(stats); fighting = true; bgm.ready('jingle_win'); bgm.play(typeof b === 'string' ? 'bgm_boss' : elite ? 'bgm_battle_elite' : 'bgm_battle');
+    save.saveHero(stats); fighting = true; bgm.ready('jingle_win'); bgm.ready('jingle_lose'); bgm.play(typeof b === 'string' ? 'bgm_boss' : elite ? 'bgm_battle_elite' : 'bgm_battle');
     const q = `${typeof b === 'string' ? `boss=${b}` : new URLSearchParams(b)}&hero=${save.heroKind()}&cap=${I.lvCap ?? 99}&isle=${I.isle ?? ''}&game&play`;
     if (warm?.dataset.ready) { const f = warm; warm = null; return openSheet(q, { noClose: true, fight: f }); }   // 備好的頁
     return openSheet(`../docs/介面/戰鬥介面.html?${q}`, { noClose: true });   // 還沒備好（剛上島、剛打完）：照舊整頁開
@@ -911,7 +917,7 @@ export function startGraybox(I) {
     if (e.data?.open === 'settings') { backToBag = true; return openSheet('../docs/介面/設定.html'); }   // 背包的「設定」分頁
     if (e.data?.warp === 'waystone') { closeSheet(); return toWaystone(); }   // 背包用了歸星石
     if (e.data?.unseal) { unsealVideo().then(() => e.source.postMessage({ unsealed: 1 }, location.origin)); return; }   // 魔王最後一擊：播完才讓戰鬥頁跳勝利（2026-12-19）
-    if (e.data?.won) { bgm.jingle('jingle_win'); if (e.data.up) upT = setTimeout(levelUp, 4800); return; }   // 跳出勝利對話框：放勝利（約 4.8 秒），有升級就接著放升級聲，兩個不疊在一起
+    if (e.data?.jingle) { bgm.jingle(e.data.jingle); if (e.data.up) upT = setTimeout(levelUp, 4800); return; }   // 跳出結束的對話框：放勝利（約 4.8 秒）或戰敗，有升級就接著放升級聲，兩個不疊在一起
     if (e.data?.battle || e.data?.close) closeSheet(e.data.battle === 'win');   // close：介面頁自己說要關（星圖手冊的動畫演完）
   });   // close：介面頁自己說要關（星圖手冊的動畫演完）
   if (I.formal) {   // 正式版的島：拿掉試玩用的東西（計時、紀錄、回傳送石、清除紀錄、介面選單），右下只有背包
@@ -1374,7 +1380,7 @@ export function startGraybox(I) {
     else if (!busy && player.position.z > room.data.size[1] / 2 - 0.3) { const dn = room.data.down, edge = room.data.size[1] / 2; if (!dn) go(null); else if (dn.at[1] > edge - 2) climb(dn); else player.position.z = edge - 0.3; }   // 有往下樓梯的都是樓上，沒有門：站在樓梯口（樓梯上不看擋路方塊）往前走不會走到屋外（2026-12-14）   // 從前面走出去；前面門口就是往下的樓梯（天秤之塔二、三層）的話，走到哪裡都是下樓
     else stairLinks();
     for (const a of things) if (a.prop.until) { const on = !I.flags?.has(a.prop.until), p = a.prop; a.h.visible = on; if (p.obj) p.obj.visible = on; if (p.hit) { p.hit.r0 ??= p.hit.r; p.hit.r = on ? p.hit.r0 : 0; } }   // until：劇情到了就收走的擺設（解封後流浪商人的推車，2026-12-14）
-    nearTalk(); nearWay();
+    nearTalk(); nearWay(); nearStall();
     I.tick?.(dt);
     showHud();
     fx?.update(dt);
