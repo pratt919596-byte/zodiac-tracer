@@ -6,6 +6,7 @@
 import { heroKind } from './save.js';
 import { pack } from './story.js';
 import { shakeOn } from './settings.js';
+import { sfx } from './sfx.js';
 
 const STONE = [450, 1035], PLAZA = [450, 815], BOARD = [470, 797], QUARRY = [700, 855], LIZARD = [313, 712], TOWER = [450, 548], CART = [450, 440], LOOKOUT = [270, 235], PIER = [450, 1066];
 const me = (S, t) => S.line(S.g.stats.name, t, `hero_${heroKind()}`);
@@ -287,7 +288,7 @@ export const haijie = {
     // ---- 支線 kq3 礦坑深處
     { label: '用 △ 點亮礦燈', when: S => nearLamp(S) >= 0, async run(S) {
       const i = nearLamp(S);
-      await S.trace('fire', { msg: '對著礦燈畫 △' });
+      await S.trace('fire', { msg: '對著礦燈畫 △' }); sfx('fire_cast'); sfx('fire_hit');
       S.set(`kq3.l${i}`); S.toast(i + 1 < LAMPS ? `礦燈亮了（${i + 1}／${LAMPS}）` : '最後一盞也亮了。最裡面有東西在發光。');
     } },
     { label: '對裂縫畫 □', when: S => nearDeepGap(S) >= 0, async run(S) {
@@ -509,7 +510,7 @@ export const haijie = {
       // K19 前半：回宿屋睡一晚（這一晚不收錢）
       await S.black(true);
       S.g.sky.set(S.g.clockSky());
-      await S.g.wakeIn('宿屋'); S.g.busy(true);
+      await S.g.wakeIn('宿屋', !S.skipping); S.g.busy(true);
       { const st = S.g.stats; st.hp = st.maxHp; st.mp = st.maxMp; S.g.saveStats(); }
       await S.black(false);
       await S.line('', '（隔天早上。沒有鐘聲。）');

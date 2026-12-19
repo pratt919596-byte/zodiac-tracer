@@ -482,7 +482,7 @@ export const hengjia = {
       // 隔天早上：在宿屋二樓醒來
       await S.black(true);
       S.g.sky.set(S.g.clockSky());   // 隔天早上用白天的藍天（2026-12-14：清晨那組顏色偏橘，看起來像傍晚）
-      await S.g.wakeIn('宿屋'); S.g.busy(true);
+      await S.g.wakeIn('宿屋', !S.skipping); S.g.busy(true);
       { const st = S.g.stats; st.hp = st.maxHp; st.mp = st.maxMp; S.g.saveStats(); }
       await S.black(false);
       await S.line('', '（隔天早上。窗外有孩子們的笑聲。）');

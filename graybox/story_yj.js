@@ -2,6 +2,7 @@
 // 朔用正式模型 models/shuo.glb（杖、星圖手冊是接在手上的道具）。
 import { freshStart, revived, introDone, heroKind } from './save.js';
 import { playVideo, playClip, pack } from './story.js';
+import { sfx } from './sfx.js';
 const BEACH = [596, 1024], PLAZA = [450, 935], TRAIN = [250, 898], WAY = [450, 1050];
 const DOOR = [450, 500], INSIDE = [450, 452], CHIDOU = [450, 417], ARENA = [450, 430], OUTSIDE = [450, 535], CLIFF = [700, 330];
 const TURTLE = [223, 500], STATUE = [644, 401];   // 石像一開始就站在東烽火台的樓梯口（= GUARD）
@@ -42,6 +43,15 @@ function around(from, to, extra = []) {
 console.assert(around([505, 951], [440, 880]).length > 1 && around([400, 960], [380, 980]).length === 1 && around([0, 0], [100, 0], [[50, 1, 5]]).length === 2, 'around');
 // 地圖上站著（或走來走去）的居民，當成要繞開的圓（半徑 4 格＝1.6 公尺）
 const people = (S, skip) => S.g.actors.filter(a => a.h !== skip && a.h.visible && !MOBS[a.kind]).map(a => [S.g.mx(a.h.position.x), S.g.my(a.h.position.z), 4]);
+// 主角面前 3.2 公尺、朝 to 那一側站得下的位置；那邊有火盆、水井、房子或村民就往兩邊偏一點再找
+function inFront(S, me, to, extra) {
+  const a0 = Math.atan2(to[1] - me[1], to[0] - me[0]), at = (a, r) => [me[0] + Math.cos(a) * r, me[1] + Math.sin(a) * r];
+  for (let k = 0; k <= 10; k++) for (const s of k ? [1, -1] : [1]) {
+    const a = a0 + s * k * 0.3;
+    if ([4, 8].every(r => { const p = at(a, r); return S.g.ok(S.g.wx(p[0]), S.g.wz(p[1])) && [...OBSTACLES, ...extra].every(([x, y, R]) => Math.hypot(p[0] - x, p[1] - y) > R); })) return at(a, 8);
+  }
+  return at(a0, 8);
+}
 async function turnTo(S, a, rate = 1) {   // 原地慢慢轉向主角（rate：每秒幾弧度），一邊轉一邊踏步（2026-12-15：地圖上碰到熔岩龜）
   const p = S.g.player.position, h = a.h;
   a.h.userData.play('walk');
@@ -50,19 +60,19 @@ async function turnTo(S, a, rate = 1) {   // 原地慢慢轉向主角（rate：�
     if (Math.abs(d) < 0.03 || S.skipping) { if (S.skipping) h.rotation.y += d; break; } h.rotation.y += Math.sign(d) * Math.min(Math.abs(d), rate * (now - t) / 1000); }   // 照真的過了多久轉：手機慢、快都一樣
   a.h.userData.play('idle');
 }
-async function walk(S, a, pts, speed) {
+async function walk(S, a, pts, speed) {   // a.now＝true：走到一半直接到終點（畫面暗掉的時候用）
   const { wx, wz } = S.g, h = a.h.position;
   a.h.userData.play('walk');
   for (const [px, py] of pts) {
     const tx = wx(px), tz = wz(py);
     a.h.rotation.y = Math.atan2(tx - h.x, tz - h.z);
-    if (S.skipping) { h.x = tx; h.z = tz; h.y = S.g.deckAt(h.x, h.z, h.y) ?? S.g.G(px, py); continue; }   // 跳過：直接到（2026-12-16：以前一步步走完，跳過像沒反應）
-    for (let d = Math.hypot(tx - h.x, tz - h.z); d > 0.05; d = Math.hypot(tx - h.x, tz - h.z)) {
+    for (let d = Math.hypot(tx - h.x, tz - h.z); d > 0.05 && !S.skipping && !a.now; d = Math.hypot(tx - h.x, tz - h.z)) {
       const st = Math.min(d, speed * 0.03);
       h.x += (tx - h.x) / d * st; h.z += (tz - h.z) / d * st;
       h.y = S.g.deckAt(h.x, h.z, h.y) ?? S.g.G(S.g.mx(h.x), S.g.my(h.z));   // 跟著地面高低走（上坡不會浮在半空）；在橋上、樓梯上照橋面
       await nap(S, 30);
     }
+    if (S.skipping || a.now) { h.x = tx; h.z = tz; h.y = S.g.deckAt(tx, tz, h.y) ?? S.g.G(px, py); }   // 跳過：直接到（2026-12-16：以前一步步走完，跳過像沒反應）
   }
   a.h.userData.play('idle');
 }
@@ -144,6 +154,7 @@ async function fireball(S, to, toY) {
   flameTex ??= flameTexture(THREE);
   S.g.hero?.userData.play('cast');
   await S.wait(250);
+  if (!S.skipping) sfx('fire_cast');
   const a = player.position.clone().add(new THREE.Vector3(Math.sin(player.rotation.y) * 0.5, CHAR * 0.85, Math.cos(player.rotation.y) * 0.5));
   const b = new THREE.Vector3(wx(to[0]), G(...to) + toY, wz(to[1]));
   const balls = [0, 1, 2, 3, 4, 5].map(k => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: k ? 0xff7a2a : 0xffe08a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); sp.scale.setScalar(k ? 1.3 - k * 0.18 : 1.6); scene.add(sp); return sp; });
@@ -205,6 +216,7 @@ async function fizzle(S) {   // 殘缺的火球（Y06）：法杖前面噗地冒
   const mk = (color, add) => new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, fog: false }));
   const core = mk(0xffffff), glow = mk(0xff8a2a, true); scene.add(core, glow);
   for (const o of [core, glow]) { o.material.depthTest = false; o.renderOrder = 1000; }   // 主角站在木樁前面，火球常常冒在木樁裡：永遠畫在最上面
+  sfx('fire_cast');
   const T = 2400, t0 = performance.now();
   for (let u = 0; u < 1 && !S.skipping; u = (performance.now() - t0) / T) {
     const s = u < 0.1 ? u / 0.1 : u < 0.5 ? 1 : 1 - (u - 0.5) / 0.5 * 0.8, fl = 1 + 0.15 * Math.sin(performance.now() / 28);   // 噗地冒出來，燒一下，再縮小
@@ -440,20 +452,21 @@ export const yanjiao = {
       await S.line('', '廣場中間的大火盆冷冰冰的。村民圍在旁邊縮著肩膀，誰也不說話。');
       S.cam();
       const p = S.g.player.position, me = [S.g.mx(p.x), S.g.my(p.z)];
-      // 村長平常在家裡：這一幕從家門口慢慢走過來，說完再慢慢走回家（以前是突然冒出來、說完突然不見）
-      const home = [505, 951], d = Math.hypot(home[0] - me[0], home[1] - me[1]) || 1, u = [(home[0] - me[0]) / d, (home[1] - me[1]) / d];
-      // 2026-12-14：離村長家很遠（超過 16 公尺）就不等他慢慢走：畫面暗一下，村長已經走到面前
-      const stop = [me[0] + u[0] * 8, me[1] + u[1] * 8], far = d > 40;
-      if (far) await S.black(true);
-      const chief = await S.spawn('chief', far ? stop : home, me, { name: '烈村長' });
-      if (far) { await S.black(false); await S.line('', '（一個綁著紅頭巾的大鬍子大叔搓著手，從村長家那邊走了過來。）'); }
-      else {
-        S.cam([me[0] - u[0] * 16 - u[1] * 8, me[1] - u[1] * 16 + u[0] * 8], 5, [(me[0] + home[0]) / 2, (me[1] + home[1]) / 2], 1.2);   // 從主角背後看村長走過來
-        const come = walk(S, { h: chief }, around(home, stop, people(S, chief)), 2.4);
-        await S.line('', '（村長家的門開了。一個綁著紅頭巾的大鬍子大叔搓著手，慢吞吞地走過來。）');
-        await come; S.cam();
-      }
-      await S.lines('烈村長', 'chief', '喔喔，是客人啊！……哈啾！', '抱歉，這裡現在冷得很。火熄了，大家連吵架的力氣都沒有。');
+      // 村長平常在家裡：這一幕從家門口一邊講第一句一邊走過來，站到主角面前再講下一句，說完慢慢走回家（以前是突然冒出來、說完突然不見）
+      // 離村長家超過 16 公尺：鏡頭跟著他走，點掉第一句就畫面暗一下，亮起來已經站在面前；近的就讓他走到面前（2026-12-19 使用者定的）
+      const home = [505, 951], d = Math.hypot(home[0] - me[0], home[1] - me[1]) || 1, far = d > 40, u = [(home[0] - me[0]) / d, (home[1] - me[1]) / d];
+      const chief = await S.spawn('chief', home, me), a = { h: chief }, folk = people(S, chief);   // 先不給名字：講第一句的時候在走路，不要停下來做說話的動作
+      S.g.player.rotation.y = Math.atan2(chief.position.x - p.x, chief.position.z - p.z);   // 主角轉過去看他
+      const follow = () => { const x = S.g.mx(chief.position.x), y = S.g.my(chief.position.z); S.cam([x - u[0] * 14 - u[1] * 5, y - u[1] * 14 + u[0] * 5], 3.5, [x, y], 1.6); };
+      if (far) follow(); else S.cam([me[0] - u[0] * 16 - u[1] * 8, me[1] - u[1] * 16 + u[0] * 8], 5, [(me[0] + home[0]) / 2, (me[1] + home[1]) / 2], 1.2);   // 近：從主角背後看村長走過來
+      const cam = far && setInterval(follow, 16), come = walk(S, a, around(home, inFront(S, me, home, folk), folk), 2.4);
+      await S.line('烈村長', '喔喔，是客人啊！……哈啾！', 'chief');
+      if (far) { await S.black(true); clearInterval(cam); a.now = true; await nap(S, 400); }
+      await come; S.cam();
+      S.cast['烈村長'] = chief;
+      const next = S.line('烈村長', '抱歉，這裡現在冷得很。火熄了，大家連吵架的力氣都沒有。', 'chief');   // 先把對話和鏡頭擺好，畫面才亮
+      if (far) await S.black(false);
+      await next;
       walk(S, { h: chief }, [...around([S.g.mx(chief.position.x), S.g.my(chief.position.z)], home, people(S, chief)), [home[0], home[1] + 6]], 2).then(() => S.remove(chief));   // 不等他：玩家可以先走，村長自己走回家關門
       S.set('yj.village');
     } },
@@ -582,7 +595,7 @@ export const yanjiao = {
       S.g.sky.set('night');   // 星座回到夜空（sky.js 的深夜：有星星、月亮）。解封動畫改在最後一擊之後播（2026-12-19）
       S.cam([450, 700], 120, [450, 430], 30);
       await S.black(false);
-      lightBrazier(S);
+      lightBrazier(S); if (!S.skipping) sfx('fire_hit');
       await S.line('', '烽火台、廣場的大火盆、宿屋的灶……全島的火一個接一個亮了起來。');
       S.toast('△ 火球升級成完整版！');
       await S.wait(1500);
@@ -590,7 +603,7 @@ export const yanjiao = {
       // Y17 隔天早上：在宿屋二樓的客房醒來（冒險筆記在勝利之後就寫過了）
       await S.black(true);
       S.g.sky.set(S.g.clockSky()); S.sunUp = false; brighter(S);   // 隔天早上：白天的藍天（2026-12-14：清晨那組顏色偏橘，看起來像傍晚），太陽亮一點
-      await S.g.wakeIn('宿屋'); S.g.busy(true);
+      await S.g.wakeIn('宿屋', !S.skipping); S.g.busy(true);
       { const st = S.g.stats; st.hp = st.maxHp; st.mp = st.maxMp; S.g.saveStats(); }   // 睡了一晚：HP、MP 回滿（2026-12-13）
       await S.black(false);
       await S.line('', '（隔天早上。窗外吵吵鬧鬧的。）');
@@ -633,7 +646,7 @@ export const yanjiao = {
       S.cam([b.at[0] + Math.cos(ang) * 32, b.at[1] + Math.sin(ang) * 32], 16, b.at, 10.5);
       await S.trace('fire', { msg: `對著${b.name}的火盆畫 △` });
       await fireball(S, b.at, 10.8);
-      lightBeacon(S, b, i);
+      lightBeacon(S, b, i); if (!S.skipping) sfx('fire_hit');
       const west = b.flag === 'yj.b_west';
       if (!west) S.set(b.flag);   // 演出中不檢查事件，三座都亮的 Y12 等這段演完才觸發
       S.cam([b.at[0] + 25, b.at[1] + 30], 18, b.at, 10);

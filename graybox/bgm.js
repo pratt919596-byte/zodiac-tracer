@@ -11,20 +11,27 @@ const INTRO = [];   // 循環段前面另有前奏檔（<編號>_intro.mp3）的
 // 剪好的循環檔（2026-12-19）：從頭播到第二個數字，跳回第一個數字繼續（秒）；接點的交叉淡入已經做在檔案裡。沒列的：整首循環
 const LOOP = { bgm_title: [21.9877, 93.4792], bgm_isle_hengjia: [23.503, 136.7092], bgm_isle_tianheng: [39.259, 160.1214], bgm_battle: [39.589, 97.02], bgm_boss: [48.3557, 100.4533], bgm_shop: [15.839, 137.5555], bgm_isle_zongwang: [26.8437, 77.8273], bgm_isle_liuti: [6.8783, 118.4634], bgm_merchant: [33.893, 139.9053], bgm_story_tense: [11.0763, 62.7684], bgm_starmap: [56.0264, 113.1703] };
 // 各檔的響度（LUFS，ffmpeg 的 ebur128 量的）：原檔從 -11 到 -30 都有，播的時候全部拉到 -18。換曲子要重量、改這裡
-const LUFS = { bgm_title: -17.1, bgm_isle_hengjia: -17.1, bgm_isle_tianheng: -17.2, bgm_isle_zongwang: -16.8, bgm_isle_liuti: -16.8, bgm_battle: -17.4, bgm_boss: -17.5, bgm_shop: -18.5, bgm_story_tense: -8.8, jingle_win: -18.2, jingle_lose: -17.2, bgm_merchant: -13.9, bgm_starmap: -19.1 };
+const LUFS = { bgm_title: -17.1, bgm_isle_hengjia: -17.1, bgm_isle_tianheng: -17.2, bgm_isle_zongwang: -16.8, bgm_isle_liuti: -16.8, bgm_battle: -17.4, bgm_boss: -17.5, bgm_shop: -18.5, bgm_story_tense: -8.8, jingle_win: -18.2, jingle_lose: -17.2, jingle_inn: -17.5, bgm_merchant: -13.9, bgm_starmap: -19.1 };
 const level = name => 10 ** ((-18 - (LUFS[name] ?? -18)) / 20);
 const base = new URL('./bgm/', import.meta.url);
 const vol = () => Math.max(0, Math.min(1, setting('bgm', 70) / 100));
 
-let ctx = null, bus, lp, homeName = null, temp = null, now = null, dimmed = false;
+let ctx = null, bus, lp, homeName = null, temp = null, now = null, dimmed = false, once = false, fails = 0;   // once：現在放的是只放一次的短旋律
 // 解碼後的音檔很大（3 分鐘的立體聲約 65 MB），手機記憶體吃不消：只留最近用的兩首
 // shortcut: 長的曲子（2～3 分鐘）整首解碼；手機真的當掉再改成分段解碼或轉單聲道
-const cache = new Map();
+const cache = new Map(), bytes = new Map();   // bytes：還沒解碼的 mp3（一首 2～3 MB），留著就不用再下載
+function grab(name) {
+  if (!bytes.has(name)) {
+    const p = fetch(new URL(name + '.mp3', base), { signal: AbortSignal.timeout?.(30000) }).then(r => r.ok ? r.arrayBuffer() : Promise.reject());   // 30 秒還沒下載完：當作失敗，等一下重抓
+    bytes.set(name, p); p.catch(() => bytes.delete(name));
+  }
+  return bytes.get(name).then(b => b.slice(0));   // 解碼會把原本那份用掉，給它一份拷貝
+}
 function load(name) {
   if (cache.has(name)) { const p = cache.get(name); cache.delete(name); cache.set(name, p); return p; }
-  const p = fetch(new URL(name + '.mp3', base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => ctx.decodeAudioData(a));
-  cache.set(name, p); p.catch(() => cache.delete(name));
-  const big = [...cache.keys()].filter(n => !/^jingle_(win|lose)$/.test(n)); if (big.length > 2) cache.delete(big[0]);   // 勝利、戰敗只有幾秒，不佔名額（不然每打完一場，島上的曲子都要重抓）
+  const p = grab(name).then(a => ctx.decodeAudioData(a));
+  cache.set(name, p); p.then(() => { p.done = true; }, () => { if (cache.get(name) === p) cache.delete(name); });
+  const big = [...cache.keys()].filter(n => !n.startsWith('jingle_')); if (big.length > 2) cache.delete(big[0]);   // 短旋律只有幾秒，不佔名額（不然每打完一場，島上的曲子都要重抓）
   return p;
 }
 const loadIntro = name => fetch(new URL(name + '_intro.mp3', base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => ctx.decodeAudioData(a));
@@ -38,10 +45,11 @@ function edges(buf) {
 }
 
 function setup(c) {
+  if (ctx) { if (now?.g) remember(now); now = null; for (const [k, p] of cache) if (!p.done) cache.delete(k); }   // 聲音重開了一套（sfx.js）：舊的接點都不能用，從剛才的地方重新放
   ctx = c; lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; bus = ctx.createGain();
   lp.connect(bus).connect(ctx.destination);
   applyDim(0); applyVol();
-  start(want());
+  if (!once) start(want());
 }
 const want = () => temp ?? homeName;
 const dark = () => dimmed && !!want()?.startsWith('bgm_isle_');   // 只有島上的曲子變暗；標題、戰鬥、劇情、室內的照常
@@ -71,7 +79,12 @@ async function start(name) {
   if (!name || vol() <= 0) { if (now) now.muted = true; return; }   // 關掉音樂：不抓檔
   const me = now, from = resume.get(name);
   let buf, ibuf = null;
-  try { [buf, ibuf] = await Promise.all([load(name), INTRO.includes(name) && from === undefined ? loadIntro(name).catch(() => null) : null]); } catch { return; }   // 少一個檔：安靜就好
+  try { [buf, ibuf] = await Promise.all([load(name), INTRO.includes(name) && from === undefined ? loadIntro(name).catch(() => null) : null]); } catch {   // 下載或解碼失敗（訊號不好、手機記憶體不夠）：5 秒後再試，最多 5 次。以前失敗一次，這首就一直沒有聲音
+    if (now !== me) return;
+    now = null; if (++fails <= 5) setTimeout(() => { if (!now && !once && want() === name) start(name); }, 5000);
+    return;
+  }
+  fails = 0;
   if (now !== me) return;   // 載的時候又換了
   const g = ctx.createGain(), lv = level(name), t = ctx.currentTime, src = ctx.createBufferSource();
   g.connect(lp); src.buffer = buf; src.loop = true; const head = from ?? (LOOP[name] ? 0 : edges(buf)[0]); [src.loopStart, src.loopEnd] = LOOP[name] ?? edges(buf); src.connect(g);
@@ -82,6 +95,7 @@ async function start(name) {
   } else {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lv, t + (old ? FADE : FIRST_FADE)); src.start(t, head);
   }
+  if (name.startsWith('bgm_isle_')) for (const n of ['bgm_battle', 'jingle_win', 'jingle_lose', 'jingle_inn']) grab(n).catch(() => {});   // 先下載好：以前碰到怪才開始抓，手機上打完了戰鬥曲還沒出來
 }
 function fadeOut(o, sec = FADE) {
   remember(o);
@@ -90,13 +104,13 @@ function fadeOut(o, sec = FADE) {
 }
 
 export function home(name) { if (homeName !== name) { homeName = name; if (!temp) applyDim(FADE); } if (!temp) start(name); }
-export function play(name) { temp = name; applyDim(FADE); start(name); }
-export function back() { temp = null; applyDim(FADE); start(homeName); }
+export function play(name) { once = false; temp = name; applyDim(FADE); start(name); }
+export function back() { once = false; temp = null; applyDim(FADE); start(homeName); }
 export const ready = name => { if (ctx && vol() > 0) load(name).catch(() => {}); };   // 先抓好，要放的時候才不會慢半拍
 export function dim(on) { if (dimmed === on) return; dimmed = on; applyDim(3); }
 // 放一次（解封的短旋律）：音樂先收掉；回傳的函式＝淡出收掉（影片播完叫），之後由 back() 接回島上的曲子
 export function jingle(name) {
-  temp = name; applyDim(0.5); const old = now; now = { name }; if (old?.g) fadeOut(old, 0.5);
+  once = true; temp = name; applyDim(0.5); const old = now; now = { name }; if (old?.g) fadeOut(old, 0.5);
   if (!ctx || vol() <= 0) return () => {};
   const me = now;
   load(name).then(buf => {

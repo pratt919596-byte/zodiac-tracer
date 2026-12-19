@@ -206,6 +206,7 @@ import { makeRecognizer } from '../../gesture.js';
 import { SYMBOLS, INFO } from '../../symbols.js';
 import { shakeOn, applyStick } from '../../graybox/settings.js';
 import { sfx } from '../../graybox/sfx.js';
+import { onLost, bindStick, fastTap } from '../../graybox/touch.js';
 const ONE = Object.fromEntries(Object.entries(SYMBOLS).filter(([k]) => !['seal', 'serpent'].includes(k)));   // 兩筆的符號這裡先不收
 const recognize = makeRecognizer(ONE);
 const $ = id => document.getElementById(id), app = $('app');
@@ -312,6 +313,9 @@ console.assert(BOSS.id !== 'shishou' || (ELEM('fire') === 0.5 && ELEM('wall') ==
 // ---------- 3D：角鬥場、主角、赤鬥（跟灰盒一樣放大 2.4 倍、每秒 9 公尺） ----------
 const CHAR = 2.4, SPEED = 9, view = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, stencil: true });
+{ let lost = false;   // 手機記憶體不夠把 3D 收走、3 秒內沒恢復：畫面會停住，請島上重新整理、回到開打前（graybox.js revive）
+  view.addEventListener('webglcontextlost', () => { lost = true; setTimeout(() => { if (lost && parent !== window) parent.postMessage({ lost3d: 1 }, location.origin); }, 3000); });
+  view.addEventListener('webglcontextrestored', () => { lost = false; }); }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fd3ff);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 400);
@@ -414,7 +418,7 @@ function burst(pos, color, n = 16, size = 1.6, spread = 9) { for (let i = 0; i <
 const COLOR = { charge: 0xfff0a0, fire: 0xff6a1a, ice: 0x8fe8ff, thunder: 0xfff27a, wind: 0xb8ffcf, wall: 0xd9a066, quake: 0xd9a066, sun: 0xffd23a, lion: 0xffd23a, arrow: 0xff8a3a, vine: 0x7ddc5a, star: 0xffe38a };
 function shoot(kind, size, onHit) {   // 從法杖頭飛向赤鬥
   const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: COLOR[kind] ?? 0xd9b3ff, blending: THREE.AdditiveBlending, depthWrite: false }));
-  m.scale.setScalar(size); scene.add(m); if (kind !== 'star') sfx('whoosh');
+  m.scale.setScalar(size); scene.add(m); if (kind !== 'star') sfx(kind === 'fire' ? 'fire_cast' : 'whoosh');
   const from = me.position.clone().add(V(Math.sin(me.rotation.y) * 1.2, 2.6, Math.cos(me.rotation.y) * 1.2));
   shots.push({ m, from, kind, size, t: 0, dur: kind === 'star' ? 0.18 : 0.38, onHit });
 }
@@ -477,7 +481,9 @@ else {   // 野外的怪：一大片平地（顏色照地點），外圈一圈�
   const rock = new THREE.MeshLambertMaterial({ color: { sky: 0xffffff, tower: 0xcfc6b0 }[Q.get('bg')] ?? 0x77706a });   // 天衡島（sky）：外圈是一朵朵白雲；塔裡（tower）：淺色的石塊
   floorR = FOE.mid ? 24 : 16.5;   // 中型怪很大，場地也大一點
   if (Q.get('bg') === 'train') {   // 炎老的訓練場（2026-12-13）：跟島上同一個模型（沙地、木柵欄、瞭望台），長方形的場地
-    RECT = [12.8, 9.8]; pillars = [[6.8, -7.6, 2.4], [6.8, -2.5, 1.3], [-4.2, -0.2, 1.6]];   // 瞭望台、樓梯、中間的木箱（models/buildings/yj_training.json）
+    // 擋路的東西，每個用一個或幾個圓（2026-12-19：以前只擋瞭望台、半截樓梯和一根木樁，其他都穿得過去）。位置照 models/src/buildings/build_yj_training.py，z 正負相反；那邊搬東西這裡要跟著改
+    RECT = [12.8, 9.8]; pillars = [[6.8, -7.6, 2.4], ...[0.1, -1.2, -2.5, -3.8, -5.1].map(z => [6.8, z, 1.25]), [-4.2, -0.2, 1], [4.2, -0.2, 1], [10.2, -5.4, 1.3],   // 瞭望台、樓梯、兩根木樁、草靶
+      [-10.2, -7.65, 1.85], [-8, -7.65, 1.85], [-5.8, -7.65, 1.85], [-1.2, -8, 2], [-12.2, -4, 0.95], [-12, -1.6, 0.95], [4.4, 8.6, 0.95], [8.5, 8.4, 0.9], [10.3, 8.4, 0.9]];   // 武器架、戰鼓、三個木桶、水槽
     loadProp('yj_training').then(m => scene.add(m));
   } else {
     for (let k = 0; k < 30; k++) { const a = k / 30 * Math.PI * 2, m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8 + (k * 7 % 5) * 0.25), rock); m.position.set(Math.cos(a) * (floorR + 2), 0.3, Math.sin(a) * (floorR + 2)); m.rotation.set(k, k * 2, 0); scene.add(m); }
@@ -604,7 +610,7 @@ const stick2 = { x: 0, y: 0 };
 let camYaw = 0, dragId = null, dragX = 0;
 view.addEventListener('pointerdown', e => { dragId = e.pointerId; dragX = e.clientX; view.setPointerCapture?.(e.pointerId); });
 view.addEventListener('pointermove', e => { if (e.pointerId !== dragId) return; camYaw -= (e.clientX - dragX) * 0.008; dragX = e.clientX; });
-for (const ev of ['pointerup', 'pointercancel']) view.addEventListener(ev, e => { if (e.pointerId === dragId) dragId = null; });
+onLost(view, id => { if (id === undefined || id === dragId) dragId = null; });
 function walk(dt) {
   const moving = Math.hypot(stick2.x, stick2.y) > 0.15 && S.dash <= 0, p = me.position;
   const c = Math.cos(camYaw), sn = Math.sin(camYaw), mx = stick2.x * c + stick2.y * sn, mz = -stick2.x * sn + stick2.y * c;   // 搖桿照鏡頭的方向轉
@@ -613,8 +619,8 @@ function walk(dt) {
   S.para = Math.max(0, (S.para ?? 0) - dt); const slowed = S.para > 0 ? 0.25 : 1;   // 麻痺（風鈴妖）：走得很慢
   if (moving) { p.x += mx * SPEED * slowed * dt; p.z += mz * SPEED * slowed * dt; me.rotation.y = Math.atan2(mx, mz); }
   if (S.dash > 0) { S.dash -= dt; p.x += Math.sin(me.rotation.y) * 14 * dt; p.z += Math.cos(me.rotation.y) * 14 * dt; }   // 翻滾往前衝一小段
-  keepIn(p, 0.6);   // 不出場地、不穿過柱子和赤鬥
-  for (const [x, z, R] of [...pillars, ...MOB ? foes.filter(f => !f.dead).map(f => [f.g.position.x, f.g.position.z, f.F.r]) : [[boss.position.x, boss.position.z, BOSS.r]]]) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), m = R + 0.9; if (d < m && d > 0) { p.x = x + dx / d * m; p.z = z + dz / d * m; } }
+  keepIn(p, 0.6);   // 不出場地、不穿過柱子和赤鬥。跳在半空中的怪不擋路（2026-12-19：以前翻滾會被牠推回落點，躲不掉）
+  for (const [x, z, R] of [...pillars, ...MOB ? foes.filter(f => !f.dead && f.st !== 'hop').map(f => [f.g.position.x, f.g.position.z, f.F.r]) : [[boss.position.x, boss.position.z, BOSS.r]]]) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), m = R + 0.9; if (d < m && d > 0) { p.x = x + dx / d * m; p.z = z + dz / d * m; } }
   keepIn(p, 0.6);   // 被赤鬥、柱子推開之後再夾一次（被赤鬥擠進看台）
   if (S.pose > -1.2 && (S.pose -= dt) <= 0 && moving) { S.pose = -9; H?.userData.play(null); }   // 2026-12-15：法杖普攻、蓄力星爆邊走邊打：出手 0.3 秒後接回跑步（以前整段播完，腳不動、人在滑）；動作播完（約 1.5 秒）就不管
   H?.userData.update(dt, moving); B?.userData.update(S.slow > 0 ? dt * 0.3 : dt);
@@ -722,12 +728,9 @@ $('items').addEventListener('pointerdown', e => {
   it.n--; S.cd.item = 1; it.use(); toast(it.name);
 });
 // 搖桿：只動把手（示意）
-let sid = null; const stick = $('stick'), knob = $('knob'), SHAKE = shakeOn(); applyStick(stick);
-stick.addEventListener('pointerdown', e => { sid = e.pointerId; stick.setPointerCapture(sid); moveKnob(e); });
-stick.addEventListener('pointermove', e => e.pointerId === sid && moveKnob(e));
-const endStick = e => { if (e.pointerId === sid) { sid = null; knob.style.transform = ''; stick2.x = stick2.y = 0; } };
-stick.addEventListener('pointerup', endStick); stick.addEventListener('pointercancel', endStick);
-function moveKnob(e) { const r = stick.getBoundingClientRect(); let x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2; const L = Math.hypot(x, y), M = 40; if (L > M) { x *= M / L; y *= M / L; } knob.style.transform = `translate(${x}px,${y}px)`; stick2.x = x / M; stick2.y = y / M; }
+const stick = $('stick'), knob = $('knob'), SHAKE = shakeOn(); applyStick(stick);
+bindStick(stick, knob, 40, (x, y) => { stick2.x = x; stick2.y = y; });   // 跟島上共用（graybox/touch.js）
+fastTap();
 
 // ---------- 描星：畫符號 ----------
 const ink = $('ink'), g = ink.getContext('2d'); let pts = [], drawing = false;
@@ -1153,7 +1156,7 @@ function hitFoe(n, big) {   // 打中的是現在瞄準的那隻（最近的）
     if (!foes.some(x => !x.dead)) setTimeout(winMobs, 800);
   } else if (!FOE.mid && f.st === 'chase') { f.st = 'hurt'; f.stT = 0.3; act(f, 'hurt'); }   // 小型怪被打到會縮一下（蓄力中不會被打斷，還是要閃）
 }
-const HOP = 0.75;
+const HOP = 0.75, HOP_WARN = 0.6;   // 跳起來飛幾秒、落地前幾秒定下落點並畫出紅圈
 function farStart(f, face) {   // 小型怪的遠招開始：記號先出來，翻滾閃開（第一次出招跳一行說明）
   const F = FOE.far; f.farCd = F.cd + Math.random() * 2; f.g.rotation.y = face; act(f, F.anim ?? 'attack');
   const mark = geo => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff8a7a, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false })); f.g.add(m); return m; };
@@ -1185,8 +1188,8 @@ function mobTick(dt) {
     else if (f.st === 'chase' && f.style === 'guard' && dist < FOE.reach + 2 && f.guardCd <= 0) { f.st = 'guard'; f.stT = 1.6; act(f, 'idle'); shieldOn(f, true); }
     else if (f.st === 'hopwind') {
       if (f.stT <= 0) { f.st = 'hop'; f.stT = HOP; f.from = b.clone(); f.to = V(p.x, 0, p.z); f.mark = null; }
-    } else if (f.st === 'hop') {   // 2026-12-13：空中一直追著主角（算進走路的方向），落地前 0.3 秒才定下落點、地上出現圈：用走的躲不掉，要翻滾
-      if (!f.mark) { f.to.set(p.x + S.vx * Math.max(0, f.stT), 0, p.z + S.vz * Math.max(0, f.stT)); keepIn(f.to, 1); if (f.stT <= 0.3) f.mark = landMark(f.to); }
+    } else if (f.st === 'hop') {   // 落點算進主角走路的方向；圈一出現落點就不再動。2026-12-19：0.3 秒前才出現來不及閃 → 0.6 秒前
+      if (!f.mark) { f.to.set(p.x + S.vx * Math.max(0, f.stT), 0, p.z + S.vz * Math.max(0, f.stT)); keepIn(f.to, 1); if (f.stT <= HOP_WARN) f.mark = landMark(f.to); }
       const k = 1 - Math.max(0, f.stT) / HOP; b.lerpVectors(f.from, f.to, k); b.y = Math.sin(k * Math.PI) * 3.2;
       if (f.stT <= 0) {
         b.y = 0; scene.remove(f.mark); burst(b.clone().add(V(0, 0.3, 0)), 0xffc070, 10, 1.4, 5); S.shake = 0.2;

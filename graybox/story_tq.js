@@ -629,7 +629,7 @@ export const tianheng = {
       await S.black(true);
       await S.g.go(null);
       S.g.sky.set(S.g.clockSky());
-      await S.g.wakeIn('宿屋'); S.g.busy(true);
+      await S.g.wakeIn('宿屋', !S.skipping); S.g.busy(true);
       { const st = S.g.stats; st.hp = st.maxHp; st.mp = st.maxMp; S.g.saveStats(); }
       await S.black(false);
       await S.line('', '（隔天早上。窗簾在飄。）');

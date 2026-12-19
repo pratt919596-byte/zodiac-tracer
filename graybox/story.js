@@ -29,7 +29,7 @@ export function withStory(I, key, script) {
     const goalEl = el('goal', 'position:fixed;left:10px;top:calc(78px + env(safe-area-inset-top));max-width:calc(100vw - 160px);padding:4px 14px;border-radius:999px;background:#0008;color:#ffe066;font:700 15px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;display:none');
     const skipBtn = Object.assign(document.createElement('button'), { textContent: '跳過' });   // 畫面正上方置中、小小的（2026-12-13）
     skipBtn.style.cssText = 'position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);display:none;font:700 12px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;padding:3px 14px;border-radius:999px;border:1.5px solid #fffa;background:#0006;color:#fff;z-index:30';
-    skipBtn.onclick = () => { skipping = true; next?.(); };
+    skipBtn.onclick = () => { skipping = true; next?.(); say?.(); };
     const actBtn = Object.assign(document.createElement('button'), { id: 'act' });
     actBtn.style.cssText = 'position:fixed;left:50%;bottom:calc(196px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;font:700 13px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;padding:4px 12px;border-radius:999px;border:1.5px solid #fff;background:#ff8a3c;color:#fff;box-shadow:0 1px 4px #0006';
     const reset = Object.assign(document.createElement('button'), { textContent: '劇情重來' });
@@ -38,9 +38,10 @@ export function withStory(I, key, script) {
     document.body.append(skipBtn, actBtn);
 
     // 對話框：點一下（或空白鍵）往下；跳過時直接過
-    let next = null;
-    g.dlg.addEventListener('click', () => { if (running && !g.talking && !skipTyping()) next?.(); });
-    addEventListener('keydown', e => { if (running && (e.code === 'Space' || e.code === 'Enter')) next?.(); });
+    let next = null, say = null;   // say：對話框正在等玩家點。跟 next（S.wait 等的）分開放，不然旁邊有動作在計時，對話就再也點不掉（2026-12-19）
+    const tap = () => (say ?? next)?.();
+    g.dlg.addEventListener('click', () => { if (running && !g.talking && !skipTyping()) tap(); });
+    addEventListener('keydown', e => { if (running && (e.code === 'Space' || e.code === 'Enter')) tap(); });
     const wait = ms => skipping ? Promise.resolve() : new Promise(res => { const t = setTimeout(res, ms); next = () => { clearTimeout(t); res(); }; });
     const face = kind => kind ? `<img src="../models/portraits/${script.portrait?.(S, kind) ?? kind}.png?v=3" alt="" onerror="this.remove()">` : '';   // script.portrait：同一個角色依劇情換頭像（附身的赤鬥）
 
@@ -85,8 +86,8 @@ export function withStory(I, key, script) {
         }
         g.dlg.innerHTML = `${face(kind)}<div>${name ? `<b>${name}</b>` : ''}${phrases(fill(text))}<small>點一下繼續 ▶</small></div>`;
         g.dlg.style.display = 'flex'; typeIn(g.dlg.querySelector('div'), textCps());
-        return new Promise(res => { next = () => {
-          next = null; g.dlg.style.display = 'none';
+        return new Promise(res => { say = () => {
+          say = null; g.dlg.style.display = 'none';
           if (who && script.talkers?.includes(kind || name)) who.userData.play('idle');
           res();
         }; });
@@ -171,7 +172,7 @@ export function withStory(I, key, script) {
         running = true; skipping = false; g.busy(true); actBtn.style.display = 'none';
         skipBtn.style.display = noSkip ? 'none' : 'block';
         try { await fn(); } finally {
-          running = false; skipping = false; next = null; skipBtn.style.display = 'none';
+          running = false; skipping = false; next = say = null; skipBtn.style.display = 'none';
           I.cine = null; S.autoCam = null; g.fade.classList.remove('on'); g.dlg.style.display = 'none'; g.busy(false);
           if (tense) bgm.back();
         }

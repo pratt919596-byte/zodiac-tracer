@@ -1,6 +1,6 @@
 // 設定頁（docs/介面/設定.html）存在 localStorage star:settings 的東西：每次用的時候現讀，改了設定不用重新載入
 // 版本號：開發時是 dev；python deploy.py 部署時換成「月日-時分」。畫面角落和回報內容（設定.html）都用這個
-export const VERSION = '1219-2109';
+export const VERSION = '1219-2245';
 // 測試用的網址參數（?reset 清存檔、?flags= 跳關、?all 傳送石全開）只有在自己電腦上才有效；線上版一律不理（2026-12-15：連結被亂傳時，點到的人存檔會不見）
 export const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 // 線上版剛更新的 10 分鐘內，手機會拿到新舊混在一起的檔案（GitHub Pages 每個檔案都暫存 10 分鐘），按鈕沒反應、模型怪怪的（2026-12-15）。

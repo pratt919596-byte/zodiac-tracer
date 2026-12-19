@@ -13,7 +13,8 @@ import * as save from './save.js';
 import { pickSlot } from './slots.js';
 import { phrases, typeIn, skipTyping } from './text.js';
 import { textCps, applyStick, VERSION } from './settings.js';
-import { sfx } from './sfx.js';   // 島上開一套聲音，戰鬥頁、背包頁（iframe）借用（見 sfx.js）
+import { onLost, bindStick, fastTap } from './touch.js';
+import { sfx, prepare } from './sfx.js';   // 島上開一套聲音，戰鬥頁、背包頁（iframe）借用（見 sfx.js）
 import * as bgm from './bgm.js';   // 背景音樂（2026-12-18）
 import { playVideo } from './story.js';
 
@@ -99,6 +100,13 @@ export function startGraybox(I) {
   // 換島（傳送、上一頁）時把這一頁的 3D 記憶體還給手機：Safari 會把離開的頁面整頁留著，連跳幾座島就可能被系統關掉
   addEventListener('pagehide', () => { renderer.dispose(); renderer.forceContextLoss(); });
   addEventListener('pageshow', e => { if (e.persisted) reload(); });
+  // 手機記憶體不夠時會把 3D 畫面收走，畫面停住、看起來像按什麼都沒反應（2026-12-19）：等 3 秒沒自己恢復，就帶著目前的位置重新整理。1 分鐘內只做一次
+  let lost3d = false;
+  const revive = () => { if (document.hidden || Date.now() - +(sessionStorage.getItem('star:revive') ?? 0) < 60000) return; sessionStorage.setItem('star:revive', Date.now()); reload(); };
+  const check3d = () => setTimeout(() => { if (lost3d && !sheet.classList.contains('on')) revive(); }, 3000);   // 背包、戰鬥開著的時候不動，關掉再看（closeSheet）
+  renderer.domElement.addEventListener('webglcontextlost', () => { lost3d = true; check3d(); });
+  renderer.domElement.addEventListener('webglcontextrestored', () => { lost3d = false; });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && lost3d) check3d(); });
   // 試玩用：程式出錯直接顯示在畫面上方（手機上看不到主控台），點一下關掉
   const oops = msg => { const d = Object.assign(document.createElement('div'), { textContent: '出錯了：' + msg }); d.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:99;padding:8px 12px;border-radius:8px;background:#b00020e6;color:#fff;font:14px Chocolate Classical Sans,system-ui;white-space:pre-wrap'; d.onclick = () => d.remove(); document.body.append(d); };
   addEventListener('error', e => { if (e.filename) oops(`${e.message}\n${e.filename.split('/').pop()}:${e.lineno}`); });   // 沒有檔名的「Script error.」是別人的腳本（iPhone 按分享鈕時 Safari 自己跑的、瀏覽器外掛），不是遊戲的錯，不顯示（2026-12-14）
@@ -561,22 +569,12 @@ export function startGraybox(I) {
   const input = { x: 0, y: 0 }, keys = {};
   addEventListener('keydown', e => { keys[e.code] = true; });
   addEventListener('keyup', e => { keys[e.code] = false; });
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; });   // 切到別的視窗時放開的鍵收不到
+  fastTap('button,#dlg');
   const $ = id => document.getElementById(id);
   const stick = $('stick'), knob = $('knob');
   applyStick(stick);   // 設定頁的搖桿大小、高度
-  let stickId = null;
-  function moveStick(e) {
-    const r = stick.getBoundingClientRect();
-    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-    const len = Math.hypot(dx, dy), max = 45;
-    if (len > max) { dx *= max / len; dy *= max / len; }
-    knob.style.transform = `translate(${dx}px,${dy}px)`;
-    input.x = dx / max; input.y = -dy / max;
-  }
-  stick.addEventListener('pointerdown', e => { stickId = e.pointerId; stick.setPointerCapture(stickId); moveStick(e); });
-  stick.addEventListener('pointermove', e => { if (e.pointerId === stickId) moveStick(e); });
-  const releaseStick = e => { if (e.pointerId !== stickId) return; stickId = null; input.x = input.y = 0; knob.style.transform = ''; };
-  stick.addEventListener('pointerup', releaseStick); stick.addEventListener('pointercancel', releaseStick);
+  const releaseStick = bindStick(stick, knob, 45, (x, y) => { input.x = x; input.y = -y; });   // 2026-12-19：改用 touch.js，手指放開沒收到也會自己回到中間
   let yaw = 0, pitch = 0.45, camId = null, lastX = 0, lastY = 0;
   const cv = renderer.domElement;
   cv.addEventListener('pointerdown', e => { if (camId !== null) return; camId = e.pointerId; lastX = e.clientX; lastY = e.clientY; cv.setPointerCapture(camId); });
@@ -586,8 +584,7 @@ export function startGraybox(I) {
     pitch = THREE.MathUtils.clamp(pitch + (e.clientY - lastY) * 0.004, 0.05, 1.3);
     lastX = e.clientX; lastY = e.clientY;
   });
-  const releaseCam = e => { if (e.pointerId === camId) camId = null; };
-  cv.addEventListener('pointerup', releaseCam); cv.addEventListener('pointercancel', releaseCam);
+  onLost(cv, id => { if (id === undefined || id === camId) camId = null; });
 
   // ---------- 計時與紀錄 ----------
   let total = 0, dist = 0, last = null, fps = 60;
@@ -852,7 +849,7 @@ export function startGraybox(I) {
       await Promise.allSettled(pending);
       if (pending.length === n) break;
     }
-    gating = false; setBar(100);
+    gating = false; setBar(100); prepare();
     setTimeout(() => { bar.classList.remove('on'); setBar(0); bar.style.zIndex = bar.style.bottom = ''; }, 400);
     if (help && save.freshStart) help.remove();   // 剛選完「新的冒險」：直接開場
     else if (title) title();
@@ -883,11 +880,11 @@ export function startGraybox(I) {
   }
   function closeSheet(v) {
     if (fighting) { fighting = false; bgm.back(); }
-    if (upT) levelUp();   // 勝利的旋律還沒放完就按了「繼續」：升級聲現在放
+    if (upT) levelUp();
     if (shown === frameEl) sfx('ui_close'); sheet.classList.remove('on'); frameEl.src = 'about:blank'; clock.getDelta(); renderer.setAnimationLoop(() => frame(Math.min(clock.getDelta(), 0.05)));
     if (shown !== frameEl) { shown.remove(); shown = frameEl; frameEl.hidden = false; setTimeout(prewarm, 2000); }   // 用過的戰鬥頁丟掉，再備一頁
     Object.assign(stats, save.hero()); if (Object.keys(stats.look).length) { look = stats.look; wear(); }   // 背包、商店頁改過的存檔讀回來
-    const d = sheetDone; sheetDone = null; d?.(v); applyStick(stick);
+    const d = sheetDone; sheetDone = null; d?.(v); applyStick(stick); if (lost3d) check3d();
     try { if ((JSON.parse(localStorage.getItem('star:settings'))?.gfx ?? 'high') !== GFX) reload(); } catch {}   // 設定頁換了 3D 效果
   }
   let backToBag = false;   // 從背包的「設定」分頁開的設定頁：左上「‹ 返回」回到背包，不是回地圖（2026-12-14）
@@ -913,11 +910,12 @@ export function startGraybox(I) {
     }
     if (e.data?.open === 'book') return openBook();   // 背包的「📖 手冊」分頁、手冊的「🎒 背包」：在同一層換頁
     if (e.data?.warm === 'ready') { if (warm && e.source === warm.contentWindow) warm.dataset.ready = 1; return; }   // 戰鬥頁備好了
+    if (e.data?.lost3d) return revive();   // 戰鬥頁的 3D 被手機收走：回到開打前
     if (e.data?.open === 'bag') return openBag();
     if (e.data?.open === 'settings') { backToBag = true; return openSheet('../docs/介面/設定.html'); }   // 背包的「設定」分頁
     if (e.data?.warp === 'waystone') { closeSheet(); return toWaystone(); }   // 背包用了歸星石
     if (e.data?.unseal) { unsealVideo().then(() => e.source.postMessage({ unsealed: 1 }, location.origin)); return; }   // 魔王最後一擊：播完才讓戰鬥頁跳勝利（2026-12-19）
-    if (e.data?.jingle) { bgm.jingle(e.data.jingle); if (e.data.up) upT = setTimeout(levelUp, 4800); return; }   // 跳出結束的對話框：放勝利（約 4.8 秒）或戰敗，有升級就接著放升級聲，兩個不疊在一起
+    if (e.data?.jingle) { bgm.jingle(e.data.jingle); if (e.data.up) upT = setTimeout(levelUp, 400); return; }   // 跳出結束的對話框：放勝利或戰敗；有升級就疊著放升級聲（2026-12-19 使用者：等勝利放完才響，人都回到地圖了）。晚 0.4 秒，兩個開頭才都聽得到
     if (e.data?.battle || e.data?.close) closeSheet(e.data.battle === 'win');   // close：介面頁自己說要關（星圖手冊的動畫演完）
   });   // close：介面頁自己說要關（星圖手冊的動畫演完）
   if (I.formal) {   // 正式版的島：拿掉試玩用的東西（計時、紀錄、回傳送石、清除紀錄、介面選單），右下只有背包
@@ -980,11 +978,16 @@ export function startGraybox(I) {
   let linkLock = false;   // 剛換樓層：先離開樓梯口的範圍，才會再觸發（不然一到就被彈回去）
   const climb = l => swapRoom(l.room, () => [...l.spawn, l.face ?? 0]).then(r => { if (r) { yaw = (l.face ?? 0) * Math.PI / 180 + Math.PI; linkLock = true; } });   // 鏡頭轉到主角背後
   const wakeUp = (dark = 900, slow = 0) => room?.data.up && swapRoom(room.data.up.room, r => [...r.data.spots.wake.at, r.data.spots.wake.face], dark, slow);   // 轉黑 → 在二樓客房的床邊（json 的 wake 站位）醒來
-  async function wakeIn(name) {   // 從外面直接到某間宿屋的二樓醒來（讀正式記錄、劇情的隔天早上）
+  async function night(wake) {   // 睡一晚（2026-12-19）：先收掉原本的音樂，黑畫面裡只放 jingle_inn（5 秒），放完才醒來（wake），接回原本的音樂
+    const quiet = bgm.jingle('jingle_inn'), r = await wake();
+    quiet(); bgm.back();
+    return r;
+  }
+  async function wakeIn(name, slept) {   // 從外面直接到某間宿屋的二樓醒來（讀正式記錄、劇情的隔天早上）；slept：剛睡了一晚，放睡覺的音樂
     const r = rooms.find(r => r.name === name);
     if (!r) return;
-    if (room !== r) await go(r);
-    await wakeUp(0);
+    const t0 = performance.now(), wake = async () => { if (room !== r) await go(r); return wakeUp(slept ? Math.max(0, 4700 - (performance.now() - t0)) : 0); };
+    await (slept ? night(wake) : wake());
   }
   async function record(at = room?.name ?? '宿屋') {   // 記錄點：選一格存（slots.js）；回傳有沒有存。at：讀檔時在哪間醒來
     if (!I.formal) return false;
@@ -997,7 +1000,7 @@ export function startGraybox(I) {
     return true;
   }
   async function stay(rec = true) {   // 住宿：轉黑 → 在二樓客房醒來，HP／MP 回滿；rec：醒來再選一格記錄
-    if (!await wakeUp(600, 2200)) return;   // 2026-12-15：睡著的感覺＝2.2 秒慢慢變黑、黑著 0.6 秒，然後一睜眼就在二樓
+    if (!room?.data.up || !await night(() => wakeUp(2750, 2200))) return;   // 2.2 秒慢慢變黑，睡覺的音樂放完，一睜眼就在二樓
     stats.hp = stats.maxHp; stats.mp = stats.maxMp; save.saveHero(stats);
     say('睡了一晚，體力和魔力都恢復了');
     if (rec) await record();
@@ -1312,7 +1315,7 @@ export function startGraybox(I) {
   }
   camera.position.set(home.x, 20, home.z + 20);
   // 測試用：主控台可以用 graybox.frame(dt, false) 一格一格模擬走路（false＝不繪圖，免得 WebGL 被瀏覽器封鎖）
-  window.graybox = { frame, input, player, obstacles, clearView, walkable, gates, decks, solids, ok, step, deckAt, actors, stats, stay, get room() { return room; }, toMap: p => [mx(p.x), my(p.z)], G, log, I, sample, scene, camera, renderer, rooms, go, openTalk };
+  window.graybox = { frame, input, player, obstacles, clearView, walkable, gates, decks, solids, ok, step, deckAt, actors, stats, stay, wakeIn, get room() { return room; }, toMap: p => [mx(p.x), my(p.z)], G, log, I, sample, scene, camera, renderer, rooms, go, openTalk };
   if (params.has('perf')) import('./perf.js').then(m => m.perf(window.graybox));   // 手機效能測試（網址加 ?perf）
   I.story?.({ wear, clockSky, THREE, scene, camera, sun, sky, clearView, ground, ok, deckAt, player, actors, markers, rooms, gates, seen, wx, wz, mx, my, G, CHAR, loadHero: loadHero0, say, addLog, fade, dlg, faceOf, go, stay, openGates,
     busy: v => { busy = v; }, battle, openSheet, stats, saveStats: () => save.saveHero(stats), wakeIn, record, unsealVideo, get room() { return room; }, get hero() { return hero; }, get talking() { return talking; } });
@@ -1329,7 +1332,7 @@ export function startGraybox(I) {
     const moving = !talking && !busy && !mapOpen && move.lengthSq() > 0.01;
     hero?.userData.update(dt, moving);
     const lock = talking || busy || !!I.cine || mapOpen;   // 演劇情、說話時搖桿收起來（2026-12-13：玩家以為還能走）
-    if (stick.hidden !== lock) { stick.hidden = lock; if (lock) releaseStick({ pointerId: stickId }); }
+    if (stick.hidden !== lock) { stick.hidden = lock; if (lock) releaseStick(); }
     for (const g of gates) if (g.open) g.lower?.(dt);
     if (room) for (const a of room.actors) wander(a, dt);
     for (const a of room ? [] : actors) {
