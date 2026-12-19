@@ -130,7 +130,7 @@ $('rep').onclick = () => {
   copyOut([$('repwhat').value.trim() || '（沒有寫說明）', '----', `版本：${VERSION}`,
     `位置：${g ? `${g.I.name}${g.room ? '（屋內）' : ''} ${g.toMap(g.player.position).map(Math.round)}` : '不在遊戲裡'}`,
     `主角：Lv${read('star:hero').lv ?? 1}`, ...flags,
-    `畫面：${innerWidth}×${innerHeight}（×${devicePixelRatio}）　3D 效果：${set.gfx ?? 'high'}`,
+    `畫面：${innerWidth}×${innerHeight}（×${devicePixelRatio}）　整頁 ${parent.innerHeight}／${parent.document.body.clientHeight}／螢幕 ${screen.height}　3D 效果：${set.gfx ?? 'high'}`,
     `裝置：${navigator.userAgent}`, `時間：${new Date().toLocaleString('zh-TW')}`].join('\n'), $('repout'), $('repmsg'), '已複製，貼到試玩群組或回饋表單');
 };
 $('redeem').onclick = async () => {

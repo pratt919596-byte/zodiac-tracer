@@ -14,7 +14,7 @@ export function trace(sym, { msg = '', guide = false } = {}) {
     <div class="r" style="position:absolute;left:0;right:0;bottom:calc(120px + env(safe-area-inset-bottom));text-align:center;color:#fff;font:700 18px Chocolate Classical Sans,system-ui;text-shadow:0 1px 4px #000"></div>`;
   const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
   box.prepend(cv); document.body.append(box);
-  const W = innerWidth, H = innerHeight, dpr = devicePixelRatio, g = cv.getContext('2d');
+  const W = innerWidth, H = document.body.clientHeight, dpr = devicePixelRatio, g = cv.getContext('2d');
   cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const res = box.querySelector('.r');
   const drawGuide = () => {   // 淡淡的虛線符號，畫在畫面中間

@@ -49,7 +49,7 @@ export function perf(G) {
       h.userData.play('walk'); scene.add(h); extra.push(h);
     }
   }
-  const setRatio = r => { renderer.setPixelRatio(r); renderer.setSize(innerWidth, innerHeight); };
+  const setRatio = r => { renderer.setPixelRatio(r); renderer.setSize(innerWidth, document.body.clientHeight); };
   const full = Math.min(devicePixelRatio, 2);
 
   btn('+10 個', () => setCount(extra.length + 10));

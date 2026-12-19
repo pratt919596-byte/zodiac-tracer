@@ -22,7 +22,7 @@ export function starMap(from, to, { arrived = false } = {}) {
   label.style.cssText = 'position:absolute;left:0;right:0;bottom:calc(16% + env(safe-area-inset-bottom));text-align:center;color:#ffe9a8;font:700 18px Chocolate Classical Sans,system-ui,"Noto Sans TC",sans-serif;letter-spacing:4px;text-shadow:0 0 10px #ffcf40';
   label.textContent = `✦ 前往${to} ✦`;
   el.append(cv, label); document.body.append(el);
-  const W = innerWidth, H = innerHeight, g = cv.getContext('2d');
+  const W = innerWidth, H = document.body.clientHeight, g = cv.getContext('2d');
   cv.width = W * devicePixelRatio; cv.height = H * devicePixelRatio; g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   const R = Math.min(W, H) * 0.36, cx = W / 2, cy = H * 0.44;
   const pos = name => { const k = Math.max(0, ring.findIndex(i => i.name === name)), a = k / ring.length * 2 * Math.PI; return [cx + R * Math.sin(a), cy - R * Math.cos(a)]; };

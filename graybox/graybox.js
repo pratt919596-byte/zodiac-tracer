@@ -95,7 +95,8 @@ export function startGraybox(I) {
   const GFX = (() => { try { return JSON.parse(localStorage.getItem('star:settings'))?.gfx ?? 'high'; } catch { return 'high'; } })();
   const renderer = new THREE.WebGLRenderer({ antialias: GFX !== 'low', stencil: true });
   renderer.setPixelRatio(GFX === 'low' ? 1 : Math.min(devicePixelRatio, 2));
-  renderer.setSize(innerWidth, innerHeight);
+  const viewH = () => document.body.clientHeight;   // 不用 innerHeight：iPhone 從主畫面打開時會短一截（graybox.css）
+  renderer.setSize(innerWidth, viewH());
   document.body.prepend(renderer.domElement);
   // 換島（傳送、上一頁）時把這一頁的 3D 記憶體還給手機：Safari 會把離開的頁面整頁留著，連跳幾座島就可能被系統關掉
   addEventListener('pagehide', () => { renderer.dispose(); renderer.forceContextLoss(); });
@@ -114,7 +115,7 @@ export function startGraybox(I) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fd3ff);
   scene.fog = new THREE.Fog(0x9fd3ff, 80, 260);
-  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 600);
+  const camera = new THREE.PerspectiveCamera(60, innerWidth / viewH(), 0.1, 600);
   const hemi = new THREE.HemisphereLight(0xffffff, 0x556644, 1.6);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff2d6, 1.4);
@@ -124,10 +125,10 @@ export function startGraybox(I) {
   const sky = makeSky(THREE, { scene, camera, sun, hemi });
   sky.set(new URLSearchParams(location.search).get('sky') || I.sky || clockSky());
   const lookV2 = location.search.includes('noshadow') || GFX === 'low' ? null : makeLook({ renderer, scene, sun, sky }, new URLSearchParams(location.search).get('look') !== 'old');   // 影子和升級的畫面（2026-12-11 起預設；?look=old 看舊版比較）（look.js）
-  addEventListener('resize', () => {
-    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-    renderer.setSize(innerWidth, innerHeight);
-  });
+  new ResizeObserver(() => {   // 看 body 的大小，不等 resize 事件：iPhone 有時候不送
+    camera.aspect = innerWidth / viewH(); camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, viewH());
+  }).observe(document.body);
   document.addEventListener('gesturestart', e => e.preventDefault());
   document.addEventListener('click', e => { if (e.target.closest?.('button')) sfx('ui_tap'); }, true);   // 點按鈕的聲音（2026-12-18）
 
