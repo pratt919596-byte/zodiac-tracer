@@ -877,6 +877,7 @@ export function startGraybox(I) {
   }
   function closeSheet(v) {
     if (fighting) { fighting = false; bgm.back(); }
+    if (upT) levelUp();   // 勝利的旋律還沒放完就按了「繼續」：升級聲現在放
     if (shown === frameEl) sfx('ui_close'); sheet.classList.remove('on'); frameEl.src = 'about:blank'; clock.getDelta(); renderer.setAnimationLoop(() => frame(Math.min(clock.getDelta(), 0.05)));
     if (shown !== frameEl) { shown.remove(); shown = frameEl; frameEl.hidden = false; setTimeout(prewarm, 2000); }   // 用過的戰鬥頁丟掉，再備一頁
     Object.assign(stats, save.hero()); if (Object.keys(stats.look).length) { look = stats.look; wear(); }   // 背包、商店頁改過的存檔讀回來
@@ -891,12 +892,13 @@ export function startGraybox(I) {
   // b：魔王的名字（'chidou'），或一般的怪 { mob: 'slime', n: 2, time: 60, bg: 'sand' }；戰鬥頁從存檔讀主角的 HP、MP、背包，打完寫回去（closeSheet 讀回來）
   let fighting = false;
   const battle = (b, elite) => {   // elite：中型怪、限時戰（story.js 的 fight 判斷），換緊張一點的戰鬥曲
-    save.saveHero(stats); fighting = true; bgm.play(typeof b === 'string' ? 'bgm_boss' : elite ? 'bgm_battle_elite' : 'bgm_battle');
+    save.saveHero(stats); fighting = true; bgm.ready('jingle_win'); bgm.play(typeof b === 'string' ? 'bgm_boss' : elite ? 'bgm_battle_elite' : 'bgm_battle');
     const q = `${typeof b === 'string' ? `boss=${b}` : new URLSearchParams(b)}&hero=${save.heroKind()}&cap=${I.lvCap ?? 99}&isle=${I.isle ?? ''}&game&play`;
     if (warm?.dataset.ready) { const f = warm; warm = null; return openSheet(q, { noClose: true, fight: f }); }   // 備好的頁
     return openSheet(`../docs/介面/戰鬥介面.html?${q}`, { noClose: true });   // 還沒備好（剛上島、剛打完）：照舊整頁開
   };
   const unsealVideo = () => playVideo(null, `../models/art/unseal_${ISLES.find(i => i.name === I.name)?.art}.mp4`);   // 這座島的解封動畫（還沒做的島：載不到就直接繼續）
+  let upT = 0; const levelUp = () => { clearTimeout(upT); upT = 0; sfx('levelup'); };
   let leaving = false;
   addEventListener('message', e => {
     if (e.origin !== location.origin) return;
@@ -909,6 +911,7 @@ export function startGraybox(I) {
     if (e.data?.open === 'settings') { backToBag = true; return openSheet('../docs/介面/設定.html'); }   // 背包的「設定」分頁
     if (e.data?.warp === 'waystone') { closeSheet(); return toWaystone(); }   // 背包用了歸星石
     if (e.data?.unseal) { unsealVideo().then(() => e.source.postMessage({ unsealed: 1 }, location.origin)); return; }   // 魔王最後一擊：播完才讓戰鬥頁跳勝利（2026-12-19）
+    if (e.data?.won) { bgm.jingle('jingle_win'); if (e.data.up) upT = setTimeout(levelUp, 4800); return; }   // 跳出勝利對話框：放勝利（約 4.8 秒），有升級就接著放升級聲，兩個不疊在一起
     if (e.data?.battle || e.data?.close) closeSheet(e.data.battle === 'win');   // close：介面頁自己說要關（星圖手冊的動畫演完）
   });   // close：介面頁自己說要關（星圖手冊的動畫演完）
   if (I.formal) {   // 正式版的島：拿掉試玩用的東西（計時、紀錄、回傳送石、清除紀錄、介面選單），右下只有背包

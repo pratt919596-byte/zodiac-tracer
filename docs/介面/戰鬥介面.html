@@ -1385,6 +1385,7 @@ const GAME = Q.has('game') && parent !== window;
 function ended() {
   const got = saveHero(S.won);
   if (!GAME) return;
+  if (S.won) parent.postMessage({ won: 1, up: got.includes('got up') }, location.origin);   // 勝利的短旋律、升級聲由遊戲放（graybox.js）
   $('again').textContent = '繼續';
   $('endP').innerHTML = S.won ? (MOB ? got : `${BOSS.star}回到了天上。${got}`) : S.ko ? (localStorage.getItem('star:slot') !== null ? '回到上一個記錄點（宿屋）。' : '回到海邊剛醒來的時候。') : '再試一次吧。';
 }

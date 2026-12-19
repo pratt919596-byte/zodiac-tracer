@@ -11,7 +11,7 @@ const INTRO = ['bgm_isle_haijie'];   // GegX 的曲子：循環段前面有 8 �
 // 剪好的循環檔（2026-12-19）：從頭播到第二個數字，跳回第一個數字繼續（秒）；接點的交叉淡入已經做在檔案裡。沒列的：整首循環
 const LOOP = { bgm_title: [21.9877, 93.4792], bgm_isle_hengjia: [23.503, 136.7092], bgm_isle_tianheng: [39.259, 160.1214], bgm_battle: [39.589, 97.02], bgm_boss: [48.3557, 100.4533], bgm_shop: [15.839, 137.5555], bgm_isle_zongwang: [26.8437, 77.8273], bgm_isle_liuti: [6.8783, 118.4634] };
 // 各檔的響度（LUFS，ffmpeg 的 ebur128 量的）：原檔從 -11 到 -30 都有，播的時候全部拉到 -18。換曲子要重量、改這裡
-const LUFS = { bgm_title: -17.1, bgm_isle_yanjiao: -26.5, bgm_isle_hengjia: -17.1, bgm_isle_tianheng: -17.2, bgm_isle_haijie: -16.8, bgm_isle_zongwang: -16.8, bgm_isle_liuti: -16.8, bgm_battle: -17.4, bgm_battle_elite: -25.2, bgm_boss: -17.5, bgm_shop: -18.5, bgm_story_tense: -25.7, jingle_unseal: -24.7 };
+const LUFS = { bgm_title: -17.1, bgm_isle_yanjiao: -26.5, bgm_isle_hengjia: -17.1, bgm_isle_tianheng: -17.2, bgm_isle_haijie: -16.8, bgm_isle_zongwang: -16.8, bgm_isle_liuti: -16.8, bgm_battle: -17.4, bgm_battle_elite: -25.2, bgm_boss: -17.5, bgm_shop: -18.5, bgm_story_tense: -25.7, jingle_unseal: -24.7, jingle_win: -18.2 };
 const level = name => 10 ** ((-18 - (LUFS[name] ?? -18)) / 20);
 const base = new URL('./bgm/', import.meta.url);
 const vol = () => Math.max(0, Math.min(1, setting('bgm', 70) / 100));
@@ -24,7 +24,7 @@ function load(name) {
   if (cache.has(name)) { const p = cache.get(name); cache.delete(name); cache.set(name, p); return p; }
   const p = fetch(new URL(name + '.mp3', base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => ctx.decodeAudioData(a));
   cache.set(name, p); p.catch(() => cache.delete(name));
-  while (cache.size > 2) cache.delete(cache.keys().next().value);
+  const big = [...cache.keys()].filter(n => n !== 'jingle_win'); if (big.length > 2) cache.delete(big[0]);   // 勝利只有 5 秒，不佔名額（不然每打完一場，島上的曲子都要重抓）
   return p;
 }
 const loadIntro = name => fetch(new URL(name + '_intro.mp3', base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => ctx.decodeAudioData(a));
@@ -82,6 +82,7 @@ function fadeOut(o, sec = FADE) {
 export function home(name) { if (homeName !== name) { homeName = name; if (!temp) applyDim(FADE); } if (!temp) start(name); }
 export function play(name) { temp = name; applyDim(FADE); start(name); }
 export function back() { temp = null; applyDim(FADE); start(homeName); }
+export const ready = name => { if (ctx && vol() > 0) load(name).catch(() => {}); };   // 先抓好，要放的時候才不會慢半拍
 export function dim(on) { if (dimmed === on) return; dimmed = on; applyDim(3); }
 // 放一次（解封的短旋律）：音樂先收掉；回傳的函式＝淡出收掉（影片播完叫），之後由 back() 接回島上的曲子
 export function jingle(name) {

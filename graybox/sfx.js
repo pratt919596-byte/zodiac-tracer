@@ -17,6 +17,7 @@ const SOUNDS = {
   rockwall_up: [[['rockwall1', 'rockwall2'], 0.8]],                          // 岩牆升起：礦石撞擊疊三層
   foe_die: [[['foe_die1', 'foe_die2'], 0.7]],                                // 怪倒下：重擊＋木頭
   battle_start: [[['battle_start'], 0.6]],                                   // 戰鬥開始：拔刀
+  levelup: [[['levelup'], 0.6]],                                             // 升級（2026-12-19 使用者選的，Pixabay）
   chest_open: [[['chest_open'], 0.6]],                                       // 開寶箱：木頭嘎吱＋開門
   get_item: [[['coins'], 0.7]],                                              // 拿到東西：錢幣
   buy: [[['coins'], 0.6]],                                                   // 買賣：錢幣（跟 get_item 同一個檔）
