@@ -4,7 +4,7 @@
 // 第三段：T17 天秤之塔（三道天秤機關）、T18 衡音、T19 戰後、T20 解封、T21 隔天早上、T22 星圖手冊。
 // 2026-12-14：塔改成三層場景（一、二層吹砝碼，三層連動的小風車），見下面 FLOORS。
 import { heroKind } from './save.js';
-import { playVideo, pack } from './story.js';
+import { pack } from './story.js';
 import { showGlint } from './story_hj.js';   // 地上會閃的亮點（支線：叔叔的衣服）
 
 const STONE = [450, 1045], PLAZA = [450, 830], GATE = [450, 762], SMITHY = [516, 809];
@@ -605,7 +605,9 @@ export const tianheng = {
         boss?.h.userData.play('idle');
       }
       // 照橫甲島的規則：走上塔頂就開打，輸了回到塔門外，機關不用重解
-      if (!await S.fight('衡音', '', 'hengyin')) { await S.g.go(null); S.toast('回到塔門外，HP、MP 回滿了'); return; }
+      const won = await S.fight('衡音', '', 'hengyin');
+      if (!won) { await S.g.go(null); S.toast('回到塔門外，HP、MP 回滿了'); return; }
+      await S.unsealed(won, 'wind', '畫出天衡座的符號，把星座描回來', 'tq.boss', 'tq.sealed');   // 解封動畫（風回到島上）→ 勝利 → 寫冒險筆記
       S.set('tq.boss');
       // T19 戰後
       const girl = R.actors.find(a => a.kind === 'hengyin');
@@ -614,18 +616,16 @@ export const tianheng = {
       await S.line('衡音', '姊姊一定會說，我又猶豫太久了。', 'hengyin');
       await S.line('衡音', '我只是……還沒決定要不要相信那個人。', 'hengyin');
       // T20 解封
-      await S.trace('wind', { msg: '畫出天衡座的符號，把星座描回來' });
       await S.black(true);
       await S.line('', '（畫完最後一筆的時候，眼前閃過一個畫面：一隻手，在星圖上畫著一個沒看過的符號。）');
       await me(S, '（……剛才那是，衡音的記憶嗎？）');
       S.g.sky.set('night');
       S.set('tq.sealed');
-      await playVideo(S, '../models/art/unseal_tianheng.mp4');   // 解封動畫：共用的前半（光升空）＋天衡座亮起來、風回到島上（美術提示詞 23.3、23.6）
       await S.black(false);
       await S.line('', '天衡座在夜空裡亮了起來。');
       await S.line('', '風回來了。遠遠的，兩座大風車一座接著一座轉了起來，島慢慢浮回原本的高度。');
       S.toast('๑ 旋風升級成完整版！');
-      // T21 隔天早上：在宿屋二樓醒來，記錄一次
+      // T21 隔天早上：在宿屋二樓醒來
       await S.black(true);
       await S.g.go(null);
       S.g.sky.set(S.g.clockSky());
@@ -633,7 +633,6 @@ export const tianheng = {
       { const st = S.g.stats; st.hp = st.maxHp; st.mp = st.maxMp; S.g.saveStats(); }
       await S.black(false);
       await S.line('', '（隔天早上。窗簾在飄。）');
-      await S.g.record();
     } },
     { id: 'T21', when: S => S.has('tq.sealed') && !S.has('tq.done') && S.dist(PLAZA) < 22, async run(S) {   // 廣場：第一次全票通過
       await S.line('', '廣場上，居民又在開會。');

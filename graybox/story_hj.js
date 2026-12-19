@@ -1,7 +1,7 @@
 // 橫甲島（第一章第 1 座島）的劇情事件，照 docs/劇情_橫甲島_事件與觸發.md（H01～H18、支線 hq1～hq3）。座標是地圖像素（docs/地圖/橫甲島.html）。
 // 月潮洞窟是室內（models/buildings/hj_moon_cave.glb／.json）：三道噴水口的水柱在這裡畫、擋路的長方形在這裡加減（json 的 jets）。
 import { heroKind } from './save.js';
-import { playVideo, pack } from './story.js';
+import { pack } from './story.js';
 
 const STONE = [450, 1050], PLAZA = [450, 865], CASTLE = [450, 332];
 const KEPO = [640, 960], STAR = [235, 580], FALL = [172, 432], REEF = [707, 240], BOTTLE = [772, 430];
@@ -444,7 +444,7 @@ export const hengjia = {
         if (!S.test || await S.ask('', '再試一次？', ['再試一次（測試用）', '先回去準備'])) return;
         await S.g.go(S.g.rooms.find(r => r.model === 'hj_castle_int'));
       }
-      if (won !== 2) await S.trace('shield', { msg: '最後一擊：畫出橫甲座的符號，把星座描回來' });   // 真的打贏的話，戰鬥畫面裡已經描過了
+      await S.unsealed(won, 'shield', '最後一擊：畫出橫甲座的符號，把星座描回來', 'hj.boss', 'hj.sealed');   // 解封動畫（潮水回到月汐鎮）→ 勝利 → 寫冒險筆記
       S.set('hj.boss');
       // H15 戰後
       const mom = S.g.room.actors.find(a => a.kind === 'shishou');
@@ -462,7 +462,6 @@ export const hengjia = {
       S.set('hj.sealed');
       if (!tide) tideUp(S, true);
       S.teleport([620, 330], CASTLE);
-      await playVideo(S, '../models/art/unseal_hengjia.mp4');   // 解封動畫：共用的前半（光升空）＋橫甲座亮起來、潮水回到月汐鎮（美術提示詞 23.3、23.5）
       await S.black(false);
       S.cam([560, 520], 60, CASTLE, 5);
       await S.line('', '橫甲座在夜空裡亮了起來。');
@@ -480,14 +479,13 @@ export const hengjia = {
       S.remove(shuo);
       await S.line('', '一陣海風吹過，朔就不見了。');
       S.cam();
-      // 隔天早上：在宿屋二樓醒來，記錄一次
+      // 隔天早上：在宿屋二樓醒來
       await S.black(true);
       S.g.sky.set(S.g.clockSky());   // 隔天早上用白天的藍天（2026-12-14：清晨那組顏色偏橘，看起來像傍晚）
       await S.g.wakeIn('宿屋'); S.g.busy(true);
       { const st = S.g.stats; st.hp = st.maxHp; st.mp = st.maxMp; S.g.saveStats(); }
       await S.black(false);
       await S.line('', '（隔天早上。窗外有孩子們的笑聲。）');
-      await S.g.record();
     } },
     { id: 'H17', when: S => S.has('hj.sealed') && !S.has('hj.done') && S.dist(PLAZA) < 24, async run(S) {   // 隔天早上：父子團圓
       S.cam([470, 900], 6, [470, 860], 1.5);

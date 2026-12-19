@@ -15,6 +15,7 @@ import { phrases, typeIn, skipTyping } from './text.js';
 import { textCps, applyStick, VERSION } from './settings.js';
 import { sfx } from './sfx.js';   // 島上開一套聲音，戰鬥頁、背包頁（iframe）借用（見 sfx.js）
 import * as bgm from './bgm.js';   // 背景音樂（2026-12-18）
+import { playVideo } from './story.js';
 
 // 開場要等的東西：每個模型都記下來，全部載完「開始走」才按得下去（不然會看到主角還是橘色膠囊）
 const pending = [], track = p => (pending.push(p), p);
@@ -606,10 +607,12 @@ export function startGraybox(I) {
     }
   }
   // 背景音樂：這座島的曲子；解封前變暗（海羯島解封前照設計不放，只有礦坑和大鐘的聲音，那些環境音還沒做）。劇情旗標一變（openGates）就重看一次
-  const ISLE_BGM = { 焰角島: 'bgm_isle_yanjiao', 橫甲島: 'bgm_isle_hengjia', 天衡島: 'bgm_isle_tianheng', 海羯島: 'bgm_isle_haijie' };
+  const ISLE_BGM = { 焰角島: 'bgm_isle_yanjiao', 橫甲島: 'bgm_isle_hengjia', 天衡島: 'bgm_isle_tianheng', 海羯島: 'bgm_isle_haijie', 鬃王島: 'bgm_isle_zongwang', 鎏蹄島: 'bgm_isle_liuti' };   // 沒列的島都用「雲之小鎮」（bgm_isle_hengjia，2026-12-19）
+  // 2026-12-19：道具店、工坊、宿屋、村長家（橫甲叫鎮長家、海羯叫工會長家）裡面放各島共用的室內曲，不變暗；海羯島解封前室內也不放
+  let room = null;
   function isleMusic() {
-    const lit = !!ISLES.find(i => i.name === I.name)?.sealed?.();
-    bgm.dim(!lit); bgm.home(I.name === '海羯島' && !lit ? null : ISLE_BGM[I.name] ?? null);
+    const lit = !!ISLES.find(i => i.name === I.name)?.sealed?.(), inside = /道具店|工坊|宿屋|[村鎮]長家|工會長家/.test(room?.name);
+    bgm.dim(!lit); bgm.home(I.name === '海羯島' && !lit ? null : inside ? 'bgm_shop' : ISLE_BGM[I.name] ?? 'bgm_isle_hengjia');
   }
   isleMusic();
   function openGates() {   // opensAt 可以是一個標記，或「全部都走過」的一串標記；字串是劇情旗標（I.flags，見 story.js）
@@ -665,7 +668,7 @@ export function startGraybox(I) {
   // doors：同一間的其他門口（天衡島議事堂左右兩扇門，2026-12-14）；走到哪一扇都進得去
   const rooms = (I.rooms ?? []).map(r => ({ ...r, p: new THREE.Vector3(wx(r.door[0]), 0, wz(r.door[1])), ps: (r.doors ?? []).map(([x, y]) => new THREE.Vector3(wx(x), 0, wz(y))) }));
   // 門口不畫黃圈（2026-12-09 你說怪）：走到門口（r＝範圍半徑，見 doors()；2026-12-13 從 3.2 公尺縮小，以前離門好幾步就進去了）
-  let room = null, busy = false, snap = false, outView = null;
+  let busy = false, snap = false, outView = null;
   const ui = id => { const e = document.createElement('div'); e.id = id; document.body.append(e); return e; };
   const fade = ui('fade');
   async function buildRoom(r) {
@@ -737,7 +740,7 @@ export function startGraybox(I) {
   }
   function leaveRoom() {
     scene.add(player);
-    room = null; [yaw, pitch] = outView; snap = true;
+    room = null; [yaw, pitch] = outView; snap = true; isleMusic();
   }
   async function waitRoom(r) {   // 室內還沒載好：轉黑之後出現進度條；載不到就回到原地、說一聲（之前會一直黑屏）
     r.built ??= buildRoom(r);
@@ -753,7 +756,7 @@ export function startGraybox(I) {
     await new Promise(res => setTimeout(res, 250));
     if (r && !await waitRoom(r)) { fade.classList.remove('on'); busy = false; return; }
     if (r) {
-      room = await r.built;
+      room = await r.built; isleMusic();
       outView = [yaw, pitch]; yaw = 0; pitch = room.data.gate ? 0.45 : 0.75;   // 從門口那邊往裡面看（天秤之塔：鏡頭壓低一點往上看，看得到整座大天秤，2026-12-14）
       room.scene.add(player);
       // inDoors（2026-12-14）：室內有兩扇門（x 位置，公尺）的，從外面哪一邊走進來就站在哪一扇前面
@@ -893,6 +896,7 @@ export function startGraybox(I) {
     if (warm?.dataset.ready) { const f = warm; warm = null; return openSheet(q, { noClose: true, fight: f }); }   // 備好的頁
     return openSheet(`../docs/介面/戰鬥介面.html?${q}`, { noClose: true });   // 還沒備好（剛上島、剛打完）：照舊整頁開
   };
+  const unsealVideo = () => playVideo(null, `../models/art/unseal_${ISLES.find(i => i.name === I.name)?.art}.mp4`);   // 這座島的解封動畫（還沒做的島：載不到就直接繼續）
   let leaving = false;
   addEventListener('message', e => {
     if (e.origin !== location.origin) return;
@@ -904,6 +908,7 @@ export function startGraybox(I) {
     if (e.data?.open === 'bag') return openBag();
     if (e.data?.open === 'settings') { backToBag = true; return openSheet('../docs/介面/設定.html'); }   // 背包的「設定」分頁
     if (e.data?.warp === 'waystone') { closeSheet(); return toWaystone(); }   // 背包用了歸星石
+    if (e.data?.unseal) { unsealVideo().then(() => e.source.postMessage({ unsealed: 1 }, location.origin)); return; }   // 魔王最後一擊：播完才讓戰鬥頁跳勝利（2026-12-19）
     if (e.data?.battle || e.data?.close) closeSheet(e.data.battle === 'win');   // close：介面頁自己說要關（星圖手冊的動畫演完）
   });   // close：介面頁自己說要關（星圖手冊的動畫演完）
   if (I.formal) {   // 正式版的島：拿掉試玩用的東西（計時、紀錄、回傳送石、清除紀錄、介面選單），右下只有背包
@@ -954,7 +959,7 @@ export function startGraybox(I) {
     const next = await waitRoom(to);
     if (next) {
       const [x, z, face] = place(next);
-      room = next; room.scene.add(player);
+      room = next; room.scene.add(player); isleMusic();
       player.position.set(x, deckAt(x, z, 0, room.decks) ?? 0, z);
       player.rotation.y = face * Math.PI / 180;
     }
@@ -972,13 +977,13 @@ export function startGraybox(I) {
     if (room !== r) await go(r);
     await wakeUp(0);
   }
-  async function record() {   // 記錄點：選一格存（slots.js）；回傳有沒有存
+  async function record(at = room?.name ?? '宿屋') {   // 記錄點：選一格存（slots.js）；回傳有沒有存。at：讀檔時在哪間醒來
     if (!I.formal) return false;
     const was = busy; busy = true;
     const i = await pickSlot('save');
     busy = was;
     if (i < 0) return false;
-    save.writeSave(I.name, { room: room?.name ?? '宿屋' }, i);
+    save.writeSave(I.name, { room: at }, i);
     say(`寫進冒險筆記第 ${i + 1} 頁了`);
     return true;
   }
@@ -1299,7 +1304,7 @@ export function startGraybox(I) {
   window.graybox = { frame, input, player, obstacles, clearView, walkable, gates, decks, solids, ok, step, deckAt, actors, stats, stay, get room() { return room; }, toMap: p => [mx(p.x), my(p.z)], G, log, I, sample, scene, camera, renderer, rooms, go, openTalk };
   if (params.has('perf')) import('./perf.js').then(m => m.perf(window.graybox));   // 手機效能測試（網址加 ?perf）
   I.story?.({ wear, clockSky, THREE, scene, camera, sun, sky, clearView, ground, ok, deckAt, player, actors, markers, rooms, gates, seen, wx, wz, mx, my, G, CHAR, loadHero: loadHero0, say, addLog, fade, dlg, faceOf, go, stay, openGates,
-    busy: v => { busy = v; }, battle, openSheet, stats, saveStats: () => save.saveHero(stats), wakeIn, record, get room() { return room; }, get hero() { return hero; }, get talking() { return talking; } });
+    busy: v => { busy = v; }, battle, openSheet, stats, saveStats: () => save.saveHero(stats), wakeIn, record, unsealVideo, get room() { return room; }, get hero() { return hero; }, get talking() { return talking; } });
   if (new URLSearchParams(location.search).has('verify')) { import('./verify.js'); import('./rough.js'); } // 開發用：尋路檢查、海岸線產生器
   renderer.setAnimationLoop(() => frame(Math.min(clock.getDelta(), 0.05)));
   function frame(dt, draw = true) {

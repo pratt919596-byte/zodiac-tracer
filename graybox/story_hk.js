@@ -4,7 +4,7 @@
 // 2026-12-15 第三段：兩間店、提神飲料、三條支線（kq1 寄信、kq2 安眠草、kq3 礦坑深處）、鐘停後居民躺著睡。
 // 解封動畫 2026-12-15 接上了（unseal_haijie.mp4）；礦坑城專門的怪、岩伯和磐督的劇情動作 2026-12-17 接上了。
 import { heroKind } from './save.js';
-import { playVideo, pack } from './story.js';
+import { pack } from './story.js';
 import { shakeOn } from './settings.js';
 
 const STONE = [450, 1035], PLAZA = [450, 815], BOARD = [470, 797], QUARRY = [700, 855], LIZARD = [313, 712], TOWER = [450, 548], CART = [450, 440], LOOKOUT = [270, 235], PIER = [450, 1066];
@@ -452,7 +452,9 @@ export const haijie = {
         await S.line('', '（岩石一層一層爬上他的身體。懷錶嵌進胸口，變成一面大鐘面。）');
       }
       bossIntro = false;
-      if (!await S.fight('磐督', 'pandu_boss', 'pandu')) return mineOut(S);   // 2026-12-15 接上戰鬥畫面（戰鬥介面.html 的 panduTick）
+      const won = await S.fight('磐督', 'pandu_boss', 'pandu');   // 2026-12-15 接上戰鬥畫面（戰鬥介面.html 的 panduTick）
+      if (!won) return mineOut(S);
+      await S.unsealed(won, 'wall', '畫出海羯座的符號，把星座描回來', 'hk.boss', 'hk.sealed', 'hk.night');   // 解封動畫（鐘停了全島睡著）→ 勝利 → 寫冒險筆記
       S.set('hk.boss');
       if (boss && !S.skipping) { bossDown = true; play(boss.h, 'down'); await S.wait(1600); await S.black(true); bossDown = false; }   // 2026-12-17：先倒下，再暗轉變回原本的樣子
       if (boss) boss.h.visible = false; if (man) { man.h.visible = true; play(man.h, 'idle'); }
@@ -476,11 +478,9 @@ export const haijie = {
       await S.line('磐督', '那天晚上，站在星圖中央的那個人……在哭。', 'pandu');
       await S.line('磐督', '有人答應過我們：星圖重排之後，什麼都來得及。', 'pandu');
       // K17 解封
-      await S.trace('wall', { msg: '畫出海羯座的符號，把星座描回來' });
       await S.black(true);
       S.g.sky.set('night');
       S.set('hk.sealed', 'hk.night');
-      await playVideo(S, '../models/art/unseal_haijie.mp4');   // 解封動畫：共用的前半（光升空）＋海羯座亮起來、鐘停了全島睡著（美術提示詞 23.3、23.6b）
       await S.g.go(null);
       await S.black(false);
       await S.line('', '海羯座在夜空裡亮了起來。');

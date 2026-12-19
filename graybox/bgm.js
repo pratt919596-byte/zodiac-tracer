@@ -7,9 +7,11 @@ import { onAudio } from './sfx.js';
 import { setting } from './settings.js';
 
 const BASE = 0.35, FADE = 1, FIRST_FADE = 0.8, DIM_HZ = 900, DIM_GAIN = 0.6;
-const INTRO = ['bgm_title', 'bgm_isle_tianheng', 'bgm_isle_haijie'];   // GegX 的三首：循環段前面有 8 秒前奏，第一次播先放前奏
+const INTRO = ['bgm_isle_haijie'];   // GegX 的曲子：循環段前面有 8 秒前奏（另一個檔），第一次播先放前奏
+// 剪好的循環檔（2026-12-19）：從頭播到第二個數字，跳回第一個數字繼續（秒）；接點的交叉淡入已經做在檔案裡。沒列的：整首循環
+const LOOP = { bgm_title: [21.9877, 93.4792], bgm_isle_hengjia: [23.503, 136.7092], bgm_isle_tianheng: [39.259, 160.1214], bgm_battle: [39.589, 97.02], bgm_boss: [48.3557, 100.4533], bgm_shop: [15.839, 137.5555], bgm_isle_zongwang: [26.8437, 77.8273], bgm_isle_liuti: [6.8783, 118.4634] };
 // 各檔的響度（LUFS，ffmpeg 的 ebur128 量的）：原檔從 -11 到 -30 都有，播的時候全部拉到 -18。換曲子要重量、改這裡
-const LUFS = { bgm_title: -17.9, bgm_isle_yanjiao: -26.5, bgm_isle_hengjia: -27, bgm_isle_tianheng: -18.1, bgm_isle_haijie: -16.8, bgm_battle: -30.2, bgm_battle_elite: -25.2, bgm_boss: -11.1, bgm_story_tense: -25.7, jingle_unseal: -24.7 };
+const LUFS = { bgm_title: -17.1, bgm_isle_yanjiao: -26.5, bgm_isle_hengjia: -17.1, bgm_isle_tianheng: -17.2, bgm_isle_haijie: -16.8, bgm_isle_zongwang: -16.8, bgm_isle_liuti: -16.8, bgm_battle: -17.4, bgm_battle_elite: -25.2, bgm_boss: -17.5, bgm_shop: -18.5, bgm_story_tense: -25.7, jingle_unseal: -24.7 };
 const level = name => 10 ** ((-18 - (LUFS[name] ?? -18)) / 20);
 const base = new URL('./bgm/', import.meta.url);
 const vol = () => Math.max(0, Math.min(1, setting('bgm', 70) / 100));
@@ -42,7 +44,7 @@ function setup(c) {
   start(want());
 }
 const want = () => temp ?? homeName;
-const dark = () => dimmed && !temp;   // 只有島上的曲子變暗；標題、戰鬥、劇情的照常
+const dark = () => dimmed && !!want()?.startsWith('bgm_isle_');   // 只有島上的曲子變暗；標題、戰鬥、劇情、室內的照常
 function applyVol() { if (bus) bus.gain.setTargetAtTime(vol() * BASE * (dark() ? DIM_GAIN : 1), ctx.currentTime, 0.1); }
 function applyDim(sec) {
   if (!lp) return;
@@ -63,13 +65,13 @@ async function start(name) {
   try { [buf, ibuf] = await Promise.all([load(name), INTRO.includes(name) ? loadIntro(name).catch(() => null) : null]); } catch { return; }   // 少一個檔：安靜就好
   if (now !== me) return;   // 載的時候又換了
   const g = ctx.createGain(), lv = level(name), t = ctx.currentTime, src = ctx.createBufferSource();
-  g.connect(lp); src.buffer = buf; src.loop = true; [src.loopStart, src.loopEnd] = edges(buf); src.connect(g);
+  g.connect(lp); src.buffer = buf; src.loop = true; const head = LOOP[name] ? 0 : edges(buf)[0]; [src.loopStart, src.loopEnd] = LOOP[name] ?? edges(buf); src.connect(g);
   me.g = g; me.srcs = [src];
   if (ibuf) {   // 前奏本身就是淡入，不用再淡
     const i = ctx.createBufferSource(); i.buffer = ibuf; i.connect(g); i.start(t); me.srcs.push(i);
-    g.gain.setValueAtTime(lv, t); src.start(t + ibuf.duration, src.loopStart);
+    g.gain.setValueAtTime(lv, t); src.start(t + ibuf.duration, head);
   } else {
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lv, t + (old ? FADE : FIRST_FADE)); src.start(t, src.loopStart);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lv, t + (old ? FADE : FIRST_FADE)); src.start(t, head);
   }
 }
 function fadeOut(o, sec = FADE) {
@@ -77,7 +79,7 @@ function fadeOut(o, sec = FADE) {
   for (const s of o.srcs) try { s.stop(t + sec + 0.05); } catch {}
 }
 
-export function home(name) { homeName = name; if (!temp) start(name); }
+export function home(name) { if (homeName !== name) { homeName = name; if (!temp) applyDim(FADE); } if (!temp) start(name); }
 export function play(name) { temp = name; applyDim(FADE); start(name); }
 export function back() { temp = null; applyDim(FADE); start(homeName); }
 export function dim(on) { if (dimmed === on) return; dimmed = on; applyDim(3); }

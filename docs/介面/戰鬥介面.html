@@ -187,7 +187,7 @@
       <li><b>傷害</b>：每一下有 ±10% 的隨機。法術最強（攻擊的 15～20 倍）；蓄力射擊是攻擊的 5～8 倍。赤鬥被連打 4 下左右會舉手格擋（身上一圈火焰護盾，約 2 秒）：這時攻擊、連擊、星爆只剩 20%，法術剩 50%（灰色的數字），擋完會馬上揮拳；撞柱暈眩時全部 ×1.5（黃色）。</li>
       <li><b>搖桿</b>：主角真的會走（每秒 9 公尺），可以繞著赤鬥跑。</li>
       <li><b>💨 閃避</b>：往搖桿方向翻滾，0.3 秒無敵、冷卻 0.6 秒。翻滾也會滅掉燒傷。</li>
-      <li><b>赤鬥</b>：會追著你跑，靠近就揮拳（前方約 7 公尺，地上沒有提示，看他蓄力、角上的火變旺就要閃）。大吼「太慢了！」之後會低頭直線衝鋒：閃開讓他撞上石柱，他就會暈眩 4 秒（頭上轉星星），這就是他的破綻。</li>
+      <li><b>赤鬥</b>：會追著你跑，靠近就揮拳（前方約 7 公尺，地上沒有提示，看他蓄力、角上的火變旺就要閃）。大吼「太慢了！」之後會低頭直線衝鋒：閃開讓他撞上石柱，他就會暈眩 4 秒（頭上轉星星），這就是他的破綻。剩最後一條血時，撞上石柱也不會再暈眩。</li>
       <li><b>✨ 描星</b>：時間變慢，在畫面上畫符號（△ 火球、○ 護盾、∞ 治癒……）。準度 95% 以上完美（威力 +30%），88% 以上普通，以下失敗（不扣魔力，可以重畫）。</li>
       <li><b>道具</b>：點一下就用，1 秒冷卻，每種最多 9 個。</li>
       <li><b>魔王血條</b>：白線是 60%、25%，進下一個階段（赤鬥變快）。打到 0 會出現星座，10 秒內畫出符號才能解封。</li>
@@ -802,8 +802,14 @@ function fail(why) { toast('失敗', why); sfx('draw_fail'); setTimeout(() => g.
 function startFinal() { S.final = true; S.open = false; S.st = 'stun'; B?.userData.play('stun'); toast(`${BOSS.name}身上浮現了星座！`); setTimeout(() => enterGaze(true), 700); }
 function win(perfect) {
   exitGaze(); S.over = true; S.final = false; B?.userData.play('down'); sfx('foe_die'); H?.userData.play('win');
-  $('endT').textContent = perfect ? '完美解封！' : '解封成功！'; $('endP').textContent = `${BOSS.star}回到了天上。（正式版這裡接解封演出）`;
-  $('end').classList.add('on'); S.won = true; ended();
+  const show = () => {
+    $('endT').textContent = perfect ? '完美解封！' : '解封成功！'; $('endP').textContent = `${BOSS.star}回到了天上。（正式版這裡接解封演出）`;
+    $('end').classList.add('on'); S.won = true; ended();
+  };
+  if (!GAME) return show();
+  // 2026-12-19：先不跳勝利。遊戲把畫面變暗、播這座島的解封動畫（graybox.js 的 unsealVideo），播完回 { unsealed } 才跳
+  addEventListener('message', function f(e) { if (e.origin === location.origin && e.source === parent && e.data?.unsealed) { removeEventListener('message', f); show(); } });
+  parent.postMessage({ unseal: 1 }, location.origin);
 }
 function finalFail() { exitGaze(); sfx('draw_fail'); S.final = false; S.st = 'chase'; B?.userData.play('roar'); S.boss = S.bossMax * 0.1; toast('封印失敗', `${BOSS.name}恢復了 10% HP`); }
 
@@ -843,7 +849,7 @@ function bossTick(dt) {
     else if (S.anim !== 'idle') { S.anim = 'idle'; B.userData.play('idle'); }
     if (S.chargeCd <= 0 && dist > 7 && !S.stuck) {   // 貼著石柱時不衝（要繞出來才衝）
       setSt('roar', 1.3, 'roar'); S.anim = ''; S.chain = S.phase === 3 ? 3 : 1;   // 最後一條血：連衝三次（2026-12-15）
-      if (S.chain > 1) toast('「全部燒光！」', '連環衝鋒：連衝三次，衝過的地方會燒起來', true); else toast('「太慢了！太慢了！」', '赤鬥低頭，準備衝鋒', true); }
+      if (S.chain > 1) toast('「全部燒光！」', '連環衝鋒：連衝三次，撞到石柱也不會暈！', true); else toast('「太慢了！太慢了！」', '赤鬥低頭，準備衝鋒', true); }
     else if (dist < 6.5 && S.atkCd <= 0) { setSt('windup', 0.75 / fast, 'attack'); S.anim = ''; }
   } else if (S.st === 'windup') {
     if (S.stT <= 0) {   // 揮拳：前方 120°、7 公尺
@@ -859,9 +865,11 @@ function bossTick(dt) {
     const v = 32 * dt; b.x += S.chargeDir.x * v; b.z += S.chargeDir.z * v; S.chargeDist += v;
     if (S.chain > 1 || S.chainFire) { S.chainFire = true; const l = S.fires.at(-1); if (!l || Math.hypot(l.x - b.x, l.z - b.z) > 1.6) firePatch(b.x, b.z); }   // 連環衝鋒：衝過的路留一道火
     if (dist < BOSS.r + 1.2 && !S.chargeHit) { S.chargeHit = true; hurtMe(Math.round(24 * 0.35 * rnd()), '被衝鋒撞到了！'); }
-    const pil = S.chargeDist > 3 && pillars.find(([x, z, R]) => Math.hypot(b.x - x, b.z - z) < R + 2.1 && (x - b.x) * S.chargeDir.x + (z - b.z) * S.chargeDir.z > 0);   // 衝了一段、柱子在前面才算撞上
-    if (pil) { setSt('stun', 4, 'stun'); burst(b.clone().add(V(0, 3, 0)), 0xffe38a, 26, 2, 12); S.shake = 0.4; toast('咚！撞上石柱，暈眩了！', '破綻：4 秒內傷害 ×1.5', true); S.chargeHit = false; S.chain = 0; S.chainFire = false; }
-    else if (!roomy(b.x, b.z, 2) || S.stT <= 0) { S.chargeHit = false; if (--S.chain > 0) { setSt('roar', 0.5, 'roar'); S.anim = ''; } else { setSt('recover', 0.8, 'idle'); S.chainFire = false; } }   // 連環衝鋒：停下來重新瞄準 0.5 秒再衝
+    const tough = S.phase === 3;   // 最後一條血（2026-12-19）：照樣撞上石柱、被擋下來，但是不會暈，接著衝下一次
+    const pil = (tough || S.chargeDist > 3) && pillars.find(([x, z, R]) => Math.hypot(b.x - x, b.z - z) < R + (tough ? 1.9 : 2.1) && (x - b.x) * S.chargeDir.x + (z - b.z) * S.chargeDir.z > 0);   // 衝了一段、柱子在前面才算撞上（連衝時上一次可能就停在柱子旁邊，不用先衝一段）
+    if (pil && tough) { burst(b.clone().add(V(0, 3, 0)), 0xffe38a, 26, 2, 12); S.shake = 0.4; toast('咚！撞上石柱，但他沒有暈！', '', true); }
+    if (pil && !tough) { setSt('stun', 4, 'stun'); burst(b.clone().add(V(0, 3, 0)), 0xffe38a, 26, 2, 12); S.shake = 0.4; toast('咚！撞上石柱，暈眩了！', '破綻：4 秒內傷害 ×1.5', true); S.chargeHit = false; S.chain = 0; S.chainFire = false; }
+    else if (pil || !roomy(b.x, b.z, 2) || S.stT <= 0) { S.chargeHit = false; if (--S.chain > 0) { setSt('roar', 0.5, 'roar'); S.anim = ''; } else { setSt('recover', 0.8, 'idle'); S.chainFire = false; } }   // 連環衝鋒：停下來重新瞄準 0.5 秒再衝
   } else if (S.stT <= 0) { S.chargeCd = 5 / fast; S.atkCd = 1; setSt('chase'); S.anim = ''; }   // stun、recover 結束
   keepIn(b, 1.8);   // 赤鬥身體比較大，離牆、看台多留一點
   for (let i = S.fires.length - 1; i >= 0; i--) {   // 衝鋒留下的火：3 秒後熄；主角走進去（翻滾中不算）就燒傷

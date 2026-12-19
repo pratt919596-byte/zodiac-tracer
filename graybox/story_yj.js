@@ -568,8 +568,8 @@ export const yanjiao = {
         if (await S.ask('', '再試一次？', ['再試一次', '先回去準備'])) return;   // 已經在大門外
       }
       c?.h.userData.play('stun');
-      await S.line('', '赤鬥跪了下來。角上的火，變成一個發光的 △。');
-      if (won !== 2) await S.trace('fire', { msg: '最後一擊：畫出焰角座的符號，把星座描回來' });   // 真的打贏的話，戰鬥畫面裡已經描過了
+      if (won !== 2) await S.line('', '赤鬥跪了下來。角上的火，變成一個發光的 △。');   // 真的打贏的話，戰鬥畫面裡已經描過了
+      await S.unsealed(won, 'fire', '最後一擊：畫出焰角座的符號，把星座描回來', 'yj.boss', 'yj.sealed');   // 解封動畫 → 勝利 → 寫冒險筆記
       c?.h.userData.play('down');
       S.set('yj.boss');
       await S.wait(1000);
@@ -578,22 +578,22 @@ export const yanjiao = {
       await S.line('', '（{你/妳}往前一步：那個人是誰？）');
       await S.lines('赤鬥', 'chidou', '……那個人說，只要守住星座到最後，就能把我失去的東西還給我。', '那天晚上它掉下來，我只想接住它。……結果是它接住了我。', '……累死了。讓我睡一下。');   // 「接住」：規則補強 3
       // Y16 解封
-      S.g.sky.set('night');   // 星座回到夜空（sky.js 的深夜：有星星、月亮）
-      await playVideo(S, '../models/art/unseal_yanjiao.mp4');   // 解封動畫：光從島上升起、連成焰角座，接焰角島的火都回來了（美術提示詞 23.3、23.4）
+      await S.black(true);
+      S.g.sky.set('night');   // 星座回到夜空（sky.js 的深夜：有星星、月亮）。解封動畫改在最後一擊之後播（2026-12-19）
       S.cam([450, 700], 120, [450, 430], 30);
+      await S.black(false);
       lightBrazier(S);
       await S.line('', '烽火台、廣場的大火盆、宿屋的灶……全島的火一個接一個亮了起來。');
       S.toast('△ 火球升級成完整版！');
       await S.wait(1500);
       S.set('yj.sealed');
-      // Y17 隔天早上：在宿屋二樓的客房醒來，順便免費記錄一次
+      // Y17 隔天早上：在宿屋二樓的客房醒來（冒險筆記在勝利之後就寫過了）
       await S.black(true);
       S.g.sky.set(S.g.clockSky()); S.sunUp = false; brighter(S);   // 隔天早上：白天的藍天（2026-12-14：清晨那組顏色偏橘，看起來像傍晚），太陽亮一點
       await S.g.wakeIn('宿屋'); S.g.busy(true);
       { const st = S.g.stats; st.hp = st.maxHp; st.mp = st.maxMp; S.g.saveStats(); }   // 睡了一晚：HP、MP 回滿（2026-12-13）
       await S.black(false);
       await S.line('', '（隔天早上。窗外吵吵鬧鬧的。）');
-      await S.g.record();   // 自己選一格存（slots.js），會說「已記錄在記錄 N」
     } },
     { id: 'Y17', when: S => S.has('yj.sealed') && !S.has('yj.done') && S.dist(PLAZA) < 24, async run(S) {   // 走出宿屋：廣場上大家在吵架，崖上的朔
       S.cam([450, 965], 9, BRAZIER, 2);

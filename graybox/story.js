@@ -119,6 +119,15 @@ export function withStory(I, key, script) {
         if (!real || i === 1) return 1;
         return await g.battle(boss, elite) ? 2 : false;
       },
+      // 打贏魔王之後（各島共用，2026-12-19）：最後一擊 → 變暗、播解封動畫 → 勝利的對話框（這三步在戰鬥畫面裡）→ 寫冒險筆記 → 再演戰後的劇情
+      // 按「跳過戰鬥」的（won＝1）沒有戰鬥畫面：在這裡描星、播動畫。done：解封後的旗標；存檔裡先算解封完、在宿屋醒來，戰後的劇情還沒演所以現場先不設
+      async unsealed(won, sym, msg, ...done) {
+        if (won !== 2) { await S.trace(sym, { msg }); await g.unsealVideo(); }
+        Object.assign(g.stats, { hp: g.stats.maxHp, mp: g.stats.maxMp }); g.saveStats();
+        localStorage.setItem(store, JSON.stringify([...flags, ...done]));
+        await g.record('宿屋');
+        localStorage.setItem(store, JSON.stringify([...flags]));
+      },
       trace: (sym, o = {}) => { g.dlg.style.display = 'none'; return skipping || window.__autoTrace ? Promise.resolve(1) : trace(sym, { ...o, msg: fill(o.msg ?? '') }); },   // 描星：畫對了才往下
       wait,
       toast: t => g.say(fill(t)),
@@ -245,21 +254,29 @@ export function playClip(S, src) {
   });
 }
 export function playVideo(S, src) {
-  const quiet = /unseal_/.test(src) ? bgm.jingle('jingle_unseal') : null;   // 解封動畫（影片是靜音的）：配解封的短旋律，播完回島上的曲子
+  const unseal = /unseal_/.test(src), quiet = unseal && bgm.jingle('jingle_unseal');   // 解封動畫（影片是靜音的）：配解封的短旋律，播完回島上的曲子
   return new Promise(done0 => {
-    const done = () => { if (quiet) { quiet(); bgm.back(); } done0(); };
+    // 解封動畫（2026-12-19）：畫面先用 0.5 秒變暗（黑色，透明度 30%＝蓋掉七成），同時載影片，真的開始播才蓋上去
+    const dim = unseal && document.createElement('div');
+    if (dim) { dim.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;transition:opacity .5s;z-index:44'; document.body.append(dim); void dim.offsetWidth; dim.style.opacity = 0.7; }
+    const done = () => { if (dim) { dim.remove(); quiet(); bgm.back(); } done0(); };
     const v = Object.assign(document.createElement('video'), { src, muted: true, playsInline: true, preload: 'auto' });
     v.setAttribute('playsinline', ''); v.setAttribute('muted', '');   // iPhone：要有 muted 屬性才准自動播、playsinline 才不會跳成全螢幕播放器
-    v.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:45';
-    let end = () => { v.remove(); done(); };
+    v.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:45' + (unseal ? ';opacity:0;transition:opacity .3s' : '');
+    let over = false, end = () => { if (over) return; over = true; clearTimeout(late); v.remove(); done(); };
+    let late; const arm = () => { clearTimeout(late); late = setTimeout(() => end(), 15000); };   // 解封動畫等 15 秒還播不了（網路斷了）：不等了，免得卡在打贏的畫面
+    if (unseal) { arm(); v.onwaiting = arm; }
+    v.onplaying = () => { clearTimeout(late); v.style.opacity = 1; };
     v.onended = () => end(); v.onerror = () => end();
     document.body.append(v);
-    v.play().catch(() => {   // 不准自動播（iPhone 省電模式之類）：中間出現「▶ 播放」，點了再播；播不了才直接進遊戲
+    const start = () => v.play().catch(() => {   // 不准自動播（iPhone 省電模式之類）：中間出現「▶ 播放」，點了再播；播不了才直接進遊戲
+      if (over) return; clearTimeout(late);
       const go = Object.assign(document.createElement('button'), { textContent: '▶ 播放' });
       go.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font:700 22px Chocolate Classical Sans,system-ui;padding:14px 30px;border-radius:999px;border:2px solid #fffc;background:#0008;color:#fff;z-index:46';
       go.onclick = () => { go.remove(); v.play().catch(end); };
       const old = end; end = () => { go.remove(); old(); };
       document.body.append(go);
     });
+    unseal ? setTimeout(start, 500) : start();
   });
 }
