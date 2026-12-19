@@ -24,25 +24,22 @@ let flames = [], fires = {}, flameTex = null;
 const nap = (S, ms) => new Promise(r => setTimeout(r, S.skipping ? 0 : ms));
 // 劇情裡走直線的角色繞開廣場的水井、大火盆（2026-12-12：村長從不同方向走過來會穿過水井）：[x, y, 半徑]（地圖像素）
 const OBSTACLES = [[472, 914, 9], [450, 930, 13]];
-// extra：路上站著的人（地圖座標＋半徑），2026-12-13 村長以前會穿過廣場的村民。每次找直線上第一個擋到的，繞過去再從繞的點重找
+// extra：路上站著的人（地圖座標＋半徑）。每個圓外面放一圈點，找不碰到任何圓的最短路（2026-12-20：以前一個一個繞，繞開這個又撞到旁邊那個）
 function around(from, to, extra = []) {
-  const out = [], obs = [...OBSTACLES, ...extra];
-  for (let k = 0; k < 8; k++) {
-    const [ax, ay] = out.at(-1) ?? from, dx = to[0] - ax, dy = to[1] - ay, L2 = dx * dx + dy * dy || 1;
-    let hit = null;
-    for (const [ox, oy, r] of obs) {
-      const t = ((ox - ax) * dx + (oy - ay) * dy) / L2, cx = ax + dx * t, cy = ay + dy * t, d = Math.hypot(cx - ox, cy - oy);
-      if (d < r && t > 0 && t < 1 && Math.hypot(ax - ox, ay - oy) > r && (!hit || t < hit.t)) hit = { t, d, ox, oy, r, cx, cy };
-    }
-    if (!hit) break;
-    const { d, ox, oy, r, cx, cy } = hit, [nx, ny] = d > 0.01 ? [(cx - ox) / d, (cy - oy) / d] : [-dy / Math.sqrt(L2), dx / Math.sqrt(L2)];   // 從離中心近的那一側繞過去
-    out.push([ox + nx * (r + 3), oy + ny * (r + 3)]);
+  const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), obs = [...OBSTACLES, ...extra].map(o => [o[0], o[1], Math.min(o[2], D(o, from) - 0.5, D(o, to) - 0.5)]);   // 起點、終點就在圓裡：圓縮小，走得出來
+  const clear = (a, b) => obs.every(o => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((o[0] - a[0]) * dx + (o[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return D([a[0] + dx * t, a[1] + dy * t], o) >= o[2]; });
+  const todo = [from, to, ...obs.flatMap(o => Array.from({ length: 12 }, (_, i) => [o[0] + Math.cos(i * Math.PI / 6) * (o[2] * 1.04 + 0.3), o[1] + Math.sin(i * Math.PI / 6) * (o[2] * 1.04 + 0.3)])).filter(p => clear(p, p))].map(at => ({ at, d: at === from ? 0 : Infinity }));
+  while (todo.length) {
+    const n = todo.splice(todo.reduce((b, x, i) => x.d < todo[b].d ? i : b, 0), 1)[0];
+    if (n.d === Infinity) break;
+    if (n.at === to) { const out = []; for (let k = n; k.from; k = k.from) out.unshift(k.at); return out; }
+    for (const m of todo) { const d = n.d + D(n.at, m.at); if (d < m.d && clear(n.at, m.at)) { m.d = d; m.from = n; } }
   }
-  return [...out, to];
+  return [to];   // 整個被圍住：照直線走
 }
-console.assert(around([505, 951], [440, 880]).length > 1 && around([400, 960], [380, 980]).length === 1 && around([0, 0], [100, 0], [[50, 1, 5]]).length === 2, 'around');
-// 地圖上站著（或走來走去）的居民，當成要繞開的圓（半徑 4 格＝1.6 公尺）
-const people = (S, skip) => S.g.actors.filter(a => a.h !== skip && a.h.visible && !MOBS[a.kind]).map(a => [S.g.mx(a.h.position.x), S.g.my(a.h.position.z), 4]);
+console.assert(around([505, 951], [440, 880]).length > 1 && around([400, 960], [380, 980]).length === 1 && around([0, 0], [100, 0], [[50, 1, 5]]).length > 1, 'around');
+// 地圖上站著（或走來走去）的居民，當成要繞開的圓（半徑 5 格＝2 公尺，村長很寬）
+const people = (S, skip) => S.g.actors.filter(a => a.h !== skip && a.h.visible && !MOBS[a.kind]).map(a => [S.g.mx(a.h.position.x), S.g.my(a.h.position.z), 5]);
 // 主角面前 3.2 公尺、朝 to 那一側站得下的位置；那邊有火盆、水井、房子或村民就往兩邊偏一點再找
 function inFront(S, me, to, extra) {
   const a0 = Math.atan2(to[1] - me[1], to[0] - me[0]), at = (a, r) => [me[0] + Math.cos(a) * r, me[1] + Math.sin(a) * r];
@@ -60,20 +57,23 @@ async function turnTo(S, a, rate = 1) {   // 原地慢慢轉向主角（rate：�
     if (Math.abs(d) < 0.03 || S.skipping) { if (S.skipping) h.rotation.y += d; break; } h.rotation.y += Math.sign(d) * Math.min(Math.abs(d), rate * (now - t) / 1000); }   // 照真的過了多久轉：手機慢、快都一樣
   a.h.userData.play('idle');
 }
-async function walk(S, a, pts, speed) {   // a.now＝true：走到一半直接到終點（畫面暗掉的時候用）
-  const { wx, wz } = S.g, h = a.h.position;
+async function walk(S, a, pts, speed) {   // a.now＝true：走到一半直接到終點（畫面暗掉的時候用）；a.step：每走一格叫一次（鏡頭跟著走）
+  const { wx, wz } = S.g, h = a.h.position, movers = S.g.actors.filter(x => x.q && !MOBS[x.kind]);
+  for (const x of movers) x.hold = true;   // 跑來跑去的居民（小焰）停下來等：繞路是照出發時大家站的位置算的
   a.h.userData.play('walk');
   for (const [px, py] of pts) {
     const tx = wx(px), tz = wz(py);
-    a.h.rotation.y = Math.atan2(tx - h.x, tz - h.z);
+    const ry = Math.atan2(tx - h.x, tz - h.z);
     for (let d = Math.hypot(tx - h.x, tz - h.z); d > 0.05 && !S.skipping && !a.now; d = Math.hypot(tx - h.x, tz - h.z)) {
-      const st = Math.min(d, speed * 0.03);
+      const dt = await S.frame(), st = Math.min(d, speed * dt), turn = ((ry - a.h.rotation.y) % 6.2832 + 9.4248) % 6.2832 - 3.1416;
+      a.h.rotation.y += Math.sign(turn) * Math.min(Math.abs(turn), 6 * dt);   // 轉彎轉過去，不是一下子換方向
       h.x += (tx - h.x) / d * st; h.z += (tz - h.z) / d * st;
       h.y = S.g.deckAt(h.x, h.z, h.y) ?? S.g.G(S.g.mx(h.x), S.g.my(h.z));   // 跟著地面高低走（上坡不會浮在半空）；在橋上、樓梯上照橋面
-      await nap(S, 30);
+      a.step?.();
     }
-    if (S.skipping || a.now) { h.x = tx; h.z = tz; h.y = S.g.deckAt(tx, tz, h.y) ?? S.g.G(px, py); }   // 跳過：直接到（2026-12-16：以前一步步走完，跳過像沒反應）
+    if (S.skipping || a.now) { a.h.rotation.y = ry; h.x = tx; h.z = tz; h.y = S.g.deckAt(tx, tz, h.y) ?? S.g.G(px, py); }   // 跳過：直接到（2026-12-16：以前一步步走完，跳過像沒反應）
   }
+  for (const x of movers) x.hold = false;
   a.h.userData.play('idle');
 }
 // 打贏的中型怪留在島上（設計文件「打倒的中型怪」）：at 是退到哪裡（沒寫＝原地），之後走過去可以說話；有名字就不會畫成小地圖上的怪物點
@@ -429,7 +429,6 @@ export const yanjiao = {
       await S.line('朔', '{你/妳}看。連自己叫什麼都不知道，已經想好要去哪裡了。');
       await S.line('朔', '……三天了，一點都沒變。');
       tossBook(S, shuo);
-      S.sting('jingle_keyitem');
       await S.line('', '（他從披風底下掏出一本破舊的冊子，看都不看就丟過來。{你/妳}手忙腳亂地接住。）');
       await S.askName('（扉頁角落有一行又圓又慢的小字，是老人家寫的：「給＿＿＿。別弄丟了。」……上面寫的是什麼名字？）');   // 新的冒險只選男女，名字在這裡取
       await S.line(S.g.stats.name, '{name}……這是我的名字？', `hero_${heroKind()}`);   // 2026-12-13：主角問朔（以前是旁白，「{你/妳}」看不出是誰說的）
@@ -461,10 +460,10 @@ export const yanjiao = {
       const chief = await S.spawn('chief', home, me), a = { h: chief }, folk = people(S, chief);   // 先不給名字：講第一句的時候在走路，不要停下來做說話的動作
       S.g.player.rotation.y = Math.atan2(chief.position.x - p.x, chief.position.z - p.z);   // 主角轉過去看他
       const follow = () => { const x = S.g.mx(chief.position.x), y = S.g.my(chief.position.z); S.cam([x - u[0] * 14 - u[1] * 5, y - u[1] * 14 + u[0] * 5], 3.5, [x, y], 1.6); };
-      if (far) follow(); else S.cam([me[0] - u[0] * 16 - u[1] * 8, me[1] - u[1] * 16 + u[0] * 8], 5, [(me[0] + home[0]) / 2, (me[1] + home[1]) / 2], 1.2);   // 近：從主角背後看村長走過來
-      const cam = far && setInterval(follow, 16), come = walk(S, a, around(home, inFront(S, me, home, folk), folk), 2.4);
+      if (far) { follow(); a.step = follow; } else S.cam([me[0] - u[0] * 16 - u[1] * 8, me[1] - u[1] * 16 + u[0] * 8], 5, [(me[0] + home[0]) / 2, (me[1] + home[1]) / 2], 1.2);   // 近：從主角背後看村長走過來
+      const come = walk(S, a, around(home, inFront(S, me, home, folk), [...folk, [...me, 5]]), 2.4);
       await S.line('烈村長', '喔喔，是客人啊！……哈啾！', 'chief');
-      if (far) { await S.black(true); clearInterval(cam); a.now = true; await nap(S, 400); }
+      if (far) { await S.black(true); a.step = null; a.now = true; await nap(S, 400); }
       await come; S.cam();
       S.cast['烈村長'] = chief;
       const next = S.line('烈村長', '抱歉，這裡現在冷得很。火熄了，大家連吵架的力氣都沒有。', 'chief');   // 先把對話和鏡頭擺好，畫面才亮

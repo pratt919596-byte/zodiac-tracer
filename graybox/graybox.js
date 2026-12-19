@@ -81,7 +81,7 @@ export function startGraybox(I) {
   // deck：[寬, 長]（地圖像素），橋面照 turn 轉過去的長方形；斜放的橋用它，才不會連旁邊的熔岩都算橋
   const onDeck = (x, y, b) => { const t = (b.turn ?? 0) * Math.PI / 180, dx = x - b.rect[0] - b.rect[2] / 2, dy = y - b.rect[1] - b.rect[3] / 2;
     return Math.abs(dx * Math.cos(t) - dy * Math.sin(t)) < b.deck[0] / 2 && Math.abs(dx * Math.sin(t) + dy * Math.cos(t)) < b.deck[1] / 2; };
-  const onBridge = (x, y) => bridges.some(b => b.deck ? onDeck(x, y, b) : inRect(x, y, b.rect)) || gates.some(g => g.open && g.rect && inRect(x, y, g.rect));
+  const onBridge = (x, y) => bridges.some(b => b.deck ? onDeck(x, y, b) : inRect(x, y, b.rect)) || gates.some(g => g.open && (g.deck ? onDeck(x, y, g) : g.rect && inRect(x, y, g.rect)));   // 吊橋也只有木板上能走（2026-12-20：以前整個方框都算橋，踩得到木板旁邊的熔岩）
   const hitWall = (x, y) => !onBridge(x, y) && walls.some(w => lineDist(x, y, w.pts) < w.width / 2);
   const lands = (I.lands ?? []).map(l => ({ ...l, poly: l.path && sample(l.path) })); // 主島以外的陸地：ellipse、rect 或 path
   const inLand = (x, y, l) => l.ellipse ? inEllipse(x, y, l.ellipse) : l.rect ? inRect(x, y, l.rect) : inPoly(x, y, l.poly);
@@ -351,6 +351,13 @@ export function startGraybox(I) {
     update(0);
     return dt => (update(dt), t);   // 回傳放下的進度（1＝放平了）
   }
+  function chainWalls(m) {   // 放平以後，鐵鍊比主角矮的那一段擋路（2026-12-20：以前鐵鍊從頭上穿過去）；絞盤那頭比人高，從底下走過去
+    for (const n of ['chain_L', 'chain_R']) {
+      const c = m.getObjectByName(n), a = m.getObjectByName('plank').localToWorld(c.userData.ring.clone()), b = c.getWorldPosition(new THREE.Vector3());
+      b.lerpVectors(a, b, Math.min(1, 1.4 * CHAR / (b.y - a.y)));   // 主角連頭髮高 1.4 × CHAR
+      solids.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, r: 0.35, always: true });
+    }
+  }
   // 模型旁邊同名的 json（models/buildings/<model>.json）：walls 擋路的線段、stairs／top／decks 走得上去的樓梯和平台、gate 會開的大門
   const solids = [], decks = [], areas = [], cores = [];
   const occluders = [], occlude = m => { m.updateMatrixWorld(true); m.userData.box = new THREE.Box3().setFromObject(m); occluders.push(m); };   // 會擋住鏡頭的建築（鏡頭那段在下面 unblock）
@@ -458,7 +465,7 @@ export function startGraybox(I) {
     if (g.model && !noModels) {
       // 2026-12-14：吊橋架在兩岸比較高的那一邊（以前照河中間的高度放，木板比兩岸的路低、陷在路裡面）；放平之後木板是走得上去的橋面
       if (g.deck) { const t = (g.turn ?? 0) * Math.PI / 180, L = g.deck[1] / 2; g.y ??= Math.max(...[-L, L].map(l => G(x + w / 2 + Math.sin(t) * l, y + h / 2 + Math.cos(t) * l))); }
-      addModel(g, x + w / 2, y + h / 2).then(m => { g.mesh.visible = false; const low = drawbridge(m); g.lower = dt => { if (low(dt) >= 1 && g.deck && !g.decked) { g.decked = true; bridgeDeck(g, m, m.getObjectByName('plank')); } }; });
+      addModel(g, x + w / 2, y + h / 2).then(m => { g.mesh.visible = false; const low = drawbridge(m); g.lower = dt => { if (low(dt) >= 1 && g.deck && !g.decked) { g.decked = true; bridgeDeck(g, m, m.getObjectByName('plank')); chainWalls(m); } }; return addShape(g, m); });
     }
   }
   for (const b of blocks) {
@@ -918,7 +925,7 @@ export function startGraybox(I) {
     if (e.data?.open === 'bag') return openBag();
     if (e.data?.open === 'settings') { backToBag = true; return openSheet('../docs/介面/設定.html'); }   // 背包的「設定」分頁
     if (e.data?.warp === 'waystone') { closeSheet(); return toWaystone(); }   // 背包用了歸星石
-    if (e.data?.unseal) { unsealVideo().then(() => e.source.postMessage({ unsealed: 1 }, location.origin)); return; }   // 魔王最後一擊：播完才讓戰鬥頁跳勝利（2026-12-19）
+    if (e.data?.unseal) { const f = shown.contentWindow; unsealVideo().then(() => { f.postMessage({ unsealed: 1 }, location.origin); }); return; }   // 魔王最後一擊：播完才讓戰鬥頁跳勝利（2026-12-19）
     if (e.data?.jingle) { bgm.jingle(e.data.jingle); if (e.data.up) upT = setTimeout(levelUp, 400); return; }   // 跳出結束的對話框：放勝利或戰敗；有升級就疊著放升級聲（2026-12-19 使用者：等勝利放完才響，人都回到地圖了）。晚 0.4 秒，兩個開頭才都聽得到
     if (e.data?.battle || e.data?.close) closeSheet(e.data.battle === 'win');   // close：介面頁自己說要關（星圖手冊的動畫演完）
   });   // close：介面頁自己說要關（星圖手冊的動畫演完）
@@ -1348,7 +1355,7 @@ export function startGraybox(I) {
         const len = a.p.distanceTo(a.q), t2 = a.t + step * (a.speed ?? 1.5) * CHAR / len, k = t2 % 2, f = k < 1 ? k : 2 - k;
         // 主角擋在路上就停下來等，不穿過去（shortcut: 正式版碰到怪物就進戰鬥，這裡只是灰盒；之後做怪物 AI 時換掉）
         const nx = a.p.x + (a.q.x - a.p.x) * f, nz = a.p.z + (a.q.z - a.p.z) * f, px = player.position.x, pz = player.position.z;
-        const dNext = Math.hypot(nx - px, nz - pz), blocked = dNext < (a.r ?? 1) + BODY + 0.2 && dNext < Math.hypot(a.h.position.x - px, a.h.position.z - pz);
+        const dNext = Math.hypot(nx - px, nz - pz), blocked = !!a.hold || dNext < (a.r ?? 1) + BODY + 0.2 && dNext < Math.hypot(a.h.position.x - px, a.h.position.z - pz);   // hold：劇情裡有人要走過去，站著等他
         if (blocked !== !!a.blocked) { a.blocked = blocked; a.h.userData.play(blocked ? 'idle' : a.rest); }
         if (!blocked) {
           a.t = t2; a.h.position.set(nx, 0, nz);

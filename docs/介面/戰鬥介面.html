@@ -811,7 +811,8 @@ function win(perfect) {
   };
   if (!GAME) return show();
   // 2026-12-19：先不跳勝利。遊戲把畫面變暗、播這座島的解封動畫（graybox.js 的 unsealVideo），播完回 { unsealed } 才跳
-  addEventListener('message', function f(e) { if (e.origin === location.origin && e.source === parent && e.data?.unsealed) { removeEventListener('message', f); show(); } });
+  // 只看 origin，不看 e.source（2026-12-20）：iPhone 上卡在角鬥場、不跳勝利。推論是 Safari 的尾端呼叫會拿掉呼叫者，訊息算成這一頁自己寄的，對不上 parent
+  addEventListener('message', function f(e) { if (e.origin === location.origin && e.data?.unsealed) { removeEventListener('message', f); show(); } });
   parent.postMessage({ unseal: 1 }, location.origin);
 }
 function finalFail() { exitGaze(); sfx('draw_fail'); S.final = false; S.st = 'chase'; B?.userData.play('roar'); S.boss = S.bossMax * 0.1; toast('封印失敗', `${BOSS.name}恢復了 10% HP`); }

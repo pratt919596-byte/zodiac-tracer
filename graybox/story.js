@@ -138,6 +138,7 @@ export function withStory(I, key, script) {
       },
       trace: (sym, o = {}) => { g.dlg.style.display = 'none'; return skipping || window.__autoTrace ? Promise.resolve(1) : trace(sym, { ...o, msg: fill(o.msg ?? '') }); },   // 描星：畫對了才往下
       wait,
+      frame: () => new Promise(r => (S.frames ??= []).push(r)),   // 等下一格，回傳這一格幾秒。移動角色和鏡頭用這個，不要用計時器：計時器跟畫面不同步，走路會抖（2026-12-20）
       toast: t => g.say(fill(t)),
       async black(on) { g.fade.classList.toggle('on', on); if (!skipping) await new Promise(r => setTimeout(r, 300)); },
       // 鏡頭：從 from（地圖座標、離地幾公尺）看向 look（地圖座標）；cam() 不帶參數＝還給玩家
@@ -192,6 +193,7 @@ export function withStory(I, key, script) {
     // 靠近時的動作按鈕（點烽火台、開打…）：script.actions 每格挑第一個條件成立的
     actBtn.onclick = () => { const a = actBtn.act; if (a && !running) { actBtn.style.display = 'none'; S.run(() => a.run(S), a); } };
     I.tick = dt => {
+      const f = S.frames; S.frames = null; f?.forEach(r => r(dt));
       if (!started) { if (document.getElementById('help') || document.getElementById('warp')) return; started = true; }   // 說明畫面關掉才開始
       script.each?.(S, dt);   // 每格：同步畫面（打倒的怪拿掉、火焰晃動）
       if (S.temp) { S.temp = S.temp.filter(h => h.parent); for (const h of S.temp) h.userData.update?.(dt); }   // 劇情叫出來的角色（朔、村長）也要播動作；以前沒更新，走路是定格滑過去（像在飄）
@@ -268,7 +270,7 @@ export function playVideo(S, src) {
     // 解封動畫（2026-12-19）：畫面先用 0.5 秒變暗（黑色，透明度 30%＝蓋掉七成），同時載影片，真的開始播才蓋上去
     const dim = unseal && document.createElement('div');
     if (dim) { dim.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;transition:opacity .5s;z-index:44'; document.body.append(dim); void dim.offsetWidth; dim.style.opacity = 0.7; }
-    const done = () => { if (dim) { dim.remove(); quiet?.(); bgm.back(); } done0(); };
+    const done = () => { if (dim) { dim.remove(); try { quiet?.(); bgm.back(); } catch { /* 聲音壞了也要讓劇情往下走 */ } } done0(); };
     const v = Object.assign(document.createElement('video'), { src, muted: true, playsInline: true, preload: 'auto' });
     v.setAttribute('playsinline', ''); v.setAttribute('muted', '');   // iPhone：要有 muted 屬性才准自動播、playsinline 才不會跳成全螢幕播放器
     v.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:45' + (unseal ? ';opacity:0;transition:opacity .3s' : '');
