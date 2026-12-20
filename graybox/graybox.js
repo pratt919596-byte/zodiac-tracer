@@ -1403,8 +1403,8 @@ export function startGraybox(I) {
     const seg = last ? `從${circled(last.n)}出發 ${(total - last.t).toFixed(1)} 秒・${Math.round(dist - last.d)} 公尺` : '走進任一個圓圈開始計時';
     fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
     $('info').textContent = room ? `${I.name}・${room.name}　${Math.round(fps)} fps` : `${I.name}　${seg}　${Math.round(fps)} fps`;
-    const dot = $('dot');
-    dot.style.left = `${mx(player.position.x) / 900 * 100}%`; dot.style.top = `${my(player.position.z) / 1120 * 100}%`;
+    const dot = $('dot'), [dx, dy] = room?.out ?? [mx(player.position.x), my(player.position.z)];   // 在屋子裡：停在門口（屋內的座標跟地圖無關，以前會跑到島中間），箭頭維持進門時的方向
+    dot.style.left = `${dx / 900 * 100}%`; dot.style.top = `${dy / 1120 * 100}%`; if (!room) dot.style.transform = `rotate(${Math.PI - player.rotation.y}rad)`;   // 尖角＝主角面向的方向（地圖上方是北；rotation.y 0＝面向南）
     for (const a of actors) if (a.name && a.dot) { a.dot.remove(); a.dot = null; }   // 打倒的中型怪變成可以說話的：不再畫
     else if (!a.name && a.kind !== 'yanlao') {   // 怪物和魔王：小地圖上的橘點，跟著巡邏移動（居民、星術師不畫）；中型怪（熔岩龜、石像）深一點的橘
       a.dot ??= $('mini').appendChild(Object.assign(document.createElement('i'), { className: ['turtle', 'statue', 'chidou'].includes(a.kind) ? 'mob mid' : 'mob' }));

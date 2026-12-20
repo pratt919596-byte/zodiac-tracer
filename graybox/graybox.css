@@ -16,10 +16,10 @@ canvas{display:block}
 #mini:not(.big) svg text,#mini:not(.big) svg g[font-size],#mini:not(.big) svg g[stroke-dasharray],#mini:not(.big) svg g[transform],#mini:not(.big) i.mob{display:none}   /* 簡版：不畫編號標記、名字、怪物分布、比例尺、怪物點（地形、路、建築留著） */
 #mini svg g[font-size="18"],#mini svg g[fill="#5a3a00"],#mini svg g[font-size="19"],#mini svg g[stroke-dasharray]{display:none}   /* 2026-12-13：怪物的名字、分布虛線圈也不畫，只看橘點 */
 #mini i.mob.mid{width:10px;height:10px;margin:-5px 0 0 -5px;background:#c2410c}   /* 中型怪：深一點的橘、大一點 */   /* 遊戲裡的地圖不畫編號標記和支線位置（只留文字）；設計文件的地圖照舊有編號 */
-#mini:not(.big) #dot{width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-width:1.5px}
+#mini:not(.big) #dot{width:17px;height:17px;margin:-8.5px 0 0 -8.5px}
 #mini svg{display:block;width:100%;height:auto}
 #mini i.mob{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#ff9f1c;border:1px solid #fff}
-#dot{z-index:1;position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#ff2d2d;border:2px solid #fff}
+#dot{z-index:1;position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-13 -13 26 26'%3E%3Cpath d='M0-11.5L8.5 10L0 5.5L-8.5 10Z' fill='%23ff2d2d' stroke='%23fff' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E") center/100%}   /* 主角：箭頭，尖的那頭是面向的方向（graybox.js 轉角度） */
 #stick{position:fixed;left:24px;bottom:calc(24px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:#ffffff26;border:2px solid #ffffff5a}
 #knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#ffffffa0;pointer-events:none}
 #btns{position:fixed;right:10px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px}
