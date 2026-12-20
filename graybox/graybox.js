@@ -800,13 +800,17 @@ export function startGraybox(I) {
     bgm.play('bgm_title');   // 碰一下畫面（解鎖聲音）才會真的出聲
     help.className = 'title';
     help.innerHTML = `<div class="falls">${falls}</div><h1><img src="../models/art/logo.webp?v=2" alt="星圖守望者 Zodiac Tracer"></h1><div class="menu"></div>`;
+    // 選性別的兩張頭像在進度條階段就讀好，按下「新的冒險」直接放這兩張（2026-12-20：以前按了才下載，頭像框會空白一下）
+    const pics = ['boy', 'girl'].map(g => Object.assign(new Image(), { alt: '', decoding: 'sync', src: new URL(`../models/portraits/hero_${g}.png?v=3`, location.href).href }));
+    for (const im of pics) track(im.decode().catch(() => {}));
     const home = () => {
       menu().innerHTML = `<button data-a="new">新的冒險</button>${save.hasProgress() ? '<button data-a="go">繼續冒險</button>' : ''}`;   // 2026-12-12：繼續冒險放在新的冒險下面
     };
     const pick = () => {
       bgm.ready('jingle_opening');
       // 2026-12-12：頭像（不用全身 Q 版），點一下只是選，按「確定」才往下
-      menu().innerHTML = `<p>選擇主角性別</p><div class="pick"><button data-g="boy"><img src="../models/portraits/hero_boy.png" alt=""><b>男</b></button><button data-g="girl"><img src="../models/portraits/hero_girl.png" alt=""><b>女</b></button></div><div class="row"><button data-a="home" class="back">返回</button><button data-a="pickok" disabled>確定</button></div>`;
+      menu().innerHTML = `<p>選擇主角性別</p><div class="pick"><button data-g="boy"><b>男</b></button><button data-g="girl"><b>女</b></button></div><div class="row"><button data-a="home" class="back">返回</button><button data-a="pickok" disabled>確定</button></div>`;
+      menu().querySelectorAll('[data-g]').forEach((b, i) => b.prepend(pics[i]));
     };
     const load = async () => {   // 記錄檔不會被新的冒險洗掉，所以不用再問「確定嗎？」
       const i = await pickSlot('load');
