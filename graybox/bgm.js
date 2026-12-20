@@ -108,7 +108,7 @@ function fadeOut(o, sec = FADE) {
 export function home(name) { if (homeName !== name) { homeName = name; if (!temp) applyDim(FADE); } if (!temp) start(name); }
 export function play(name) { once = false; temp = name; applyDim(FADE); start(name); }
 export function back() { once = false; temp = null; applyDim(FADE); start(homeName); }
-export const ready = name => { if (ctx && vol() > 0) load(name).catch(() => {}); };   // 先抓好，要放的時候才不會慢半拍
+export const ready = async name => { if (vol() > 0) await (ctx ? load(name) : grab(name)).catch(() => {}); };   // 聲音還沒開：先下載就好   // 先抓好，要放的時候才不會慢半拍
 export function dim(on) { if (dimmed === on) return; dimmed = on; applyDim(3); }
 // 放一次（解封、勝利的短旋律）：音樂先收掉；wait：等幾秒才開始放，原本的曲子用這段時間慢慢收；sync：要跟影片對時間的，晚載好就從中間接著放；回傳的函式＝淡出收掉（影片播完叫），之後由 back() 接回島上的曲子
 export function jingle(name, wait = 0, sync = false) {

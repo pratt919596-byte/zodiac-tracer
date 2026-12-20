@@ -797,7 +797,7 @@ export function startGraybox(I) {
   function titleScreen(help, btn) {   // 一開始就畫好，按鈕先顯示載入進度；載完呼叫回傳的函式換成選單
     const falls = Array.from({ length: 6 }, (_, k) => `<i style="left:${10 + k * 15}%;animation-delay:${k * 1.7}s"></i>`).join('');
     const menu = () => help.querySelector('.menu');
-    bgm.play('bgm_title');   // 碰一下畫面（解鎖聲音）才會真的出聲
+    bgm.play('bgm_title'); track(bgm.ready('bgm_title'));   // 碰一下畫面（解鎖聲音）才會真的出聲；曲子在進度條階段就下載好，點下去馬上有音樂
     help.className = 'title';
     help.innerHTML = `<div class="falls">${falls}</div><h1><img src="../models/art/logo.webp?v=2" alt="星圖守望者 Zodiac Tracer"></h1><div class="menu"></div>`;
     // 選性別的兩張頭像在進度條階段就讀好，按下「新的冒險」直接放這兩張（2026-12-20：以前按了才下載，頭像框會空白一下）
