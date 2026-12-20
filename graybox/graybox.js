@@ -806,6 +806,8 @@ export function startGraybox(I) {
     const home = () => {
       menu().innerHTML = `<button data-a="new">新的冒險</button>${save.hasProgress() ? '<button data-a="go">繼續冒險</button>' : ''}`;   // 2026-12-12：繼續冒險放在新的冒險下面
     };
+    // 手機的網頁要玩家碰過畫面才准出聲：載完先只放這一句，點哪裡都可以，音樂跟選單一起出來（2026-12-20）。以前第一下就是按「新的冒險」，標題音樂沒機會聽到
+    const tap = () => { menu().innerHTML = '<button class="tap" data-a="home">點一下畫面開始</button>'; };
     const pick = () => {
       bgm.ready('jingle_opening');
       // 2026-12-12：頭像（不用全身 Q 版），點一下只是選，按「確定」才往下
@@ -833,7 +835,7 @@ export function startGraybox(I) {
       v.play().catch(go);
     };
     help.onclick = e => {
-      const b = e.target.closest('button'); if (!b) return;
+      const b = e.target.closest('button') ?? help.querySelector('.tap'); if (!b) return;
       if (b.dataset.a === 'go') load();
       else if (b.dataset.a === 'new' || b.dataset.a === 'pick') pick();
       else if (b.dataset.a === 'home') home();
@@ -841,7 +843,7 @@ export function startGraybox(I) {
       else if (b.dataset.a === 'pickok') start(help.querySelector('[data-g].on').dataset.g);
     };
     menu().append(bar); bar.classList.add('intitle');   // 載入中：選單的位置放跑步的哥布林進度條（以前只有一顆灰色的「載入中 N%」按鈕）
-    return () => { bar.classList.remove('intitle'); document.body.append(bar); home(); };   // 載完：進度條放回原處（之後進室內還會用到），換成選單
+    return () => { bar.classList.remove('intitle'); document.body.append(bar); tap(); };   // 載完：進度條放回原處（之後進室內還會用到），換成「點一下畫面開始」
   }
 
   // 對話的頭像先讀好（2026-12-13：第一次跟人說話，頭像要等一下才出來）：同一頁之後用一樣的網址就直接拿到，不再去網路上問

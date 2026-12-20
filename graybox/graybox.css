@@ -81,6 +81,8 @@ canvas{display:block}
 #help.title .menu p{margin:0;color:#dde}
 #help.title .menu button{min-width:200px}
 #help.title #loadbar.intitle{position:relative;left:auto;right:auto;bottom:auto;width:min(86vw,360px);margin-top:auto;opacity:1}   /* 標題畫面：哥布林進度條放在選單的位置 */
+#help.title .menu button.tap{margin:auto 0;background:none;border:0;box-shadow:none;color:#fff;font-size:20px;letter-spacing:.12em;text-shadow:0 1px 3px #000,0 0 10px #000a;animation:tapGlow 1.8s ease-in-out infinite alternate}   /* 點一下畫面開始 */
+@keyframes tapGlow{to{opacity:.45}}
 #help.title .menu button.back{background:#0008;color:#fff;border:2px solid #fffa;min-width:0}
 #help.title .pick{display:flex;gap:18px}
 #help.title .pick button{min-width:0;padding:8px 8px 6px;border-radius:16px;background:#0006;border:3px solid #ffffff44;color:#fff;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:18px}

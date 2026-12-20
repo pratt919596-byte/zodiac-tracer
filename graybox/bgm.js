@@ -97,7 +97,7 @@ async function start(name) {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lv, t + (old ? FADE : FIRST_FADE)); src.start(t, head);
   }
   if (name.startsWith('bgm_isle_')) for (const n of ['bgm_battle', 'bgm_battle_elite', 'jingle_win', 'jingle_lose', 'jingle_inn', 'jingle_quest', 'jingle_keyitem', 'jingle_rare']) grab(n).catch(() => {});
-  if (name === 'bgm_beach') for (const n of ['bgm_story_shuo', 'bgm_story_grandpa', 'jingle_keyitem']) grab(n).catch(() => {});   // 走幾步朔就出來了   // 先下載好：以前碰到怪才開始抓，手機上打完了戰鬥曲還沒出來
+  if (name === 'bgm_beach') for (const n of ['bgm_story_shuo', 'jingle_keyitem']) grab(n).catch(() => {});   // 走幾步朔就出來了   // 先下載好：以前碰到怪才開始抓，手機上打完了戰鬥曲還沒出來
 }
 function fadeOut(o, sec = FADE) {
   remember(o);
